@@ -204,6 +204,14 @@ class ProjectCreationTests(unittest.TestCase):
             with self.subTest(remote=remote):
                 self.assertEqual(site_config.namespace_from_remote(remote), "")
 
+    def test_certbot_script_does_not_hide_certbot(self):
+        # The certbot image installs certbot in /opt/certbot; mounting the
+        # site's script folder there hid it ("No module named 'certbot'").
+        compose = (ROOT / "docker-compose.prod.yml").read_text()
+        self.assertNotIn(":/opt/certbot", compose)
+        self.assertIn("./infra/certbot:/opt/site-tls:ro", compose)
+        self.assertIn("entrypoint: [sh, /opt/site-tls/certbot.sh]", compose)
+
     def test_a_subdomain_gets_no_www_alias(self):
         text = generator.site_env((ROOT / "deploy/site.env").read_text(), name="App", slug="app",
                                   domain="app.mysite.com", repo="", email="")

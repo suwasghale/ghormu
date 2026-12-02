@@ -373,7 +373,9 @@ services:
     image: certbot/certbot:v5.10.0
     profiles: [tls]
     restart: unless-stopped
-    entrypoint: [sh, /opt/certbot/certbot.sh]
+    # Not /opt/certbot: that is where the image installs certbot itself, and
+    # mounting over it hides the program ("No module named 'certbot'").
+    entrypoint: [sh, /opt/site-tls/certbot.sh]
     command: [renew-loop]
     environment:
       SITE_DOMAIN: ${SITE_DOMAIN:?Set SITE_DOMAIN in deploy/site.env}
@@ -381,7 +383,7 @@ services:
       LETSENCRYPT_EMAIL: ${LETSENCRYPT_EMAIL:-}
       LETSENCRYPT_STAGING: ${LETSENCRYPT_STAGING:-0}
     volumes:
-      - ./infra/certbot:/opt/certbot:ro
+      - ./infra/certbot:/opt/site-tls:ro
       - letsencrypt:/etc/letsencrypt
       - certbot_webroot:/var/www/certbot
     logging:
