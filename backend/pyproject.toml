@@ -17,7 +17,7 @@ dependencies = [
     "django-redis>=7.0.0",
     "django-storages>=1.14.6",
     "django-user-agents>=0.4.0",
-    "djangorestframework>=3.17.2,<3.18",
+    "djangorestframework>=3.18.2,<3.19",
     "djangorestframework-simplejwt>=5.5.1",
     "drf-spectacular>=0.29.0",
     "drf-standardized-errors>=0.16.0",
@@ -26,7 +26,7 @@ dependencies = [
     "nh3>=0.3.7",
     "orjson>=3.11.9",
     "phonenumbers>=9.0.33",
-    "pillow>=12.3.0",
+    "pillow>=13.0.0",
     "psycopg[binary]>=3.3.4",
     # TOTP two-factor authentication.
     "pyotp>=2.9.0",
