@@ -28,7 +28,10 @@ failed = []
 for url, field in checks:
     for attempt in range(3):
         start = time.monotonic()
+        # Followed like a browser: the public site lives under /ne and /en, and
+        # bare / redirects (307) to the visitor's language.
         result = subprocess.run([shutil.which("curl"), "--silent", "--show-error", "--fail", "--max-time", "15",
+                                 "--location", "--max-redirs", "3",
                                  "--write-out", "\n%{http_code}", *extra, url], capture_output=True, text=True)
         body, _, status = result.stdout.rpartition("\n")
         try:
