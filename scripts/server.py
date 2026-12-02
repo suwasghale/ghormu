@@ -292,7 +292,10 @@ def doctor() -> int:
             report.fail(f"{tool} is not installed")
 
     free = shutil.disk_usage(ROOT).free / 1024**3
-    (report.ok if free >= 10 else report.warn)(f"{free:.0f} GB free disk", "Images, dumps and scratch restores need room.")
+    if free >= 10:
+        report.ok(f"{free:.0f} GB free disk")
+    else:
+        report.warn(f"{free:.0f} GB free disk", "Images, dumps and scratch restores need room.")
 
     swaps = Path("/proc/swaps")
     if swaps.exists() and len(swaps.read_text().splitlines()) < 2:
