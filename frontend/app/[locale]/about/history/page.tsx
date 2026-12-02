@@ -75,7 +75,7 @@ export default async function HistoryPage({ params }: PageProps) {
         )}
       </Section>
 
-      <section id="from-above" aria-labelledby="history-map-title" className="scroll-mt-16 bg-ink py-20 text-ink-foreground sm:py-24">
+      <section id="from-above" aria-labelledby="history-map-title" className="scroll-mt-[4.5rem] bg-ink py-20 text-ink-foreground sm:py-24">
         <Container>
           <div className="max-w-2xl">
             <h2 id="history-map-title" className="font-display text-3xl leading-tight font-bold text-balance sm:text-4xl">

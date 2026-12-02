@@ -15,9 +15,12 @@ export default bilingual({
       kicker: "घोर्मु गाउँको आफ्नै वेबसाइट",
       title: "घोर्मु",
       lead: "गाउँका सूचना र कार्यक्रम, हाम्रो इतिहास, गीत-नाच र तस्बिर एकै ठाउँमा। गाउँमै बस्ने, गाउँबाहिर पुगेका र घोर्मु चिन्न चाहने सबैका लागि।",
+      primary: "सूचना र समाचार",
+      secondary: "गाउँको इतिहास",
+      more: "यस वेबसाइटमा के छ",
     },
     index: {
-      title: "यस वेबसाइटमा",
+      title: "के खोज्दै हुनुहुन्छ?",
       items: [
         { href: "/updates", title: "सूचना र समाचार", body: "गाउँका सूचना, बैठक र खबर।" },
         { href: "/community/events", title: "कार्यक्रम पात्रो", body: "आउँदै गरेका चाडपर्व, बैठक र जमघट, मितिसहित।" },
@@ -93,9 +96,12 @@ export default bilingual({
       kicker: "Ghormu village's own website",
       title: "Ghormu",
       lead: "Village notices and events, our history, songs, dances and photos, in one place. For people who live here, people who have moved away, and anyone who wants to know Ghormu.",
+      primary: "Notices and news",
+      secondary: "Village history",
+      more: "What's on this site",
     },
     index: {
-      title: "On this site",
+      title: "What are you looking for?",
       items: [
         { href: "/updates", title: "Notices and news", body: "Village notices, meetings and news." },
         { href: "/community/events", title: "Events calendar", body: "Festivals, meetings and gatherings coming up, with dates." },

@@ -80,18 +80,19 @@ export function SiteHeader({ locale, siteName, nav, ui }: SiteHeaderProps) {
         "group/header top-0 z-40 border-b transition-[background-color,border-color,color,box-shadow] duration-300",
         overHero ? "fixed inset-x-0" : "sticky",
         transparent
-          ? "border-transparent bg-transparent text-white"
-          : "border-border/70 bg-background/90 text-foreground backdrop-blur supports-[backdrop-filter]:bg-background/80",
+          ? "border-transparent bg-transparent text-white [text-shadow:0_1px_2px_rgb(0_0_0/0.35)]"
+          : "border-border/70 bg-background/95 text-foreground shadow-sm backdrop-blur supports-[backdrop-filter]:bg-background/85",
       )}
     >
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+      <div className="mx-auto flex h-[4.5rem] max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
         <Link
           href={localizePath(locale, "/")}
           aria-label={ui.homeLink}
           className="flex items-center gap-2.5 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
         >
           <LogoMark />
-          <span className="font-display text-xl font-bold tracking-tight">{siteName}</span>
+          {/* The logo already spells घोर्मु; English pages add the name in Latin letters. */}
+          {locale !== "ne" && <span className="font-display text-xl font-bold">{siteName}</span>}
         </Link>
 
         {/* Desktop */}
@@ -154,7 +155,7 @@ export function SiteHeader({ locale, siteName, nav, ui }: SiteHeaderProps) {
           <LanguageSwitcher
             locale={locale}
             label={ui.switchLanguage}
-            className={cn("hidden md:inline-flex", "group-data-[transparent=true]/header:border-white/30 group-data-[transparent=true]/header:hover:border-white group-data-[transparent=true]/header:hover:text-white")}
+            className={cn("hidden md:inline-flex", "group-data-[transparent=true]/header:border-white/40 group-data-[transparent=true]/header:bg-white/10 group-data-[transparent=true]/header:backdrop-blur-sm group-data-[transparent=true]/header:hover:border-white group-data-[transparent=true]/header:hover:text-white")}
           />
 
           <Link
@@ -170,7 +171,7 @@ export function SiteHeader({ locale, siteName, nav, ui }: SiteHeaderProps) {
             type="button"
             className={cn(
               "inline-flex size-10 items-center justify-center rounded-full border border-border transition-colors hover:border-brand hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand lg:hidden",
-              "group-data-[transparent=true]/header:border-white/30 group-data-[transparent=true]/header:hover:border-white group-data-[transparent=true]/header:hover:text-white",
+              "group-data-[transparent=true]/header:border-white/40 group-data-[transparent=true]/header:bg-white/10 group-data-[transparent=true]/header:backdrop-blur-sm group-data-[transparent=true]/header:hover:border-white group-data-[transparent=true]/header:hover:text-white",
             )}
             aria-expanded={menuOpen}
             aria-controls="mobile-menu"
@@ -187,7 +188,7 @@ export function SiteHeader({ locale, siteName, nav, ui }: SiteHeaderProps) {
         <nav
           id="mobile-menu"
           aria-label={ui.mainNavigation}
-          className="max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-border/70 bg-background lg:hidden"
+          className="max-h-[calc(100dvh-4.5rem)] overflow-y-auto border-t border-border/70 bg-background lg:hidden"
           onKeyDown={(event) => {
             if (event.key === "Escape") closeMenu()
           }}
