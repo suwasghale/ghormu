@@ -55,34 +55,33 @@ export const photoPlaceholders: Record<string, string> = ${JSON.stringify(placeh
 // Share cards
 // ---------------------------------------------------------------------------
 
-const logo = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="72" height="72">
-  <rect width="32" height="32" rx="8" fill="#1d5c45"/>
-  <circle cx="22" cy="10" r="3" fill="#f7f4ec" fill-opacity="0.8"/>
-  <path d="M4 25 L12 13 L17 20 L20 16 L28 25 Z" fill="#f7f4ec"/>
-</svg>`
+// The real logo (it spells घोर्मु) on a white disc, as in the site's header.
+const logo = `<div class="logo"><img src="data:image/png;base64,${readFileSync(join(root, "public", "icons", "logo-512.png")).toString("base64")}" alt=""></div>`
 
 // Every use of these photos carries its credit, the share card included.
 const credits = { lwnf: "Photo: Little World Nepal France", ply: "Photo: Plein Leurs Yeux" }
 
 const card = (image, credit) => `<!doctype html>
 <html><head><meta charset="utf-8">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta:wght@500&family=Noto+Serif+Devanagari:wght@600&display=block">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta:wght@500;700&display=block">
 <style>
   * { margin: 0; box-sizing: border-box; }
   body { width: 1200px; height: 630px; overflow: hidden; position: relative; background: #0f2a1f; }
-  img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  body > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .logo { width: 148px; height: 148px; border-radius: 50%; background: #fff; padding: 12px; flex: none; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); }
+  .logo img { width: 100%; height: 100%; object-fit: contain; }
   .shade { position: absolute; inset: 0; background:
     linear-gradient(to top, rgba(8, 22, 16, 0.92), rgba(8, 22, 16, 0.45) 42%, rgba(8, 22, 16, 0) 72%),
     linear-gradient(to right, rgba(8, 22, 16, 0.6), rgba(8, 22, 16, 0) 55%); }
   .brand { position: absolute; left: 64px; bottom: 56px; display: flex; align-items: center; gap: 28px; color: #f7f4ec; }
-  .name { font-family: "Noto Serif Devanagari", serif; font-weight: 600; font-size: 76px; line-height: 1.1; }
+  .name { font-family: "Mukta", sans-serif; font-weight: 700; font-size: 76px; line-height: 1.05; }
   .site { font-family: "Mukta", sans-serif; font-weight: 500; font-size: 30px; letter-spacing: 0.04em; opacity: 0.85; margin-top: 4px; }
   .credit { position: absolute; right: 40px; bottom: 36px; font-family: "Mukta", sans-serif; font-weight: 500; font-size: 20px; color: #f7f4ec; opacity: 0.75; }
 </style></head>
 <body>
   <img src="${image}" alt="">
   <div class="shade"></div>
-  <div class="brand">${logo}<div><div class="name">घोर्मु</div><div class="site">Ghormu · ghormu.com</div></div></div>
+  <div class="brand">${logo}<div><div class="name">Ghormu</div><div class="site">ghormu.com</div></div></div>
   <div class="credit">${credit}</div>
 </body></html>`
 
@@ -101,7 +100,7 @@ for (const id of ids) {
 
   // Each typeface checked against the text it draws on the card.
   const fonts = await page.evaluate(
-    () => document.fonts.check("600 76px 'Noto Serif Devanagari'", "घोर्मु") && document.fonts.check("500 30px Mukta", "Ghormu · ghormu.com Photo"),
+    () => document.fonts.check("700 76px Mukta", "Ghormu") && document.fonts.check("500 30px Mukta", "ghormu.com Photo"),
   )
   if (!fonts) throw new Error("The card typefaces did not load from Google Fonts; check the connection and run again.")
 

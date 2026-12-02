@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next"
 
 /**
  * Lets visitors add Ghormu to their phone's home screen and open it like an
- * app: its own icon, its own window, no browser bars. Icons are drawn by
- * scripts/app-icons.mjs. Nepali first, as on the site; `/` then sends each
+ * app: its own icon, its own window, no browser bars. Icons come from the
+ * logo's favicon package (RealFaviconGenerator, kept in brand/). Nepali first, as on the site; `/` then sends each
  * visitor to the language they last chose.
  */
 export default function manifest(): MetadataRoute.Manifest {
@@ -17,13 +17,15 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/",
     scope: "/",
     display: "standalone",
-    background_color: "#f9fcfe",
+    background_color: "#ffffff",
     theme_color: "#1d5c45",
     categories: ["travel", "news", "social"],
+    // The logo on a white square with room around it, so phones that crop
+    // icons to a circle or squircle ("maskable") keep all of it.
     icons: [
-      { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
-      { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
-      { src: "/icons/maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+      { src: "/icons/web-app-manifest-192x192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/icons/web-app-manifest-512x512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/icons/web-app-manifest-512x512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
   }
 }

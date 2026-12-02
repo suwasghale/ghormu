@@ -52,8 +52,8 @@ export function SiteFooter({ locale, dict }: { locale: Locale; dict: Dictionary 
               aria-label={dict.header.homeLink}
               className="inline-flex items-center gap-2.5 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-earth-bright"
             >
-              <LogoMark />
-              <span className="font-display text-xl font-bold tracking-tight">{dict.site.name}</span>
+              <LogoMark size={56} />
+              {locale !== "ne" && <span className="font-display text-xl font-bold">{dict.site.name}</span>}
             </Link>
             <p className="mt-4 text-[0.95rem] leading-relaxed text-ink-foreground/65">{dict.site.tagline}</p>
           </div>

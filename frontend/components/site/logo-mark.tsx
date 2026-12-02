@@ -1,27 +1,22 @@
+import Image from "next/image"
+
 import { cn } from "@/lib/utils"
 
 /**
- * Placeholder mark: two ridgelines under a sun. Swap for the real Ghormu
- * logo when there is one; everything else references this component.
+ * Ghormu's logo: घोर्मु inside a ring, with prayer flags. Drawn in dark
+ * green on a transparent ground, so it sits on a small white disc that keeps
+ * it readable over the homepage photo and the dark footer alike.
+ *
+ * Decorative where it appears: the link around it carries the name.
+ * public/icons/logo-512.png is trimmed from the original in brand/.
  */
-export function LogoMark({ className }: { className?: string }) {
+export function LogoMark({ size = 48, className }: { size?: number; className?: string }) {
   return (
-    <svg
-      viewBox="0 0 32 32"
-      aria-hidden="true"
-      className={cn("size-8 shrink-0", className)}
+    <span
+      className={cn("inline-flex shrink-0 items-center justify-center rounded-full bg-white shadow-sm ring-1 ring-black/5", className)}
+      style={{ width: size, height: size, padding: Math.round(size * 0.08) }}
     >
-      <rect width="32" height="32" rx="8" className="fill-brand" />
-      <circle cx="22" cy="10" r="3" className="fill-brand-foreground/80" />
-      <path
-        d="M4 25 L12 13 L17 20 L20 16 L28 25 Z"
-        className="fill-brand-foreground"
-      />
-      <path
-        d="M10.2 15.7 L12 13 L13.9 15.7 Z"
-        className="fill-brand"
-        opacity="0.35"
-      />
-    </svg>
+      <Image src="/icons/logo-512.png" alt="" width={size} height={size} className="size-full object-contain" />
+    </span>
   )
 }
