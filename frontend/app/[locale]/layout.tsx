@@ -1,4 +1,4 @@
-import type { Metadata } from "next"
+import type { Metadata, Viewport } from "next"
 import { notFound } from "next/navigation"
 
 import "../globals.css"
@@ -26,6 +26,9 @@ type LayoutProps = {
   params: Promise<{ locale: string }>
 }
 
+/** Phones tint their browser bar with the site's green. */
+export const viewport: Viewport = { themeColor: "#1d5c45" }
+
 export async function generateMetadata({ params }: LayoutProps): Promise<Metadata> {
   const { locale } = await params
   if (!isLocale(locale)) notFound()
@@ -34,7 +37,9 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
 
   return {
     metadataBase: new URL(site.url),
-    title: { default: `${dict.site.name} — ${dict.site.tagline}`, template: `%s | ${dict.site.name}` },
+    title: { default: `${dict.site.name} | ${dict.site.tagline}`, template: `%s | ${dict.site.name}` },
+    // The name under the icon when the site is added to an iPhone home screen.
+    appleWebApp: { title: dict.site.name },
     description: dict.site.description,
     // No `alternates` here: children would inherit the home page's canonical
     // URL. Each page declares its own with `alternatesFor`.

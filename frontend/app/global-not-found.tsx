@@ -10,7 +10,7 @@ import en from "@/lib/i18n/dictionaries/en"
 import ne from "@/lib/i18n/dictionaries/ne"
 
 export const metadata: Metadata = {
-  title: `${ne.notFound.title} · ${en.notFound.title} — ${ne.site.name}`,
+  title: `${ne.notFound.title} · ${en.notFound.title} | ${ne.site.name}`,
   robots: { index: false, follow: false },
 }
 
