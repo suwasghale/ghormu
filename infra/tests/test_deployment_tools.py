@@ -189,6 +189,21 @@ class ProjectCreationTests(unittest.TestCase):
         self.assertEqual(configured.deploy_dir, "/srv/my-site")
         self.assertEqual((configured.edge_http_port, configured.edge_https_port), generator.edge_ports("my-site"))
 
+    def test_image_namespace_from_any_github_remote(self):
+        # The server checkout is cloned through sg-deploy-key's host alias.
+        for remote in (
+            "https://github.com/Owner/My-Site.git",
+            "https://github.com/owner/my-site",
+            "git@github.com:owner/my-site.git",
+            "ssh://git@github.com/owner/my-site.git",
+            "git@github-my-site:Owner/My-Site.git",
+        ):
+            with self.subTest(remote=remote):
+                self.assertEqual(site_config.namespace_from_remote(remote), "ghcr.io/owner/my-site")
+        for remote in ("git@gitlab.com:owner/my-site.git", "https://example.com/owner/my-site.git", ""):
+            with self.subTest(remote=remote):
+                self.assertEqual(site_config.namespace_from_remote(remote), "")
+
     def test_a_subdomain_gets_no_www_alias(self):
         text = generator.site_env((ROOT / "deploy/site.env").read_text(), name="App", slug="app",
                                   domain="app.mysite.com", repo="", email="")

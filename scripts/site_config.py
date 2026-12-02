@@ -134,7 +134,19 @@ def namespace_from_git(root: Path = ROOT) -> str:
     except (OSError, subprocess.CalledProcessError):
         return ""
 
-    match = re.search(r"github\.com[:/]([^/]+)/([^/]+?)(?:\.git)?/?$", remote)
+    return namespace_from_remote(remote)
+
+
+def namespace_from_remote(remote: str) -> str:
+    """ghcr.io/<owner>/<repo> for a GitHub remote, or empty.
+
+    Accepts github.com in any form (https, ssh, scp-like) and the
+    github-<site> host alias that sg-deploy-key sets up on the server
+    (git@github-my-site:owner/my-site.git), which is how a server checkout
+    is cloned.
+    """
+
+    match = re.search(r"(?:github\.com|@github-[a-z0-9-]+)[:/]([^/]+)/([^/]+?)(?:\.git)?/?$", remote)
 
     return f"ghcr.io/{match.group(1)}/{match.group(2)}".lower() if match else ""
 
