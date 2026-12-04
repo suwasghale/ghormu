@@ -37,6 +37,9 @@ export default async function OfflinePage({ params }: PageProps) {
           <h1 className="mt-2 font-display text-4xl leading-tight font-semibold tracking-tight text-balance sm:text-5xl">{t.title}</h1>
           <p className="mt-5 text-lg leading-relaxed text-muted-foreground">{t.body}</p>
           <RetryButton label={t.retry} className={`${buttonStyles.primary} mt-8`} />
+          <a className="mt-5 block underline" href={`/recorder/index.html?lang=${locale}`}>
+            {locale === "ne" ? "यस फोनको अफलाइन योगदान दर्ता खोल्नुहोस्" : "Open this device’s offline contribution register"}
+          </a>
         </div>
 
         <section aria-labelledby="saved-title">

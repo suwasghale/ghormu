@@ -17,7 +17,7 @@
  * Change VERSION when the caching rules change, to drop the old caches.
  */
 
-const VERSION = "v1"
+const VERSION = "v2"
 const PAGES = `ghormu-pages-${VERSION}`
 const ASSETS = `ghormu-assets-${VERSION}`
 const IMAGES = `ghormu-images-${VERSION}`
@@ -73,7 +73,11 @@ self.addEventListener("fetch", (event) => {
   if (request.headers.get("RSC") || url.searchParams.has("_rsc")) return
 
   if (request.mode === "navigate") {
-    if (PUBLIC_PAGE.test(url.pathname)) event.respondWith(page(event))
+    if (url.pathname === "/portal") {
+      event.respondWith(fetch(request).catch(() => Response.redirect(
+        new URL("/recorder/index.html?lang=" + (url.searchParams.get("lang") === "en" ? "en" : "ne"), self.location.origin)
+      )))
+    } else if (PUBLIC_PAGE.test(url.pathname)) event.respondWith(page(event))
     else if (url.pathname === "/") event.respondWith(root(event))
     return
   }

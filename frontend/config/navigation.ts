@@ -53,7 +53,7 @@ export const mainNav: NavItem[] = [
       { key: "communityOverview", href: "/community" },
       { key: "surnames", href: "/community/surnames" },
       { key: "events", href: "/community/events" },
-      { key: "portal", href: "/login", localized: false },
+      { key: "portal", href: "/portal", localized: false },
     ],
   },
   {
@@ -98,7 +98,7 @@ export const footerColumns: FooterColumn[] = [
       { key: "communityOverview", href: "/community" },
       { key: "events", href: "/community/events" },
       { key: "news", href: "/updates" },
-      { key: "portal", href: "/login", localized: false },
+      { key: "portal", href: "/portal", localized: false },
       { key: "support", href: "/support" },
     ],
   },

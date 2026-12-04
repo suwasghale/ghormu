@@ -1,0 +1,233 @@
+import re
+
+from django.db import IntegrityError, transaction
+from django.db.models import Sum
+from django.shortcuts import get_object_or_404
+from django.utils.functional import cached_property
+from rest_framework import generics, serializers
+from rest_framework.exceptions import ValidationError
+from rest_framework.response import Response
+
+from .models import Ceremony, Community, Contribution, Family
+
+
+class CommunitySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Community
+        fields = ("slug", "name", "nepali_name", "code_prefix")
+
+
+class AssignedCommunities(generics.ListAPIView):
+    queryset = Community.objects.none()
+    serializer_class = CommunitySerializer
+    pagination_class = None
+
+    def get_queryset(self):
+        return Community.objects.filter(administrators=self.request.user).order_by(
+            "name"
+        )
+
+
+class FamilySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Family
+        fields = ("id", "code", "representative", "parent")
+        validators = []
+
+    def validate(self, attrs):
+        community = self.context["view"].community
+        parent = attrs.get("parent")
+        code = attrs["code"].strip().upper()
+        if parent:
+            pattern = re.escape(parent.code) + r"-[1-9][0-9]*"
+        else:
+            pattern = (
+                re.escape(community.code_prefix.upper())
+                + r"(?:00[1-9]|0[1-9][0-9]|100)"
+            )
+        if not re.fullmatch(pattern, code):
+            raise ValidationError({"code": "Invalid family code."})
+        attrs["code"] = code
+        return attrs
+
+    def get_fields(self):
+        fields = super().get_fields()
+        fields["parent"].queryset = Family.objects.filter(
+            community=self.context["view"].community
+        )
+        return fields
+
+
+class CeremonySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Ceremony
+        fields = ("id", "host", "kind", "date", "recipient", "gift_cost")
+        read_only_fields = ("gift_cost",)
+
+    def get_fields(self):
+        fields = super().get_fields()
+        fields["host"].queryset = Family.objects.filter(
+            community=self.context["view"].community
+        )
+        return fields
+
+
+class ContributionSerializer(serializers.ModelSerializer):
+    submission_id = serializers.UUIDField(required=False, write_only=True)
+    offline_owner = serializers.UUIDField(required=False, write_only=True)
+
+    def validate(self, attrs):
+        owner = attrs.pop("offline_owner", None)
+        if ("submission_id" in attrs or owner is not None) and (
+            owner != self.context["request"].user.pk or "submission_id" not in attrs
+        ):
+            raise serializers.ValidationError(
+                "Sign in with the account that prepared this recorder."
+            )
+        return attrs
+
+    class Meta:
+        model = Contribution
+        fields = (
+            "id",
+            "family",
+            "contributor",
+            "amount",
+            "submission_id",
+            "offline_owner",
+        )
+        validators = []
+
+    def get_fields(self):
+        fields = super().get_fields()
+        fields["family"].queryset = Family.objects.filter(
+            community=self.context["view"].community
+        )
+        return fields
+
+    def validate_amount(self, amount):
+        if amount <= 0:
+            raise ValidationError("Enter a positive amount.")
+        return amount
+
+
+class CommunityRegister(generics.ListCreateAPIView):
+    pagination_class = None
+
+    @cached_property
+    def community(self):
+        if getattr(self, "swagger_fake_view", False):
+            return None
+        return get_object_or_404(
+            Community, slug=self.kwargs["slug"], administrators=self.request.user
+        )
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        # Resolve the assignment before accepting any operation, including OPTIONS.
+        _ = self.community
+
+    def save_unique(self, serializer, **fields):
+        try:
+            with transaction.atomic():
+                serializer.save(**fields)
+        except IntegrityError as error:
+            raise ValidationError("This entry already exists.") from error
+
+
+class Families(CommunityRegister):
+    serializer_class = FamilySerializer
+
+    def get_queryset(self):
+        return Family.objects.filter(community=self.community)
+
+    def perform_create(self, serializer):
+        self.save_unique(serializer, community=self.community)
+
+
+class Ceremonies(CommunityRegister):
+    serializer_class = CeremonySerializer
+
+    def get_queryset(self):
+        return Ceremony.objects.filter(host__community=self.community)
+
+
+class Contributions(CommunityRegister):
+    serializer_class = ContributionSerializer
+
+    @cached_property
+    def ceremony(self):
+        return get_object_or_404(
+            Ceremony, pk=self.kwargs["event"], host__community=self.community
+        )
+
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return Contribution.objects.none()
+        return Contribution.objects.filter(ceremony=self.ceremony)
+
+    @transaction.atomic
+    def perform_create(self, serializer):
+        ceremony = get_object_or_404(
+            Ceremony.objects.select_for_update(),
+            pk=self.kwargs["event"],
+            host__community=self.community,
+        )
+        data = serializer.validated_data
+        if submission_id := data.get("submission_id"):
+            receipt = Contribution.objects.filter(
+                ceremony=ceremony, submission_id=submission_id
+            ).first()
+            if receipt:
+                if (
+                    receipt.recorded_by_id == self.request.user.pk
+                    and receipt.family_id == data["family"].pk
+                    and receipt.amount == data["amount"]
+                    and receipt.contributor == data["contributor"]
+                ):
+                    serializer.instance = receipt
+                    return
+                raise ValidationError(
+                    "This submission ID already belongs to another entry."
+                )
+        if ceremony.gift_cost is not None:
+            raise ValidationError("The handover is complete.")
+        self.save_unique(serializer, ceremony=ceremony, recorded_by=self.request.user)
+
+
+class HandoverSerializer(serializers.Serializer):
+    expected_total = serializers.DecimalField(
+        max_digits=18, decimal_places=2, min_value=0
+    )
+    gift_cost = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=0)
+
+
+class Handover(generics.GenericAPIView):
+    serializer_class = HandoverSerializer
+
+    @transaction.atomic
+    def post(self, request, slug, event):
+        community = get_object_or_404(Community, slug=slug, administrators=request.user)
+        ceremony = get_object_or_404(
+            Ceremony.objects.select_for_update(), pk=event, host__community=community
+        )
+        form = self.get_serializer(data=request.data)
+        form.is_valid(raise_exception=True)
+        cost = form.validated_data["gift_cost"]
+        total = (
+            Contribution.objects.filter(ceremony=ceremony).aggregate(
+                total=Sum("amount")
+            )["total"]
+            or 0
+        )
+        if ceremony.gift_cost is not None and cost != ceremony.gift_cost:
+            raise ValidationError("The handover is complete.")
+        if cost > total:
+            raise ValidationError("Gift cost exceeds the collection.")
+        if total != form.validated_data["expected_total"]:
+            raise ValidationError(
+                "The collection has changed. Reload and review the total."
+            )
+        ceremony.gift_cost = cost
+        ceremony.save(update_fields=["gift_cost"])
+        return Response(form.data)

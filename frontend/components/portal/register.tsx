@@ -1,0 +1,196 @@
+"use client"
+
+import { useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react"
+import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query"
+import { apiClient, ApiError } from "@/lib/api/client"
+
+type Translate = (ne: string, en: string) => string
+type Community = { slug: string; name: string; nepali_name: string; code_prefix: string }
+type Family = { id: number; code: string; representative: string }
+type Ceremony = { id: number; kind: string; recipient: string; date: string; host: number; gift_cost: string | null }
+type Entry = { id: number; family: number; contributor: string; amount: string }
+
+function useRows<T>(path: string) {
+  return useQuery({ queryKey: [path], queryFn: () => apiClient.get<T[]>(path, { cache: "no-store" }), retry: false })
+}
+
+const input = "mt-1 block min-h-11 w-full rounded border border-current/30 bg-background px-3"
+const card = "space-y-4 border-t border-current/20 py-6"
+const heading = "font-display text-2xl font-semibold"
+const action = "rounded bg-primary px-4 py-2 text-primary-foreground disabled:opacity-50"
+
+function WriteForm({ path, refresh, title, children, t, confirm }: {
+  path: string; refresh?: string; title: string; children: ReactNode; t: Translate; confirm?: string
+}) {
+  const cache = useQueryClient()
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState("")
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy || (confirm && !window.confirm(confirm))) return
+    const form = event.currentTarget
+    const data = Object.fromEntries(new FormData(form))
+    if (!data.parent) delete data.parent
+    setBusy(true)
+    setMessage("")
+    try {
+      await apiClient.post(path, data)
+      form.reset()
+      await cache.invalidateQueries({ queryKey: [refresh ?? path] })
+      setMessage(t("सुरक्षित भयो।", "Saved."))
+    } catch (error) {
+      const details = error instanceof ApiError ? (error.data as { errors?: Record<string, string[]> | string[] } | null)?.errors : null
+      const reason = details ? Object.values(details).flat().join(" ") : ""
+      setMessage(t("दर्ता भएन। विवरण र इन्टरनेट जाँच गर्नुहोस्।", "Could not save. Check the details and connection.") + " " + reason)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return <form onSubmit={submit} className="grid gap-3 print:hidden">
+    {children}
+    <div><button className={action} disabled={busy}>{title}</button></div>
+    {message && <p role="status">{message}</p>}
+  </form>
+}
+
+function Field({ label, name, type = "text", example }: { label: string; name: string; type?: string; example?: string }) {
+  return <label>{label}<input className={input} name={name} type={type} placeholder={example} required
+    maxLength={name === "code" ? 32 : 120} min={type === "number" ? (name === "amount" ? "0.01" : "0") : undefined}
+    step={type === "number" ? "0.01" : undefined} /></label>
+}
+
+function FamilyField({ families, name, label, optional }: { families: Family[]; name: string; label: string; optional?: boolean }) {
+  return <label>{label}<select className={input} name={name} defaultValue="" required={!optional}>
+    <option value="">—</option>
+    {families.map(f => <option key={f.id} value={f.id}>{f.code} · {f.representative}</option>)}
+  </select></label>
+}
+
+function LoadState({ failed, t }: { failed: boolean; t: Translate }) {
+  return <p role="status">{failed ? t("विवरण खोल्न सकिएन। पृष्ठ फेरि खोल्नुहोस्।", "Could not load records. Reload to retry.") : t("खोल्दै…", "Loading…")}</p>
+}
+
+function kindNames(t: Translate): Record<string, string> {
+  return { marriage: t("विवाह", "Marriage"), chhewar: t("छेवर", "Chhewar"), gufa_basne: t("गुफा बस्ने", "Gufa Basne"), other: t("अन्य", "Other") }
+}
+
+function watchRecorder(update: () => void) {
+  window.addEventListener("storage", update)
+  window.addEventListener("pageshow", update)
+  return () => {
+    window.removeEventListener("storage", update)
+    window.removeEventListener("pageshow", update)
+  }
+}
+
+function pendingRegister(): string | null {
+  try {
+    const envelope = localStorage.getItem("ghormu.ceremony-recorder.v1")
+    return envelope ? JSON.parse(envelope).pendingFor ?? null : null
+  } catch {
+    return null
+  }
+}
+
+function Ledger({ ceremony, events, families, t }: { ceremony: Ceremony; events: string; families: Family[]; t: Translate }) {
+  const base = events + "/" + ceremony.id
+  const entries = useRows<Entry>(base + "/contributions")
+  const pending = useSyncExternalStore(watchRecorder, pendingRegister, () => null) === base + "/contributions"
+  if (!entries.data || entries.isError) return <LoadState failed={entries.isError} t={t} />
+  const rows = entries.data
+  const total = rows.reduce((sum, row) => sum + Math.round(Number(row.amount) * 100), 0) / 100
+  const recorded = new Set(rows.map(row => row.family))
+  const remaining = families.filter(f => !recorded.has(f.id))
+  const currency = new Intl.NumberFormat(t("ne-NP", "en-NP"), { style: "currency", currency: "NPR" })
+  return <section className={card}>
+    {ceremony.gift_cost === null && <a className="inline-block underline print:hidden"
+      href={`/recorder/index.html?community=${encodeURIComponent(events.split("/")[1])}&event=${ceremony.id}&lang=${t("ne", "en")}`}>
+      {t("यस फोनमा अफलाइन दर्ता खोल्नुहोस्", "Open offline recorder on this device")}
+    </a>}
+    <h3 className={heading}>{ceremony.recipient} · {kindNames(t)[ceremony.kind]}</h3>
+    <p>{ceremony.date} · {families.find(f => f.id === ceremony.host)?.code}</p>
+    {ceremony.gift_cost === null && remaining.length > 0 && <WriteForm path={base + "/contributions"} title={t("योगदान दर्ता गर्नुहोस्", "Record contribution")} t={t}>
+      <FamilyField families={remaining} name="family" label={t("योगदान दिने परिवार", "Contributing family")} />
+      <Field label={t("रकम बुझाउने व्यक्ति", "Person handing over the money")} name="contributor" />
+      <Field label={t("प्राप्त रकम (रु.)", "Amount received (NPR)")} name="amount" type="number" />
+    </WriteForm>}
+    <table className="w-full text-left"><caption className="text-left font-semibold">{t("योगदान विवरण", "Contributions")}</caption>
+      <thead><tr><th>{t("परिवार", "Family")}</th><th>{t("व्यक्ति", "Contributor")}</th><th className="text-right">{t("रकम", "Amount")}</th></tr></thead>
+      <tbody>{rows.map(row => <tr key={row.id}><td>{families.find(f => f.id === row.family)?.code}</td><td>{row.contributor}</td><td className="text-right">{currency.format(Number(row.amount))}</td></tr>)}</tbody>
+    </table>
+    <p>{t("जम्मा संकलन", "Total collected")} <strong>{currency.format(total)}</strong></p>
+    {ceremony.gift_cost !== null ? <>
+      <p>{t("उपहार खर्च", "Gift cost")} {currency.format(Number(ceremony.gift_cost))}</p>
+      <p>{t("हस्तान्तरण रकम", "Net handover")} <strong>{currency.format(total - Number(ceremony.gift_cost))}</strong></p>
+      <p className="hidden pt-8 print:block">{t("प्राप्तकर्ताको हस्ताक्षर", "Recipient signature")} __________________</p>
+      <button className={action + " print:hidden"} onClick={() => window.print()}>{t("विवरण छाप्नुहोस्", "Print handover")}</button>
+    </> : pending ? <p role="status">{t("हस्तान्तरणअघि यस फोनका अफलाइन प्रविष्टि सिङ्क गरी जाँच गर्नुहोस्।", "Sync and review this device’s offline entries before handover.")}</p> : rows.length > 0 && <WriteForm path={base + "/handover"} refresh={events} t={t} title={t("हस्तान्तरण पूरा गर्नुहोस्", "Finalize handover")}
+      confirm={t("सबै फोनबाट अफलाइन योगदान सिङ्क भएको जाँच गर्नुभयो? हस्तान्तरणपछि थप दर्ता गर्न मिल्दैन।", "Have all recording devices synced? Finalizing closes this register to further contributions.")}>
+      <input type="hidden" name="expected_total" value={total.toFixed(2)} />
+      <Field name="gift_cost" type="number" label={t("सामूहिक उपहार खर्च (रु.)", "Collective gift cost (NPR)")} />
+    </WriteForm>}
+  </section>
+}
+
+function Register({ community, t }: { community: Community; t: Translate }) {
+  const base = "communities/" + community.slug
+  const events = base + "/ceremonies"
+  const families = useRows<Family>(base + "/families")
+  const ceremonies = useRows<Ceremony>(events)
+  const [selected, setSelected] = useState("")
+  const [search, setSearch] = useState("")
+  if (!families.data || !ceremonies.data || families.isError || ceremonies.isError) return <LoadState failed={families.isError || ceremonies.isError} t={t} />
+  const list = families.data
+  const ceremony = ceremonies.data.find(e => String(e.id) === selected) ?? ceremonies.data[0]
+  return <>
+    <section className={card + " print:hidden"}>
+      <h2 className={heading}>{t("परिवार दर्ता", "Family register")} · {list.length}</h2>
+      <label>{t("परिवार खोज्नुहोस्", "Find a family")}<input className={input} value={search} onChange={e => setSearch(e.target.value)} /></label>
+      <ul className="max-h-48 overflow-y-auto">{list.filter(f => (f.code + " " + f.representative).toLowerCase().includes(search.trim().toLowerCase())).map(f => <li key={f.id}>{f.code} · {f.representative}</li>)}</ul>
+      <details><summary className="cursor-pointer font-semibold">{t("परिवार थप्नुहोस्", "Add family")}</summary>
+        <WriteForm path={base + "/families"} title={t("परिवार दर्ता गर्नुहोस्", "Register family")} t={t}>
+          <FamilyField families={list} name="parent" optional label={t("छुट्टिएको भए मूल परिवार", "Parent household if separated")} />
+          <Field name="code" label={t("स्थायी परिवार कोड", "Permanent family code")} example={community.code_prefix + "001 / " + community.code_prefix + "001-1"} />
+          <Field name="representative" label={t("प्रतिनिधिको नाम", "Representative name")} />
+        </WriteForm>
+      </details>
+    </section>
+    <section className={card + " print:hidden"}><h2 className={heading}>{t("समारोह", "Ceremonies")}</h2>
+      {list.length > 0 ? <details><summary className="cursor-pointer font-semibold">{t("समारोह थप्नुहोस्", "Add ceremony")}</summary>
+        <WriteForm path={events} t={t} title={t("समारोह दर्ता गर्नुहोस्", "Register ceremony")}>
+          <FamilyField families={list} name="host" label={t("आयोजक परिवार", "Host family")} />
+          <Field name="recipient" label={t("प्राप्तकर्ताको नाम", "Recipient name")} />
+          <label>{t("समारोहको प्रकार", "Ceremony type")}<select className={input} name="kind">{Object.entries(kindNames(t)).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
+          <Field name="date" type="date" label={t("मिति (ई.सं.)", "Date (AD)")} />
+        </WriteForm></details> : <p>{t("पहिले आयोजक परिवार दर्ता गर्नुहोस्।", "Register the host family first.")}</p>}
+      {ceremony && <label className="block">{t("समारोह खोल्नुहोस्", "Open ceremony")}<select className={input} value={ceremony.id} onChange={e => setSelected(e.target.value)}>
+        {ceremonies.data.map(c => <option key={c.id} value={c.id}>{c.date} · {kindNames(t)[c.kind]} · {c.recipient}</option>)}
+      </select></label>}
+    </section>
+    {ceremony && <Ledger key={ceremony.id} ceremony={ceremony} events={events} families={list} t={t} />}
+  </>
+}
+
+function Workspace({ english }: { english: boolean }) {
+  const t: Translate = (ne, en) => english ? en : ne
+  const groups = useRows<Community>("communities")
+  const [slug, setSlug] = useState("ghale")
+  const group = groups.data?.find(g => g.slug === slug) ?? groups.data?.[0]
+  return <main lang={english ? "en" : "ne"} className="mx-auto max-w-2xl space-y-5 px-5 py-10">
+    <nav className="flex justify-between underline print:hidden"><a href={english ? "/en/community" : "/ne/community"}>{t("समुदाय", "Community")}</a>
+      <a href={english ? "/portal" : "/portal?lang=en"}>{t("English", "नेपाली")}</a></nav>
+    <h1 className="font-display text-4xl font-semibold">{group && t(group.nepali_name, group.name) + " · "}{t("सामुदायिक पोर्टल", "Community portal")}</h1>
+    {group && <p className="hidden print:block">Ghormu {group.name} Group</p>}
+    {!groups.data || groups.isError ? <LoadState failed={groups.isError} t={t} /> : group ? <>
+      {groups.data.length > 1 && <select aria-label={t("समुदाय", "Community")} className={input + " print:hidden"} value={group.slug} onChange={e => setSlug(e.target.value)}>
+        {groups.data.map(g => <option key={g.slug} value={g.slug}>{t(g.nepali_name, g.name)}</option>)}</select>}
+      <Register key={group.slug} community={group} t={t} />
+    </> : <p>{t("तपाईंलाई समुदाय व्यवस्थापनको अनुमति दिइएको छैन।", "Your account has no community administrator assignment.")}</p>}
+  </main>
+}
+
+export default function Portal({ english }: { english: boolean }) {
+  const [client] = useState(() => new QueryClient())
+  return <QueryClientProvider client={client}><Workspace english={english} /></QueryClientProvider>
+}
+

@@ -7,6 +7,7 @@ from apps.public_content.api import urls as content_urls
 from core.api.admin_media import AdminMediaUploadAPIView
 
 urlpatterns = [
+    path("communities/", include("apps.communities.urls")),
     path("admin/dashboard/", include("apps.dashboard.api.urls")),
     path("", include("apps.users.api.urls")),
     path("me/", include("apps.profiles.api.urls")),

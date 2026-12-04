@@ -22,6 +22,7 @@ type SiteHeaderProps = {
 }
 
 function hrefFor(locale: Locale, link: NavLink): string {
+  if (link.key === "portal") return `/portal?lang=${locale}`
   return link.localized === false ? link.href : localizePath(locale, link.href)
 }
 

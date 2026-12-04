@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ne">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>घोर्मु · Offline register</title>
+<style>
+:root{color-scheme:light;font:17px/1.55 system-ui,sans-serif;color:#182e26;background:#f8f7f1}*{box-sizing:border-box}body{margin:0}main{max-width:40rem;margin:auto;padding:2rem 1rem}h1,h2{line-height:1.25}section{border-top:1px solid #aebbb0;padding:1rem 0}form,label{display:grid;gap:.4rem}form{gap:.8rem;margin:1rem 0}input,select,button{font:inherit;padding:.6rem;border:1px solid #697d70;border-radius:.35rem;max-width:100%;background:white;color:inherit}button{cursor:pointer;background:#214f3d;color:white}button:disabled{opacity:.55}a{color:#20543d}li{padding:.45rem 0}li button{margin:.25rem}nav{display:flex;justify-content:space-between}#status{font-weight:600}[hidden]{display:none!important}
+</style>
+<script type="module" src="./recorder.js"></script>
+</head>
+<body><main>
+<nav><a id="back" href="/portal">पोर्टल</a><a id="language" href="?lang=en">English</a></nav>
+<h1 id="title"></h1>
+<p id="status" role="status" aria-live="polite"></p>
+<section id="gate" hidden><p id="guide"></p>
+<form id="unlock"><label><span id="passLabel"></span><input id="pass" type="password" required></label>
+<button id="open"></button></form></section>
+<section id="desk" hidden><h2 id="eventTitle"></h2>
+<form id="record"><label><span id="familyLabel"></span><select id="family" required></select></label>
+<label><span id="nameLabel"></span><input id="name" required maxlength="120"></label>
+<label><span id="amountLabel"></span><input id="amount" required type="number" min="0.01" max="9999999999.99" step=".01"></label><button id="save"></button></form>
+<h2 id="entriesTitle"></h2><ul id="entries"></ul>
+<button id="sync" type="button"></button> <button id="lock" type="button"></button>
+<p><button id="remove" type="button"></button></p></section>
+</main></body></html>

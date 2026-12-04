@@ -79,7 +79,7 @@ export default async function CommunityPage({ params }: PageProps) {
             ))}
           </ul>
           <div className="mt-10 flex flex-col gap-4 sm:flex-row sm:items-center">
-            <Link href="/login" className={buttonStyles.onInk}>
+            <Link href={`/portal?lang=${locale}`} className={buttonStyles.onInk}>
               {t.overview.portalCta}
               <ArrowRight aria-hidden="true" className="size-4" />
             </Link>

@@ -50,6 +50,7 @@ LOCAL_APPS = [
     "apps.dashboard",
     "apps.public_content",
     "apps.contact",
+    "apps.communities",
 ]
 
 # ------------------------------------------------------------------------------

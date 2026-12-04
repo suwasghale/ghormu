@@ -9,7 +9,7 @@ The website of Ghormu, a hill village in Nepal: [ghormu.com](https://ghormu.com)
 - **Support page** for people who want to help, with the village's projects, their budgets and progress.
 - **An admin at `/admin`** where staff publish news, events, projects, archive items and map places, and read the messages sent through the forms. A publish rebuilds the affected pages at once.
 - **Built for the hills.** Pages a visitor has opened keep working on a weak or missing signal, and the site can be installed on a phone's home screen. Every page meets WCAG 2.1 AA, checked by a test.
-- **Community portal (in progress).** Family records, events and contributions for each community, starting with the Ghale community. Sign-in, accounts and two-factor security are already in place.
+- **Community portal at `/portal`.** Assigned administrators register families and branches, record ceremonies and contributions, and print a handover after deducting the collective gift cost. Nepali is the default language. An open ceremony can be downloaded for offline contribution entry.
 
 Photographs are used with their owners' permission and credited wherever they appear.
 
@@ -41,6 +41,12 @@ python scripts/tasks.py superuser
 ```
 
 There is no shared or default administrator password. Bootstrap keeps existing configuration and creates fresh secrets for new copies.
+
+The community migrations create Ghale with the family-code prefix `GH`. To grant access, a site superuser opens **Communities** in Django admin, selects Ghale and assigns an existing account under **Administrators**. Community administrators can use ordinary website accounts. New communities use the same register with their own name, Nepali name, slug, code prefix and administrator assignments. Root codes run from `GH001` to `GH100`. A separated household can use a branch such as `GH001-1` linked to its parent.
+
+**Using a phone at a ceremony.** While signed in and online, open the ceremony, select **Open offline recorder on this device**, and set a device passphrase. Wait for the ready message. Bookmark `/recorder/index.html` to reopen the downloaded ceremony without a connection. Each browser holds one encrypted ceremony at a time. Keep the passphrase and browser data until all entries are synced. A lost passphrase cannot unlock pending entries.
+
+Entries save on the phone before upload. Reopen and unlock the recorder with a connection to resume syncing, or select **Sync now**. Uploads require the original administrator account and current community access. If two devices enter the same family, compare the local and server entries before discarding a reviewed local entry. Check every device before finalizing handover. A closed ceremony refuses new entries. After all entries are reconciled, remove the device copy to prepare another ceremony.
 
 Optional settings, all in the environment files that bootstrap writes:
 

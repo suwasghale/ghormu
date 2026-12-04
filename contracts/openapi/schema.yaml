@@ -1817,6 +1817,277 @@ paths:
           description: Requested resource was not found.
         '429':
           description: Too many requests.
+  /api/v1/communities/:
+    get:
+      operationId: communities_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - communities
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Community'
+          description: ''
+  /api/v1/communities/{slug}/ceremonies/:
+    get:
+      operationId: communities_ceremonies_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Ceremony'
+          description: ''
+    post:
+      operationId: communities_ceremonies_create
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CeremonyRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CeremonyRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CeremonyRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ceremony'
+          description: ''
+  /api/v1/communities/{slug}/ceremonies/{event}/contributions/:
+    get:
+      operationId: communities_ceremonies_contributions_list
+      parameters:
+      - in: path
+        name: event
+        schema:
+          type: integer
+        required: true
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Contribution'
+          description: ''
+    post:
+      operationId: communities_ceremonies_contributions_create
+      parameters:
+      - in: path
+        name: event
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContributionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ContributionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ContributionRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contribution'
+          description: ''
+  /api/v1/communities/{slug}/ceremonies/{event}/handover/:
+    post:
+      operationId: communities_ceremonies_handover_create
+      parameters:
+      - in: path
+        name: event
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HandoverRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/HandoverRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/HandoverRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Handover'
+          description: ''
+  /api/v1/communities/{slug}/families/:
+    get:
+      operationId: communities_families_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Family'
+          description: ''
+    post:
+      operationId: communities_families_create
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FamilyRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/FamilyRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/FamilyRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Family'
+          description: ''
   /api/v1/contact/:
     post:
       operationId: contact_create
@@ -2821,6 +3092,66 @@ components:
         * `document` - Document
         * `map` - Map
         * `satellite` - Satellite image
+    Ceremony:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        host:
+          type: integer
+        kind:
+          $ref: '#/components/schemas/CeremonyKindEnum'
+        date:
+          type: string
+          format: date
+        recipient:
+          type: string
+          maxLength: 120
+        gift_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+          nullable: true
+      required:
+      - date
+      - gift_cost
+      - host
+      - id
+      - kind
+      - recipient
+    CeremonyKindEnum:
+      enum:
+      - marriage
+      - chhewar
+      - gufa_basne
+      - other
+      type: string
+      description: |-
+        * `marriage` - Marriage
+        * `chhewar` - Chhewar
+        * `gufa_basne` - Gufa Basne
+        * `other` - Other
+    CeremonyRequest:
+      type: object
+      properties:
+        host:
+          type: integer
+        kind:
+          $ref: '#/components/schemas/CeremonyKindEnum'
+        date:
+          type: string
+          format: date
+        recipient:
+          type: string
+          minLength: 1
+          maxLength: 120
+      required:
+      - date
+      - host
+      - kind
+      - recipient
     ChangePasswordRequest:
       type: object
       description: Validate change password request.
@@ -2841,6 +3172,27 @@ components:
       - confirm_password
       - current_password
       - new_password
+    Community:
+      type: object
+      properties:
+        slug:
+          type: string
+          maxLength: 50
+          pattern: ^[-a-zA-Z0-9_]+$
+        name:
+          type: string
+          maxLength: 80
+        nepali_name:
+          type: string
+          maxLength: 80
+        code_prefix:
+          type: string
+          maxLength: 8
+      required:
+      - code_prefix
+      - name
+      - nepali_name
+      - slug
     ConfirmEmailChangeRequest:
       type: object
       description: Validate an email change confirmation request.
@@ -2954,6 +3306,51 @@ components:
       required:
       - message
       - name
+    Contribution:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        family:
+          type: integer
+        contributor:
+          type: string
+          maxLength: 120
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+      required:
+      - amount
+      - contributor
+      - family
+      - id
+    ContributionRequest:
+      type: object
+      properties:
+        family:
+          type: integer
+        contributor:
+          type: string
+          minLength: 1
+          maxLength: 120
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        submission_id:
+          type: string
+          format: uuid
+          writeOnly: true
+        offline_owner:
+          type: string
+          format: uuid
+          writeOnly: true
+      required:
+      - amount
+      - contributor
+      - family
     CountryEnum:
       enum:
       - AF
@@ -3747,6 +4144,42 @@ components:
         * `community` - Community programme
         * `sports` - Sports
         * `other` - Other
+    Family:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        code:
+          type: string
+          maxLength: 32
+        representative:
+          type: string
+          maxLength: 120
+        parent:
+          type: integer
+          nullable: true
+      required:
+      - code
+      - id
+      - representative
+    FamilyRequest:
+      type: object
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 32
+        representative:
+          type: string
+          minLength: 1
+          maxLength: 120
+        parent:
+          type: integer
+          nullable: true
+      required:
+      - code
+      - representative
     ForgotPasswordRequest:
       type: object
       description: Validate password reset request.
@@ -3769,6 +4202,34 @@ components:
         * `female` - Female
         * `other` - Other
         * `prefer_not_to_say` - Prefer not to say
+    Handover:
+      type: object
+      properties:
+        expected_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        gift_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+      required:
+      - expected_total
+      - gift_cost
+    HandoverRequest:
+      type: object
+      properties:
+        expected_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        gift_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+      required:
+      - expected_total
+      - gift_cost
     LanguageEnum:
       enum:
       - ne

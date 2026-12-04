@@ -73,6 +73,8 @@ export const KNOWN_ROOTS: ReadonlySet<string> = new Set([
   'admin',
   'auth',
   'profile',
+  'portal',
+  'recorder',
   'login',
   'register',
   'registration-success',
@@ -120,7 +122,7 @@ export function proxy(request: NextRequest) {
     return NextResponse.rewrite(new URL(UNKNOWN_ADDRESS, request.url))
   }
 
-  if ((pathname === '/admin' || pathname.startsWith('/admin/') || pathname === '/profile' || pathname.startsWith('/profile/'))) {
+  if (pathname === '/portal' || pathname === '/admin' || pathname.startsWith('/admin/') || pathname === '/profile' || pathname.startsWith('/profile/')) {
     if (access) return NextResponse.next()
 
     if (refresh && isDocumentNavigation(request)) {
