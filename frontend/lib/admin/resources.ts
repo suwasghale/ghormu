@@ -1,4 +1,4 @@
-import { Archive, CalendarDays, Construction, Inbox, LayoutDashboard, MapPin, Newspaper, Users, type LucideIcon } from "lucide-react"
+import { Archive, BadgeCheck, Building2, CalendarDays, Construction, HandHeart, Inbox, LayoutDashboard, MapPin, Network, Newspaper, Tags, UserRound, Users, type LucideIcon } from "lucide-react"
 
 export type FieldType =
   | "text"
@@ -14,6 +14,8 @@ export type FieldType =
   // A day with no time. Django's DateField wants "YYYY-MM-DD"; sending
   // the datetime-local value would append a time it then rejects.
   | "date"
+  // One record from another admin list, chosen by name; saved as its id.
+  | "relation"
 
 export interface Option {
   value: string
@@ -35,6 +37,8 @@ export interface FieldDef {
 
   /** Shown, never submitted. */
   readOnly?: boolean
+  /** For `relation`: the admin list to choose from, and the fields that name a row. */
+  relation?: { resource: string; labelFields: string[] }
 }
 
 export type ColumnType =
@@ -163,6 +167,32 @@ const PUBLISHING: FieldDef[] = [
 ]
 
 const STATUS_FILTER: FilterDef = { name: "status", label: "Status", options: STATUS_OPTIONS }
+
+// People. Mirrors PersonKindChoices, RecognitionChoices and CreditRoleChoices.
+const PERSON_KINDS: Option[] = [
+  { value: "person", label: "Person" },
+  { value: "organization", label: "Organisation or group" },
+]
+
+const RECOGNITION: Option[] = [
+  { value: "named", label: "Name and profile page" },
+  { value: "name_only", label: "Name only, no profile page" },
+  { value: "anonymous", label: "Anonymous: counted, never named" },
+  { value: "private", label: "Private: not shown anywhere" },
+]
+
+const CREDIT_ROLES: Option[] = [
+  { value: "contributor", label: "Contributor" },
+  { value: "creator", label: "Original creator" },
+  { value: "photographer", label: "Photographer" },
+  { value: "performer", label: "Performer" },
+  { value: "recorder", label: "Recorded it" },
+  { value: "owner", label: "Owner or copyright holder" },
+  { value: "donor", label: "Gave it to the archive" },
+  { value: "storyteller", label: "Told the story" },
+  { value: "researcher", label: "Researcher" },
+  { value: "translator", label: "Translator" },
+]
 
 export const RESOURCES: Record<string, ResourceDef> = {
   posts: {
@@ -485,7 +515,215 @@ export const RESOURCES: Record<string, ResourceDef> = {
       { name: "date_joined", label: "Joined", type: "datetime", group: "History", readOnly: true },
     ],
   },
+
+  // --------------------------------------------------------------------------
+  // People: the team and contributors
+  //
+  // A person is entered once and can then hold team roles and be credited on
+  // contributions. Their own choice of how to be acknowledged (Recognition)
+  // and the permission box decide what the public site shows.
+  // --------------------------------------------------------------------------
+
+  people: {
+    key: "people",
+    label: "People",
+    labelSingular: "Person",
+    icon: UserRound,
+    description: "Team members and contributors. Nobody needs an account to be credited.",
+    titleField: "name_ne",
+    searchPlaceholder: "Search by name…",
+    columns: [
+      { name: "photo_url", label: "", type: "image", className: "w-16" },
+      { name: "name_ne", label: "Name" },
+      { name: "name_en", label: "English" },
+      { name: "recognition", label: "Recognition", type: "badge", className: "w-44" },
+      { name: "consent_confirmed", label: "Permission", type: "boolean", className: "w-28" },
+      { name: "status", label: "Status", type: "status", className: "w-32" },
+    ],
+    filters: [
+      { name: "recognition", label: "Recognition", options: RECOGNITION },
+      { name: "kind", label: "Kind", options: PERSON_KINDS },
+      STATUS_FILTER,
+    ],
+    fields: [
+      { name: "kind", label: "Kind", type: "select", options: PERSON_KINDS, required: true, group: "Person" },
+      {
+        name: "recognition",
+        label: "How they want to be acknowledged",
+        type: "select",
+        options: RECOGNITION,
+        required: true,
+        group: "Person",
+        help: "Ask them. Anonymous people are counted but never named; private ones are not shown at all.",
+      },
+      {
+        name: "consent_confirmed",
+        label: "They agreed to be named, with this photo and these links",
+        type: "boolean",
+        group: "Person",
+      },
+      { name: "sort_order", label: "Order", type: "number", group: "Person", help: "Lower numbers come first." },
+      { name: "name_ne", label: "Name (Nepali)", type: "text", required: true, group: "Nepali" },
+      { name: "bio_ne", label: "About them (Nepali)", type: "textarea", rows: 4, group: "Nepali" },
+      { name: "name_en", label: "Name (English)", type: "text", group: "English", help: "Also makes the profile address." },
+      { name: "bio_en", label: "About them (English)", type: "textarea", rows: 4, group: "English" },
+      { name: "photo_url", label: "Photo", type: "image", group: "Photo and links", help: "Only shown with a profile page." },
+      { name: "website_url", label: "Website", type: "url", group: "Photo and links" },
+      { name: "facebook_url", label: "Facebook", type: "url", group: "Photo and links" },
+      { name: "youtube_url", label: "YouTube", type: "url", group: "Photo and links" },
+      { name: "slug", label: "Address", type: "text", group: "Photo and links", help: "/about/contributors/<address>. Leave empty to make one from the English name." },
+      ...PUBLISHING,
+    ],
+  },
+
+  memberships: {
+    key: "memberships",
+    label: "Team roles",
+    labelSingular: "Team role",
+    icon: Network,
+    description: "Who does what in the team. One person can hold several roles; an end date moves a role to former members.",
+    titleField: "title_ne",
+    searchPlaceholder: "Search by role or name…",
+    columns: [
+      { name: "person_label", label: "Person" },
+      { name: "title_ne", label: "Role" },
+      { name: "department_label", label: "Department" },
+      { name: "started_on", label: "Since", type: "date", className: "w-36" },
+      { name: "ended_on", label: "Until", type: "date", className: "w-36" },
+      { name: "is_public", label: "Shown", type: "boolean", className: "w-24" },
+    ],
+    filters: [
+      {
+        name: "is_public",
+        label: "Shown",
+        options: [
+          { value: "true", label: "Shown" },
+          { value: "false", label: "Hidden" },
+        ],
+      },
+    ],
+    fields: [
+      { name: "person", label: "Person", type: "relation", relation: { resource: "people", labelFields: ["name_ne", "name_en"] }, required: true, group: "Role" },
+      { name: "department", label: "Department", type: "relation", relation: { resource: "team-departments", labelFields: ["name_ne", "name_en"] }, required: true, group: "Role" },
+      { name: "started_on", label: "Started on", type: "date", required: true, group: "Role" },
+      { name: "ended_on", label: "Ended on", type: "date", group: "Role", help: "Leave empty while they are in this role." },
+      { name: "is_public", label: "Show on the team page", type: "boolean", group: "Role" },
+      { name: "sort_order", label: "Order", type: "number", group: "Role", help: "Lower numbers come first within the department." },
+      { name: "title_ne", label: "Role (Nepali)", type: "text", required: true, group: "Nepali", placeholder: "संस्थापक" },
+      { name: "duties_ne", label: "What they do (Nepali)", type: "textarea", rows: 3, group: "Nepali" },
+      { name: "title_en", label: "Role (English)", type: "text", group: "English", placeholder: "Founder" },
+      { name: "duties_en", label: "What they do (English)", type: "textarea", rows: 3, group: "English" },
+    ],
+  },
+
+  "team-departments": {
+    key: "team-departments",
+    label: "Team departments",
+    labelSingular: "Department",
+    icon: Building2,
+    description: "Groups on the team page. One with nobody in it is not shown.",
+    titleField: "name_ne",
+    searchPlaceholder: "Search by name…",
+    columns: [
+      { name: "name_ne", label: "Name" },
+      { name: "name_en", label: "English" },
+      { name: "sort_order", label: "Order", type: "number", className: "w-24" },
+    ],
+    filters: [],
+    fields: [
+      { name: "name_ne", label: "Name (Nepali)", type: "text", required: true, group: "Department" },
+      { name: "name_en", label: "Name (English)", type: "text", group: "Department" },
+      { name: "slug", label: "Short name", type: "text", required: true, group: "Department", help: "Lowercase letters and hyphens, e.g. media." },
+      { name: "sort_order", label: "Order", type: "number", group: "Department", help: "Lower numbers come first." },
+    ],
+  },
+
+  contributions: {
+    key: "contributions",
+    label: "Contributions",
+    labelSingular: "Contribution",
+    icon: HandHeart,
+    description: "What people gave: photographs, recordings, stories, help. Credit the people under Credits.",
+    titleField: "title_ne",
+    searchPlaceholder: "Search by title…",
+    columns: [
+      { name: "title_ne", label: "Title" },
+      { name: "category_label", label: "Category" },
+      { name: "year", label: "Year", type: "number", className: "w-24" },
+      { name: "status", label: "Status", type: "status", className: "w-32" },
+    ],
+    filters: [STATUS_FILTER],
+    fields: [
+      { name: "category", label: "Category", type: "relation", relation: { resource: "contribution-categories", labelFields: ["name_ne", "name_en"] }, required: true, group: "Contribution" },
+      { name: "year", label: "Year (AD)", type: "number", group: "Contribution", help: "When it was given, exact or best guess." },
+      {
+        name: "archive_item",
+        label: "Archive item",
+        type: "relation",
+        relation: { resource: "archive", labelFields: ["title_ne", "title_en"] },
+        group: "Contribution",
+        help: "If this became an archive item, its page will thank these people.",
+      },
+      { name: "title_ne", label: "Title (Nepali)", type: "text", required: true, group: "Nepali" },
+      { name: "description_ne", label: "Description (Nepali)", type: "textarea", rows: 3, group: "Nepali" },
+      { name: "date_label_ne", label: "Date shown (Nepali)", type: "text", group: "Nepali", placeholder: "२०८३ मंसिर" },
+      { name: "title_en", label: "Title (English)", type: "text", group: "English" },
+      { name: "description_en", label: "Description (English)", type: "textarea", rows: 3, group: "English" },
+      { name: "date_label_en", label: "Date shown (English)", type: "text", group: "English" },
+      ...PUBLISHING,
+    ],
+  },
+
+  credits: {
+    key: "credits",
+    label: "Credits",
+    labelSingular: "Credit",
+    icon: BadgeCheck,
+    description: "Who did what for each contribution. Several people can be credited on one.",
+    titleField: "person_label",
+    searchPlaceholder: "Search by person or contribution…",
+    columns: [
+      { name: "person_label", label: "Person" },
+      { name: "role", label: "Role", type: "badge", className: "w-44" },
+      { name: "contribution_label", label: "Contribution" },
+      { name: "show_publicly", label: "Shown", type: "boolean", className: "w-24" },
+    ],
+    filters: [{ name: "role", label: "Role", options: CREDIT_ROLES }],
+    fields: [
+      { name: "contribution", label: "Contribution", type: "relation", relation: { resource: "contributions", labelFields: ["title_ne", "title_en"] }, required: true, group: "Credit" },
+      { name: "person", label: "Person", type: "relation", relation: { resource: "people", labelFields: ["name_ne", "name_en"] }, required: true, group: "Credit" },
+      { name: "role", label: "Role", type: "select", options: CREDIT_ROLES, required: true, group: "Credit" },
+      { name: "show_publicly", label: "Show publicly", type: "boolean", group: "Credit", help: "Untick to keep the record without showing it." },
+      { name: "sort_order", label: "Order", type: "number", group: "Credit" },
+    ],
+  },
+
+  "contribution-categories": {
+    key: "contribution-categories",
+    label: "Contribution kinds",
+    labelSingular: "Kind",
+    icon: Tags,
+    description: "The kinds of help the contributors page can be filtered by. Add more any time.",
+    titleField: "name_ne",
+    searchPlaceholder: "Search by name…",
+    columns: [
+      { name: "name_ne", label: "Name" },
+      { name: "name_en", label: "English" },
+      { name: "sort_order", label: "Order", type: "number", className: "w-24" },
+    ],
+    filters: [],
+    fields: [
+      { name: "name_ne", label: "Name (Nepali)", type: "text", required: true, group: "Kind" },
+      { name: "name_en", label: "Name (English)", type: "text", group: "Kind" },
+      { name: "slug", label: "Short name", type: "text", required: true, group: "Kind", help: "Lowercase letters and hyphens, e.g. oral-history." },
+      { name: "sort_order", label: "Order", type: "number", group: "Kind" },
+    ],
+  },
 }
-export const RESOURCE_ORDER: string[] = ["posts", "events", "projects", "archive", "places", "messages", "users"]
+export const RESOURCE_ORDER: string[] = [
+  "posts", "events", "projects", "archive", "places",
+  "people", "memberships", "contributions", "credits", "team-departments", "contribution-categories",
+  "messages", "users",
+]
 export const DASHBOARD_ICON = LayoutDashboard
 export function getResource(key: string): ResourceDef | null { return RESOURCES[key] ?? null }

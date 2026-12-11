@@ -20,6 +20,7 @@ import { ArrowLeft, Loader2, Save } from "lucide-react"
 import { toast } from "sonner"
 
 import ImageField from "./image-field"
+import RelationSelect from "./relation-select"
 import RichTextField from "./rich-text"
 
 import {
@@ -472,6 +473,19 @@ function Field({
             </option>
           ))}
         </select>
+      ) : field.type === "relation" && field.relation ? (
+        <RelationSelect
+          id={id}
+          resource={field.relation.resource}
+          labelFields={field.relation.labelFields}
+          value={String(value ?? "")}
+          onChange={onChange}
+          onBlur={onBlur}
+          disabled={field.readOnly}
+          invalid={Boolean(error)}
+          describedBy={describedBy || undefined}
+          className={inputClass}
+        />
       ) : field.type === "html" ? (
         <RichTextField
           id={id}
@@ -673,7 +687,7 @@ function changedOnly(
     // A cleared optional field means null, not "". Django rejects "" on
     // a nullable non-string column such as `published_at`.
     payload[field.name] =
-      after === "" && (field.type === "datetime" || field.type === "number")
+      after === "" && (field.type === "datetime" || field.type === "number" || field.type === "date" || field.type === "relation")
         ? null
         : after
   }

@@ -27,6 +27,8 @@ const en: Dictionary = {
     vision: "Our Vision",
     culture: "Culture & Heritage",
     archive: "Digital Archive",
+    team: "Our team",
+    contributors: "Contributors",
 
     explore: "Explore",
     tourism: "Tourism",

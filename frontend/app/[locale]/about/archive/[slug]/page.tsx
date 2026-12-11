@@ -6,9 +6,11 @@ import { ArrowLeft, ShieldQuestion } from "lucide-react"
 import { ContentImage } from "@/components/site/content-ui"
 import { ShareButtons } from "@/components/site/share-buttons"
 import { JsonLd } from "@/components/site/json-ld"
+import { PersonAvatar, PersonName } from "@/components/site/people"
 import { Container } from "@/components/site/section"
 import { site } from "@/config/site"
 import archive from "@/content/archive"
+import people from "@/content/people"
 import { getArchiveItem } from "@/lib/api/content"
 import { itemDate } from "@/lib/archive"
 import { getDictionary, localizePath } from "@/lib/i18n"
@@ -55,6 +57,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function ArchiveItemPage({ params }: PageProps) {
   const { locale, item } = await load(params)
   const t = archive[locale]
+  const thanks = people[locale]
   const dict = getDictionary(locale)
   const date = itemDate(locale, item)
   const trail = crumbs(locale, [
@@ -138,6 +141,22 @@ export default async function ArchiveItemPage({ params }: PageProps) {
                 </div>
               ))}
             </dl>
+            {item.contributors && item.contributors.length > 0 && (
+              <div className="rounded-2xl bg-brand-muted p-6">
+                <h2 className="font-semibold">{thanks.credits.title}</h2>
+                <ul className="mt-4 flex flex-col gap-4">
+                  {item.contributors.map((credit) => (
+                    <li key={`${credit.person.name}-${credit.role}`} className="flex items-center gap-3">
+                      <PersonAvatar person={credit.person} />
+                      <span>
+                        <PersonName person={credit.person} locale={locale} className="font-medium" />
+                        <span className="block text-sm text-muted-foreground">{thanks.roles[credit.role]}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <div className="rounded-2xl bg-muted p-6">
               <ShieldQuestion aria-hidden="true" className="size-6 text-brand" />
               <p className="mt-3 font-semibold">{t.item.removalTitle}</p>

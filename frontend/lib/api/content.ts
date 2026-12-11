@@ -24,6 +24,7 @@ export const CONTENT_TAGS = {
   projects: "projects",
   archive: "archive",
   places: "places",
+  people: "people",
 } as const
 
 export type Post = {
@@ -78,6 +79,64 @@ export type ArchiveItem = {
   place: string
   credit: string
   image_url: string
+  /** Only on an item's own page: who to thank, as they agreed to be named. */
+  contributors?: Credit[]
+}
+
+// People ---------------------------------------------------------------------
+
+/** How a person appears in lists. `slug` and `photo_url` are empty unless they have a profile page. */
+export type PersonRef = { name: string; kind: "person" | "organization"; slug: string; photo_url: string }
+
+export type CreditRole =
+  | "contributor"
+  | "creator"
+  | "photographer"
+  | "performer"
+  | "recorder"
+  | "owner"
+  | "donor"
+  | "storyteller"
+  | "researcher"
+  | "translator"
+
+export type Credit = { person: PersonRef; role: CreditRole }
+
+export type TeamRole = {
+  person: PersonRef
+  department: string
+  title: string
+  duties: string
+  started_on: string
+  ended_on: string | null
+}
+
+export type Team = { departments: { slug: string; name: string; members: TeamRole[] }[]; former: TeamRole[] }
+
+export type CategoryRef = { slug: string; name: string }
+
+export type ContributorRow = { person: PersonRef; categories: CategoryRef[]; count: number; since: number | null }
+
+export type Contributors = {
+  categories: (CategoryRef & { count: number })[]
+  contributors: ContributorRow[]
+  /** How many contributors asked not to be named. */
+  anonymous: number
+}
+
+export type ContributorProfile = {
+  person: PersonRef & { bio: string; website_url: string; facebook_url: string; youtube_url: string }
+  roles: TeamRole[]
+  contributions: {
+    title: string
+    description: string
+    category: CategoryRef
+    year: number | null
+    date_label: string
+    role: CreditRole
+    archive_item: { slug: string; title: string; image_url: string } | null
+  }[]
+  totals: (CategoryRef & { count: number })[]
 }
 
 export type MapPlaceCategory = "sacred" | "school" | "water" | "viewpoint" | "trail" | "community" | "health" | "other"
@@ -147,7 +206,20 @@ export function listArchive(locale: Locale, kind?: ArchiveItem["kind"]) {
 }
 
 export async function getArchiveItem(locale: Locale, slug: string): Promise<ArchiveItem | null> {
-  return (await request<ArchiveItem>(`archive/${encodeURIComponent(slug)}/`, locale, [CONTENT_TAGS.archive])).data
+  // Tagged with people too: its page thanks whoever gave it.
+  return (await request<ArchiveItem>(`archive/${encodeURIComponent(slug)}/`, locale, [CONTENT_TAGS.archive, CONTENT_TAGS.people])).data
+}
+
+export function getTeam(locale: Locale) {
+  return request<Team>("team/", locale, [CONTENT_TAGS.people])
+}
+
+export function getContributors(locale: Locale) {
+  return request<Contributors>("contributors/", locale, [CONTENT_TAGS.people])
+}
+
+export async function getContributor(locale: Locale, slug: string): Promise<ContributorProfile | null> {
+  return (await request<ContributorProfile>(`contributors/${encodeURIComponent(slug)}/`, locale, [CONTENT_TAGS.people])).data
 }
 
 export function listPlaces(locale: Locale) {

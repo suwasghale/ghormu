@@ -31,6 +31,8 @@ const ne = {
     vision: "हाम्रो दृष्टि",
     culture: "संस्कृति र सम्पदा",
     archive: "डिजिटल अभिलेख",
+    team: "हाम्रो टोली",
+    contributors: "हाम्रा योगदानकर्ता",
 
     explore: "घुमफिर",
     tourism: "पर्यटन",
