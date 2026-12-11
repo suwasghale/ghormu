@@ -20,6 +20,7 @@ from drf_spectacular.utils import OpenApiParameter, extend_schema
 
 from apps.public_content import selectors
 from apps.public_content.api.serializers import (
+    ArchiveItemDetailSerializer,
     ArchiveItemSerializer,
     EventSerializer,
     MapPlaceSerializer,
@@ -155,7 +156,7 @@ class ArchiveListAPIView(_ListView):
 
 
 class ArchiveDetailAPIView(PublicContentAPIView):
-    serializer_class = ArchiveItemSerializer
+    serializer_class = ArchiveItemDetailSerializer
 
     @extend_schema(parameters=[PublicContentAPIView.language_parameter()])
     def get(self, request, slug: str, *args, **kwargs):

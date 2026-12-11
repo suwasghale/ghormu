@@ -4,7 +4,7 @@ Routes for the public website's content: public reads and staff admin.
 
 from django.urls import path
 
-from apps.public_content.api import admin_views, views
+from apps.public_content.api import admin_views, people, views
 
 public_urlpatterns = [
     path("posts/", views.PostListAPIView.as_view(), name="post-list"),
@@ -18,6 +18,17 @@ public_urlpatterns = [
         name="archive-detail",
     ),
     path("places/", views.MapPlaceListAPIView.as_view(), name="place-list"),
+    path("team/", people.TeamAPIView.as_view(), name="team"),
+    path(
+        "contributors/",
+        people.ContributorListAPIView.as_view(),
+        name="contributor-list",
+    ),
+    path(
+        "contributors/<slug:slug>/",
+        people.ContributorDetailAPIView.as_view(),
+        name="contributor-detail",
+    ),
 ]
 
 admin_urlpatterns = [
@@ -64,5 +75,65 @@ admin_urlpatterns = [
         "places/<uuid:id>/",
         admin_views.MapPlaceAdminDetailAPIView.as_view(),
         name="admin-place-detail",
+    ),
+    path(
+        "people/",
+        admin_views.PersonAdminListAPIView.as_view(),
+        name="admin-person-list",
+    ),
+    path(
+        "people/<uuid:id>/",
+        admin_views.PersonAdminDetailAPIView.as_view(),
+        name="admin-person-detail",
+    ),
+    path(
+        "team-departments/",
+        admin_views.DepartmentAdminListAPIView.as_view(),
+        name="admin-department-list",
+    ),
+    path(
+        "team-departments/<uuid:id>/",
+        admin_views.DepartmentAdminDetailAPIView.as_view(),
+        name="admin-department-detail",
+    ),
+    path(
+        "memberships/",
+        admin_views.MembershipAdminListAPIView.as_view(),
+        name="admin-membership-list",
+    ),
+    path(
+        "memberships/<uuid:id>/",
+        admin_views.MembershipAdminDetailAPIView.as_view(),
+        name="admin-membership-detail",
+    ),
+    path(
+        "contribution-categories/",
+        admin_views.CategoryAdminListAPIView.as_view(),
+        name="admin-category-list",
+    ),
+    path(
+        "contribution-categories/<uuid:id>/",
+        admin_views.CategoryAdminDetailAPIView.as_view(),
+        name="admin-category-detail",
+    ),
+    path(
+        "contributions/",
+        admin_views.ContributionAdminListAPIView.as_view(),
+        name="admin-contribution-list",
+    ),
+    path(
+        "contributions/<uuid:id>/",
+        admin_views.ContributionAdminDetailAPIView.as_view(),
+        name="admin-contribution-detail",
+    ),
+    path(
+        "credits/",
+        admin_views.CreditAdminListAPIView.as_view(),
+        name="admin-credit-list",
+    ),
+    path(
+        "credits/<uuid:id>/",
+        admin_views.CreditAdminDetailAPIView.as_view(),
+        name="admin-credit-detail",
     ),
 ]

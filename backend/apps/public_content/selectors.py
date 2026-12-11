@@ -10,8 +10,19 @@ from __future__ import annotations
 from django.db.models import Q, QuerySet
 from django.utils import timezone
 
-from apps.public_content.choices import ArchiveKindChoices
-from apps.public_content.models import ArchiveItem, Event, MapPlace, Post, Project
+from apps.public_content.choices import ArchiveKindChoices, RecognitionChoices
+from apps.public_content.models import (
+    ArchiveItem,
+    Contribution,
+    ContributionCategory,
+    ContributionCredit,
+    Event,
+    MapPlace,
+    Person,
+    Post,
+    Project,
+    TeamMembership,
+)
 
 
 def published_posts(*, kind: str | None = None) -> QuerySet[Post]:
@@ -92,3 +103,90 @@ def published_places(*, category: str | None = None) -> QuerySet[MapPlace]:
         queryset = queryset.filter(category=category)
 
     return queryset.order_by("sort_order", "name_ne")
+
+
+# =============================================================================
+# People
+#
+# Everyone's own choice of recognition is enforced here, once, for every
+# public page and endpoint:
+#
+#   named       name, photo, links and a profile page
+#   name_only   name in lists and credits, no profile page
+#   anonymous   counted as an anonymous contributor, never named
+#   private     not shown anywhere
+#
+# Naming someone also needs consent_confirmed. A draft person, a draft
+# contribution or a credit marked not to show is invisible whatever else
+# is set.
+# =============================================================================
+
+NAMED = (RecognitionChoices.NAMED, RecognitionChoices.NAME_ONLY)
+
+
+def nameable_people() -> QuerySet[Person]:
+    """Published people who agreed to be named."""
+
+    return Person.objects.published().filter(
+        consent_confirmed=True, recognition__in=NAMED
+    )
+
+
+def profile_person(slug: str) -> Person | None:
+    """A person with a public profile page: named, not name-only."""
+
+    return (
+        nameable_people()
+        .filter(recognition=RecognitionChoices.NAMED, slug=slug)
+        .first()
+    )
+
+
+def public_credits() -> QuerySet[ContributionCredit]:
+    """Credits that may appear on the site: named people and anonymous ones."""
+
+    showable = Person.objects.published().filter(
+        Q(recognition=RecognitionChoices.ANONYMOUS)
+        | Q(recognition__in=NAMED, consent_confirmed=True)
+    )
+
+    return (
+        ContributionCredit.objects.filter(
+            show_publicly=True,
+            contribution__in=Contribution.objects.published(),
+            person__in=showable,
+        )
+        .select_related(
+            "person",
+            "contribution",
+            "contribution__category",
+            "contribution__archive_item",
+        )
+        .order_by("-contribution__year", "-contribution__created_at", "sort_order")
+    )
+
+
+def team_memberships() -> QuerySet[TeamMembership]:
+    """Every public role of a nameable person, current and former."""
+
+    return (
+        TeamMembership.objects.filter(is_public=True, person__in=nameable_people())
+        .select_related("person", "department")
+        .order_by("department__sort_order", "sort_order", "started_on")
+    )
+
+
+def is_current(membership: TeamMembership) -> bool:
+    return membership.ended_on is None or membership.ended_on >= timezone.localdate()
+
+
+def contribution_categories() -> QuerySet[ContributionCategory]:
+    return ContributionCategory.objects.all()
+
+
+def archive_credits(item: ArchiveItem) -> QuerySet[ContributionCredit]:
+    """Who to thank under one archive item: named people only."""
+
+    return public_credits().filter(
+        contribution__archive_item=item, person__recognition__in=NAMED
+    )

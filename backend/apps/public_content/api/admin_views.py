@@ -12,12 +12,30 @@ from __future__ import annotations
 
 from apps.public_content.api.serializers import (
     ArchiveItemAdminSerializer,
+    ContributionAdminSerializer,
+    ContributionCategoryAdminSerializer,
+    ContributionCreditAdminSerializer,
     EventAdminSerializer,
     MapPlaceAdminSerializer,
+    PersonAdminSerializer,
     PostAdminSerializer,
     ProjectAdminSerializer,
+    TeamDepartmentAdminSerializer,
+    TeamMembershipAdminSerializer,
 )
-from apps.public_content.models import ArchiveItem, Event, MapPlace, Post, Project
+from apps.public_content.models import (
+    ArchiveItem,
+    Contribution,
+    ContributionCategory,
+    ContributionCredit,
+    Event,
+    MapPlace,
+    Person,
+    Post,
+    Project,
+    TeamDepartment,
+    TeamMembership,
+)
 from core.api.admin import AdminDetailAPIView, AdminListCreateAPIView
 
 
@@ -114,3 +132,129 @@ class MapPlaceAdminListAPIView(_MapPlaceConfig, AdminListCreateAPIView):
 
 class MapPlaceAdminDetailAPIView(_MapPlaceConfig, AdminDetailAPIView):
     """One map place."""
+
+
+# People ----------------------------------------------------------------------
+# Every change can alter the team page, the contributors list, a profile and
+# the credits under archive items, so they share one cache tag.
+
+_PEOPLE_PATHS = ("/about/team", "/about/contributors")
+
+
+class _PersonConfig:
+    model = Person
+    serializer_class = PersonAdminSerializer
+    search_fields = ("name_ne", "name_en", "slug")
+    filter_fields = ("kind", "recognition", "status", "consent_confirmed")
+    ordering_fields = ("sort_order", "name_ne", "created_at")
+    default_ordering = ("sort_order", "name_ne")
+    revalidate_tag = "people"
+    revalidate_extra_paths = _PEOPLE_PATHS
+
+
+class _DepartmentConfig:
+    model = TeamDepartment
+    serializer_class = TeamDepartmentAdminSerializer
+    search_fields = ("name_ne", "name_en", "slug")
+    filter_fields = ()
+    ordering_fields = ("sort_order", "name_ne")
+    default_ordering = ("sort_order", "name_ne")
+    revalidate_tag = "people"
+    revalidate_extra_paths = _PEOPLE_PATHS
+
+
+class _MembershipConfig:
+    model = TeamMembership
+    serializer_class = TeamMembershipAdminSerializer
+    search_fields = ("title_ne", "title_en", "person__name_ne", "person__name_en")
+    filter_fields = ("department", "person", "is_public")
+    ordering_fields = ("sort_order", "started_on", "created_at")
+    default_ordering = ("department__sort_order", "sort_order", "started_on")
+    revalidate_tag = "people"
+    revalidate_extra_paths = _PEOPLE_PATHS
+
+
+class _CategoryConfig:
+    model = ContributionCategory
+    serializer_class = ContributionCategoryAdminSerializer
+    search_fields = ("name_ne", "name_en", "slug")
+    filter_fields = ()
+    ordering_fields = ("sort_order", "name_ne")
+    default_ordering = ("sort_order", "name_ne")
+    revalidate_tag = "people"
+    revalidate_extra_paths = _PEOPLE_PATHS
+
+
+class _ContributionConfig:
+    model = Contribution
+    serializer_class = ContributionAdminSerializer
+    search_fields = ("title_ne", "title_en", "description_ne", "description_en")
+    filter_fields = ("category", "status", "archive_item")
+    ordering_fields = ("year", "created_at", "title_ne")
+    default_ordering = ("-created_at",)
+    revalidate_tag = "people"
+    revalidate_extra_paths = (*_PEOPLE_PATHS, "/about/archive")
+
+
+class _CreditConfig:
+    model = ContributionCredit
+    serializer_class = ContributionCreditAdminSerializer
+    search_fields = (
+        "person__name_ne",
+        "person__name_en",
+        "contribution__title_ne",
+        "contribution__title_en",
+    )
+    filter_fields = ("contribution", "person", "role", "show_publicly")
+    ordering_fields = ("sort_order", "created_at")
+    default_ordering = ("-created_at",)
+    revalidate_tag = "people"
+    revalidate_extra_paths = (*_PEOPLE_PATHS, "/about/archive")
+
+
+class PersonAdminListAPIView(_PersonConfig, AdminListCreateAPIView):
+    """People: the team and contributors."""
+
+
+class PersonAdminDetailAPIView(_PersonConfig, AdminDetailAPIView):
+    """One person."""
+
+
+class DepartmentAdminListAPIView(_DepartmentConfig, AdminListCreateAPIView):
+    """Team departments."""
+
+
+class DepartmentAdminDetailAPIView(_DepartmentConfig, AdminDetailAPIView):
+    """One team department."""
+
+
+class MembershipAdminListAPIView(_MembershipConfig, AdminListCreateAPIView):
+    """Team roles."""
+
+
+class MembershipAdminDetailAPIView(_MembershipConfig, AdminDetailAPIView):
+    """One team role."""
+
+
+class CategoryAdminListAPIView(_CategoryConfig, AdminListCreateAPIView):
+    """Contribution categories."""
+
+
+class CategoryAdminDetailAPIView(_CategoryConfig, AdminDetailAPIView):
+    """One contribution category."""
+
+
+class ContributionAdminListAPIView(_ContributionConfig, AdminListCreateAPIView):
+    """Contributions."""
+
+
+class ContributionAdminDetailAPIView(_ContributionConfig, AdminDetailAPIView):
+    """One contribution."""
+
+
+class CreditAdminListAPIView(_CreditConfig, AdminListCreateAPIView):
+    """Credits: who did what for each contribution."""
+
+
+class CreditAdminDetailAPIView(_CreditConfig, AdminDetailAPIView):
+    """One credit."""

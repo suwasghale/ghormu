@@ -1,6 +1,7 @@
 """
 Content shown on the public website: news and notices, events,
-development projects and the digital archive.
+development projects, the digital archive, and the people behind it all
+(the team and contributors).
 
 Translatable text is stored as paired columns (``title_ne`` / ``title_en``),
 read through ``core.i18n.localized`` so an English visitor sees the Nepali
@@ -23,10 +24,13 @@ from django.utils.text import slugify
 
 from apps.public_content.choices import (
     ArchiveKindChoices,
+    CreditRoleChoices,
     EventCategoryChoices,
     MapPlaceCategoryChoices,
+    PersonKindChoices,
     PostKindChoices,
     ProjectStageChoices,
+    RecognitionChoices,
 )
 from core.content import plain_text, sanitize_html, strip_html
 from core.models import PublishableModel, TimeStampedModel, UUIDModel
@@ -543,3 +547,322 @@ class MapPlace(ContentModel):
         self.description_ne = plain_text(self.description_ne)
         self.description_en = plain_text(self.description_en)
         super().save(*args, **kwargs)
+
+
+# =============================================================================
+# People: the team, and everyone who contributed
+# =============================================================================
+
+
+def _order_field(
+    help_text: str = "Lower numbers come first.",
+) -> models.PositiveSmallIntegerField:
+    return models.PositiveSmallIntegerField(
+        default=0, help_text=help_text, verbose_name="Order"
+    )
+
+
+class Person(ContentModel):
+    """
+    Someone the site thanks or introduces: a team member, a contributor, or
+    both. Not a login account; nobody has to register to be credited.
+
+    ``recognition`` is the person's own choice of how to be acknowledged, and
+    every public query honours it (see selectors). Naming someone publicly
+    also needs ``consent_confirmed``.
+    """
+
+    slug = models.SlugField(
+        max_length=80,
+        unique=True,
+        blank=True,
+        help_text="Part of the address: /about/contributors/<slug>.",
+        verbose_name="Slug",
+    )
+
+    kind = models.CharField(
+        max_length=20,
+        choices=PersonKindChoices.choices,
+        default=PersonKindChoices.PERSON,
+        verbose_name="Kind",
+    )
+
+    name_ne = models.CharField(max_length=150, verbose_name="Name (Nepali)")
+    name_en = models.CharField(
+        max_length=150, blank=True, verbose_name="Name (English)"
+    )
+
+    photo_url = media_url_field("Photo")
+
+    bio_ne = models.TextField(
+        max_length=2000, blank=True, verbose_name="About (Nepali)"
+    )
+    bio_en = models.TextField(
+        max_length=2000, blank=True, verbose_name="About (English)"
+    )
+
+    website_url = models.URLField(blank=True, verbose_name="Website")
+    facebook_url = models.URLField(blank=True, verbose_name="Facebook")
+    youtube_url = models.URLField(blank=True, verbose_name="YouTube")
+
+    recognition = models.CharField(
+        max_length=20,
+        choices=RecognitionChoices.choices,
+        default=RecognitionChoices.NAMED,
+        help_text="How this person asked to be acknowledged.",
+        verbose_name="Recognition",
+    )
+
+    consent_confirmed = models.BooleanField(
+        default=False,
+        help_text=(
+            "They agreed to be named on the website, with this photo and these links."
+        ),
+        verbose_name="Permission confirmed",
+    )
+
+    sort_order = _order_field()
+
+    class Meta:
+        ordering = ("sort_order", "name_ne")
+        verbose_name = "person"
+        verbose_name_plural = "people"
+
+    def __str__(self) -> str:
+        return self.name_en or self.name_ne
+
+    @property
+    def is_named(self) -> bool:
+        return self.recognition in (
+            RecognitionChoices.NAMED,
+            RecognitionChoices.NAME_ONLY,
+        )
+
+    def clean(self) -> None:
+        super().clean()
+
+        if self.status == "published" and self.is_named and not self.consent_confirmed:
+            raise ValidationError(
+                {
+                    "consent_confirmed": (
+                        "Confirm they agreed to be named before publishing."
+                    )
+                }
+            )
+
+    def save(self, *args, **kwargs):
+        self.bio_ne = plain_text(self.bio_ne)
+        self.bio_en = plain_text(self.bio_en)
+
+        if not self.slug:
+            self.slug = unique_slug(self, self.name_en, fallback="person")
+
+        super().save(*args, **kwargs)
+
+
+class TeamDepartment(UUIDModel, TimeStampedModel):
+    """A group within the team. One with no current member is not shown."""
+
+    slug = models.SlugField(max_length=60, unique=True, verbose_name="Slug")
+    name_ne = models.CharField(max_length=120, verbose_name="Name (Nepali)")
+    name_en = models.CharField(
+        max_length=120, blank=True, verbose_name="Name (English)"
+    )
+    sort_order = _order_field()
+
+    class Meta:
+        ordering = ("sort_order", "name_ne")
+        verbose_name = "team department"
+        verbose_name_plural = "team departments"
+
+    def __str__(self) -> str:
+        return self.name_en or self.name_ne
+
+
+class TeamMembership(UUIDModel, TimeStampedModel):
+    """
+    One role one person holds in one department. A person can hold several;
+    with an end date the role shows among former members.
+    """
+
+    person = models.ForeignKey(
+        Person,
+        on_delete=models.CASCADE,
+        related_name="memberships",
+        verbose_name="Person",
+    )
+    department = models.ForeignKey(
+        TeamDepartment,
+        on_delete=models.PROTECT,
+        related_name="memberships",
+        verbose_name="Department",
+    )
+
+    title_ne = models.CharField(max_length=150, verbose_name="Role (Nepali)")
+    title_en = models.CharField(
+        max_length=150, blank=True, verbose_name="Role (English)"
+    )
+
+    duties_ne = models.TextField(
+        max_length=1000, blank=True, verbose_name="What they do (Nepali)"
+    )
+    duties_en = models.TextField(
+        max_length=1000, blank=True, verbose_name="What they do (English)"
+    )
+
+    started_on = models.DateField(verbose_name="Started on")
+    ended_on = models.DateField(
+        null=True,
+        blank=True,
+        help_text="Leave empty while they are in this role.",
+        verbose_name="Ended on",
+    )
+
+    is_public = models.BooleanField(default=True, verbose_name="Show on the team page")
+
+    sort_order = _order_field()
+
+    class Meta:
+        ordering = ("department__sort_order", "sort_order", "started_on")
+        verbose_name = "team membership"
+        verbose_name_plural = "team memberships"
+
+    def __str__(self) -> str:
+        return f"{self.person} · {self.title_en or self.title_ne}"
+
+    def clean(self) -> None:
+        super().clean()
+
+        if self.ended_on and self.started_on and self.ended_on < self.started_on:
+            raise ValidationError(
+                {"ended_on": "The end date is before the start date."}
+            )
+
+    def save(self, *args, **kwargs):
+        self.duties_ne = plain_text(self.duties_ne)
+        self.duties_en = plain_text(self.duties_en)
+        super().save(*args, **kwargs)
+
+
+class ContributionCategory(UUIDModel, TimeStampedModel):
+    """A kind of contribution: photographs, songs, money, time. Editable."""
+
+    slug = models.SlugField(max_length=60, unique=True, verbose_name="Slug")
+    name_ne = models.CharField(max_length=120, verbose_name="Name (Nepali)")
+    name_en = models.CharField(
+        max_length=120, blank=True, verbose_name="Name (English)"
+    )
+    sort_order = _order_field()
+
+    class Meta:
+        ordering = ("sort_order", "name_ne")
+        verbose_name = "contribution category"
+        verbose_name_plural = "contribution categories"
+
+    def __str__(self) -> str:
+        return self.name_en or self.name_ne
+
+
+class Contribution(ContentModel):
+    """
+    Something given to Ghormu's record: a set of photographs, a recording,
+    a story, help with the work. Its people are credited through
+    ``ContributionCredit``, each in their own role.
+    """
+
+    title_ne = models.CharField(max_length=200, verbose_name="Title (Nepali)")
+    title_en = models.CharField(
+        max_length=200, blank=True, verbose_name="Title (English)"
+    )
+
+    description_ne = models.TextField(
+        max_length=2000, blank=True, verbose_name="Description (Nepali)"
+    )
+    description_en = models.TextField(
+        max_length=2000, blank=True, verbose_name="Description (English)"
+    )
+
+    category = models.ForeignKey(
+        ContributionCategory,
+        on_delete=models.PROTECT,
+        related_name="contributions",
+        verbose_name="Category",
+    )
+
+    year = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1800), MaxValueValidator(2200)],
+        help_text="Gregorian year it was given, exact or best guess.",
+        verbose_name="Year (AD)",
+    )
+    date_label_ne = models.CharField(
+        max_length=100, blank=True, verbose_name="Date shown (Nepali)"
+    )
+    date_label_en = models.CharField(
+        max_length=100, blank=True, verbose_name="Date shown (English)"
+    )
+
+    archive_item = models.ForeignKey(
+        ArchiveItem,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="contributions",
+        help_text=(
+            "The archive item this became, if any: its page will credit these people."
+        ),
+        verbose_name="Archive item",
+    )
+
+    class Meta:
+        ordering = ("-year", "-created_at")
+        verbose_name = "contribution"
+        verbose_name_plural = "contributions"
+
+    def __str__(self) -> str:
+        return self.title_en or self.title_ne
+
+    def save(self, *args, **kwargs):
+        self.description_ne = plain_text(self.description_ne)
+        self.description_en = plain_text(self.description_en)
+        super().save(*args, **kwargs)
+
+
+class ContributionCredit(UUIDModel, TimeStampedModel):
+    """One person's part in one contribution."""
+
+    contribution = models.ForeignKey(
+        Contribution,
+        on_delete=models.CASCADE,
+        related_name="credits",
+        verbose_name="Contribution",
+    )
+    person = models.ForeignKey(
+        Person, on_delete=models.CASCADE, related_name="credits", verbose_name="Person"
+    )
+    role = models.CharField(
+        max_length=20,
+        choices=CreditRoleChoices.choices,
+        default=CreditRoleChoices.CONTRIBUTOR,
+        verbose_name="Role",
+    )
+    show_publicly = models.BooleanField(
+        default=True,
+        help_text="Untick to record the credit without showing it.",
+        verbose_name="Show publicly",
+    )
+    sort_order = _order_field()
+
+    class Meta:
+        ordering = ("sort_order", "created_at")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("contribution", "person", "role"), name="unique_credit_per_role"
+            )
+        ]
+        verbose_name = "credit"
+        verbose_name_plural = "credits"
+
+    def __str__(self) -> str:
+        return f"{self.person} · {self.get_role_display()} · {self.contribution}"

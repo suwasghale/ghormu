@@ -53,3 +53,37 @@ class MapPlaceCategoryChoices(models.TextChoices):
     COMMUNITY = "community", "Community place"
     HEALTH = "health", "Health"
     OTHER = "other", "Other"
+
+
+class PersonKindChoices(models.TextChoices):
+    """Contributors are mostly people, sometimes a group or an organisation."""
+
+    PERSON = "person", "Person"
+    ORGANIZATION = "organization", "Organisation or group"
+
+
+class RecognitionChoices(models.TextChoices):
+    """
+    How someone asked to be acknowledged. Their choice, recorded once, and
+    respected everywhere the site could name them.
+    """
+
+    NAMED = "named", "Name and profile page"
+    NAME_ONLY = "name_only", "Name only, no profile page"
+    ANONYMOUS = "anonymous", "Anonymous: counted, never named"
+    PRIVATE = "private", "Private: not shown anywhere"
+
+
+class CreditRoleChoices(models.TextChoices):
+    """What a person did for one contribution."""
+
+    CONTRIBUTOR = "contributor", "Contributor"
+    CREATOR = "creator", "Original creator"
+    PHOTOGRAPHER = "photographer", "Photographer"
+    PERFORMER = "performer", "Performer"
+    RECORDER = "recorder", "Recorded it"
+    OWNER = "owner", "Owner or copyright holder"
+    DONOR = "donor", "Gave it to the archive"
+    STORYTELLER = "storyteller", "Told the story"
+    RESEARCHER = "researcher", "Researcher"
+    TRANSLATOR = "translator", "Translator"

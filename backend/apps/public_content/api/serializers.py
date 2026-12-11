@@ -13,8 +13,20 @@ import copy
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
-from apps.public_content.models import ArchiveItem, Event, MapPlace, Post, Project
-from core.api.admin_serializers import PublishableAdminSerializer
+from apps.public_content.models import (
+    ArchiveItem,
+    Contribution,
+    ContributionCategory,
+    ContributionCredit,
+    Event,
+    MapPlace,
+    Person,
+    Post,
+    Project,
+    TeamDepartment,
+    TeamMembership,
+)
+from core.api.admin_serializers import AdminModelSerializer, PublishableAdminSerializer
 from core.api.fields import LocalizedField
 
 # =============================================================================
@@ -114,6 +126,25 @@ class ArchiveItemSerializer(serializers.ModelSerializer):
         )
 
 
+class ArchiveItemDetailSerializer(ArchiveItemSerializer):
+    """One item's page: also who gave it, as they agreed to be named."""
+
+    contributors = serializers.SerializerMethodField()
+
+    class Meta(ArchiveItemSerializer.Meta):
+        fields = (*ArchiveItemSerializer.Meta.fields, "contributors")
+
+    def get_contributors(self, item) -> list[dict]:
+        from apps.public_content import selectors
+        from apps.public_content.api.people import person_ref
+
+        language = self.context.get("language", "ne")
+        return [
+            {"person": person_ref(credit.person, language), "role": credit.role}
+            for credit in selectors.archive_credits(item)
+        ]
+
+
 class MapPlaceSerializer(serializers.ModelSerializer):
     name = LocalizedField()
     description = LocalizedField()
@@ -195,3 +226,78 @@ class ArchiveItemAdminSerializer(_AdminBase):
 class MapPlaceAdminSerializer(_AdminBase):
     class Meta(_AdminBase.Meta):
         model = MapPlace
+
+
+# People ----------------------------------------------------------------------
+
+
+def _label(obj) -> str:
+    """How a linked record reads in an admin table: both names when they differ."""
+
+    if obj is None:
+        return ""
+    parts = [getattr(obj, f"{prefix}_ne", "") for prefix in ("name", "title")]
+    parts += [getattr(obj, f"{prefix}_en", "") for prefix in ("name", "title")]
+    names = [part for part in parts if part]
+    return " · ".join(dict.fromkeys(names))
+
+
+class _AdminPlain(ModelCleanMixin, AdminModelSerializer):
+    """Admin records with no publication status of their own."""
+
+    class Meta:
+        fields = "__all__"
+
+
+class PersonAdminSerializer(_AdminBase):
+    class Meta(_AdminBase.Meta):
+        model = Person
+        extra_kwargs = {"slug": {"required": False}}
+
+
+class TeamDepartmentAdminSerializer(_AdminPlain):
+    class Meta(_AdminPlain.Meta):
+        model = TeamDepartment
+
+
+class TeamMembershipAdminSerializer(_AdminPlain):
+    person_label = serializers.SerializerMethodField()
+    department_label = serializers.SerializerMethodField()
+
+    class Meta(_AdminPlain.Meta):
+        model = TeamMembership
+
+    def get_person_label(self, obj) -> str:
+        return _label(obj.person)
+
+    def get_department_label(self, obj) -> str:
+        return _label(obj.department)
+
+
+class ContributionCategoryAdminSerializer(_AdminPlain):
+    class Meta(_AdminPlain.Meta):
+        model = ContributionCategory
+
+
+class ContributionAdminSerializer(_AdminBase):
+    category_label = serializers.SerializerMethodField()
+
+    class Meta(_AdminBase.Meta):
+        model = Contribution
+
+    def get_category_label(self, obj) -> str:
+        return _label(obj.category)
+
+
+class ContributionCreditAdminSerializer(_AdminPlain):
+    person_label = serializers.SerializerMethodField()
+    contribution_label = serializers.SerializerMethodField()
+
+    class Meta(_AdminPlain.Meta):
+        model = ContributionCredit
+
+    def get_person_label(self, obj) -> str:
+        return _label(obj.person)
+
+    def get_contribution_label(self, obj) -> str:
+        return _label(obj.contribution)
