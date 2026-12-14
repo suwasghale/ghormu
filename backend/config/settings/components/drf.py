@@ -137,7 +137,7 @@ if ENABLE_SESSION_AUTHENTICATION:
 # =============================================================================
 
 DEFAULT_RENDERER_CLASSES = [
-    "core.api.renderers.ORJSONRenderer",
+    "core.api.renderers.CompactJSONRenderer",
 ]
 
 if ENABLE_BROWSABLE_API:

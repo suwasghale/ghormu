@@ -5,7 +5,7 @@ requires-python = ">=3.14"
 dependencies = [
     "boto3>=1.43.38",
     "celery>=5.6.3",
-    "django>=6.0.8,<6.1",
+    "django>=6.0.11,<6.1",
     "django-celery-beat>=2.9.0",
     "django-celery-results>=2.6.0",
     "django-cors-headers>=4.9.0",
@@ -24,7 +24,6 @@ dependencies = [
     "gunicorn>=26.0.0",
     "httpx>=0.28.1",
     "nh3>=0.3.7",
-    "orjson>=3.11.9",
     "phonenumbers>=9.0.33",
     "pillow>=13.0.0",
     "psycopg[binary]>=3.3.4",

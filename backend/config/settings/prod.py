@@ -77,7 +77,7 @@ if not CORS_ALLOWED_ORIGINS and not CORS_ALLOWED_ORIGIN_REGEXES:  # noqa: F405
 # The browsable API renders a writable HTML UI for every endpoint.
 REST_FRAMEWORK = {  # noqa: F405
     **REST_FRAMEWORK,  # noqa: F405
-    "DEFAULT_RENDERER_CLASSES": ("core.api.renderers.ORJSONRenderer",),
+    "DEFAULT_RENDERER_CLASSES": ("core.api.renderers.CompactJSONRenderer",),
     "DEFAULT_AUTHENTICATION_CLASSES": (
         "apps.users.authentication.SessionAwareJWTAuthentication",
     ),
