@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "../globals.css";
 import Providers from "./providers"
 import { site } from "@/config/site"
+import { fontVariables } from "@/lib/fonts"
 
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
@@ -25,7 +26,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className="h-full antialiased"
+      className={`${fontVariables} h-full antialiased`}
     >
       <body>
         <Providers>

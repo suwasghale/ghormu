@@ -30,10 +30,15 @@ type MfaChallengeFormProps = {
   /** Abandon the challenge, with the reason to show on the first step. */
   onRestart: (message?: string) => void
   restartLabel?: string
+  /** `card` is its own bordered box; `plain` sits inside a layout that already frames it. */
+  variant?: "card" | "plain"
 }
 
 const inputClass =
   "w-full rounded-lg border border-gray-300 px-4 py-3 text-gray-900 outline-none focus:border-black focus:ring-2 focus:ring-black/10"
+
+const plainInputClass =
+  "h-12 w-full rounded-xl border border-neutral-400 bg-white px-4 text-gray-900 outline-none transition hover:border-neutral-600 focus:border-brand focus:ring-4 focus:ring-brand/15"
 
 const EXPIRED_MESSAGE = "Your verification session expired. Please sign in again."
 
@@ -42,6 +47,7 @@ export default function MfaChallengeForm({
   onAuthenticated,
   onRestart,
   restartLabel = "Use a different account or restart sign-in",
+  variant = "card",
 }: MfaChallengeFormProps) {
   const [code, setCode] = useState("")
   const [loading, setLoading] = useState(false)
@@ -92,7 +98,11 @@ export default function MfaChallengeForm({
     <form
       onSubmit={handleSubmit}
       aria-busy={loading}
-      className="w-full max-w-md space-y-6 rounded-2xl border border-gray-200 bg-white p-8 shadow-lg"
+      className={
+        variant === "plain"
+          ? "space-y-6"
+          : "w-full max-w-md space-y-6 rounded-2xl border border-gray-200 bg-white p-8 shadow-lg"
+      }
     >
       <div className="space-y-2 text-center">
         <h1 className="text-3xl font-bold tracking-tight text-gray-950">
@@ -119,7 +129,7 @@ export default function MfaChallengeForm({
           maxLength={32}
           required
           aria-describedby={error ? "mfa-challenge-error" : undefined}
-          className={inputClass}
+          className={variant === "plain" ? plainInputClass : inputClass}
         />
       </div>
 
@@ -136,7 +146,11 @@ export default function MfaChallengeForm({
       <button
         type="submit"
         disabled={loading}
-        className="w-full rounded-lg bg-black py-3 font-medium text-white hover:bg-gray-900 disabled:opacity-60"
+        className={
+          variant === "plain"
+            ? "h-12 w-full rounded-xl bg-brand font-semibold text-brand-foreground shadow-sm transition hover:brightness-110 disabled:opacity-60"
+            : "w-full rounded-lg bg-black py-3 font-medium text-white hover:bg-gray-900 disabled:opacity-60"
+        }
       >
         {loading ? "Verifying..." : "Verify code"}
       </button>
@@ -145,7 +159,7 @@ export default function MfaChallengeForm({
         type="button"
         disabled={loading}
         onClick={() => onRestart()}
-        className="w-full text-sm font-medium text-gray-700 underline"
+        className="w-full text-sm font-medium text-gray-700 underline hover:text-brand"
       >
         {restartLabel}
       </button>
