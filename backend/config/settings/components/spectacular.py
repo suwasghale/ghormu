@@ -49,6 +49,9 @@ SPECTACULAR_SETTINGS = {
         "ArchiveKindEnum": "apps.public_content.choices.ArchiveKindChoices",
         "EventCategoryEnum": "apps.public_content.choices.EventCategoryChoices",
         "MapPlaceCategoryEnum": "apps.public_content.choices.MapPlaceCategoryChoices",
+        "PersonKindEnum": "apps.public_content.choices.PersonKindChoices",
+        "CreditRoleEnum": "apps.public_content.choices.CreditRoleChoices",
+        "RecognitionEnum": "apps.public_content.choices.RecognitionChoices",
         "LanguageEnum": "core.choices.LanguageChoices",
     },
     "SWAGGER_UI_SETTINGS": {

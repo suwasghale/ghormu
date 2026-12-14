@@ -12,9 +12,14 @@ from __future__ import annotations
 from collections import OrderedDict
 
 from drf_spectacular.utils import OpenApiParameter, extend_schema
+from rest_framework import serializers
 
 from apps.public_content import selectors
-from apps.public_content.choices import RecognitionChoices
+from apps.public_content.choices import (
+    CreditRoleChoices,
+    PersonKindChoices,
+    RecognitionChoices,
+)
 from apps.public_content.models import (
     ArchiveItem,
     ContributionCredit,
@@ -25,6 +30,102 @@ from core.api.public import PublicContentAPIView
 from core.api.responses import SuccessResponse
 from core.exceptions import NotFound
 from core.i18n import localized
+
+# =============================================================================
+# What these endpoints return (documentation only)
+#
+# The views below build their data by hand, so the API schema has nothing to
+# read it from. These describe the same shapes for the generated docs and
+# clients; they are never used to produce a response.
+# =============================================================================
+
+
+class PersonRefSerializer(serializers.Serializer):
+    """
+    How a person appears in a list or a credit line. ``slug`` and
+    ``photo_url`` are empty unless the person has a public profile page.
+    """
+
+    name = serializers.CharField()
+    kind = serializers.ChoiceField(choices=PersonKindChoices.choices)
+    slug = serializers.CharField(allow_blank=True)
+    photo_url = serializers.CharField(allow_blank=True)
+
+
+class TeamRoleSerializer(serializers.Serializer):
+    person = PersonRefSerializer()
+    department = serializers.CharField()
+    title = serializers.CharField()
+    duties = serializers.CharField(allow_blank=True)
+    started_on = serializers.DateField()
+    ended_on = serializers.DateField(allow_null=True)
+
+
+class TeamDepartmentGroupSerializer(serializers.Serializer):
+    slug = serializers.SlugField()
+    name = serializers.CharField()
+    members = TeamRoleSerializer(many=True)
+
+
+class TeamSerializer(serializers.Serializer):
+    """Current members by department, then former members."""
+
+    departments = TeamDepartmentGroupSerializer(many=True)
+    former = TeamRoleSerializer(many=True)
+
+
+class CategoryRefSerializer(serializers.Serializer):
+    slug = serializers.SlugField()
+    name = serializers.CharField()
+
+
+class CategoryCountSerializer(CategoryRefSerializer):
+    count = serializers.IntegerField()
+
+
+class ContributorRowSerializer(serializers.Serializer):
+    person = PersonRefSerializer()
+    categories = CategoryRefSerializer(many=True)
+    count = serializers.IntegerField()
+    since = serializers.IntegerField(allow_null=True)
+
+
+class ContributorsSerializer(serializers.Serializer):
+    categories = CategoryCountSerializer(many=True)
+    contributors = ContributorRowSerializer(many=True)
+    anonymous = serializers.IntegerField(
+        help_text="How many contributors asked not to be named."
+    )
+
+
+class ArchiveRefSerializer(serializers.Serializer):
+    slug = serializers.SlugField()
+    title = serializers.CharField()
+    image_url = serializers.CharField(allow_blank=True)
+
+
+class ProfileContributionSerializer(serializers.Serializer):
+    title = serializers.CharField()
+    description = serializers.CharField(allow_blank=True)
+    category = CategoryRefSerializer()
+    year = serializers.IntegerField(allow_null=True)
+    date_label = serializers.CharField(allow_blank=True)
+    role = serializers.ChoiceField(choices=CreditRoleChoices.choices)
+    archive_item = ArchiveRefSerializer(allow_null=True)
+
+
+class ProfilePersonSerializer(PersonRefSerializer):
+    bio = serializers.CharField(allow_blank=True)
+    website_url = serializers.CharField(allow_blank=True)
+    facebook_url = serializers.CharField(allow_blank=True)
+    youtube_url = serializers.CharField(allow_blank=True)
+
+
+class ContributorProfileSerializer(serializers.Serializer):
+    person = ProfilePersonSerializer()
+    roles = TeamRoleSerializer(many=True)
+    contributions = ProfileContributionSerializer(many=True)
+    totals = CategoryCountSerializer(many=True)
 
 
 def person_ref(person: Person, language: str) -> dict:
@@ -67,7 +168,12 @@ def archive_ref(item: ArchiveItem | None, language: str) -> dict | None:
 class TeamAPIView(PublicContentAPIView):
     """The team page: current members by department, then former members."""
 
-    @extend_schema(parameters=[PublicContentAPIView.language_parameter()])
+    serializer_class = TeamSerializer
+
+    @extend_schema(
+        operation_id="content_team_retrieve",
+        parameters=[PublicContentAPIView.language_parameter()],
+    )
     def get(self, request, *args, **kwargs):
         language = self.language
         departments: OrderedDict[str, dict] = OrderedDict()
@@ -95,11 +201,14 @@ class TeamAPIView(PublicContentAPIView):
 class ContributorListAPIView(PublicContentAPIView):
     """Everyone thanked, grouped by person, with the kinds of help they gave."""
 
+    serializer_class = ContributorsSerializer
+
     @extend_schema(
+        operation_id="content_contributors_list",
         parameters=[
             PublicContentAPIView.language_parameter(),
             OpenApiParameter("category", str, description="A category slug."),
-        ]
+        ],
     )
     def get(self, request, *args, **kwargs):
         language = self.language
@@ -181,7 +290,12 @@ class ContributorListAPIView(PublicContentAPIView):
 class ContributorDetailAPIView(PublicContentAPIView):
     """One person's page: who they are, their roles, what they gave."""
 
-    @extend_schema(parameters=[PublicContentAPIView.language_parameter()])
+    serializer_class = ContributorProfileSerializer
+
+    @extend_schema(
+        operation_id="content_contributors_retrieve",
+        parameters=[PublicContentAPIView.language_parameter()],
+    )
     def get(self, request, slug: str, *args, **kwargs):
         person = selectors.profile_person(slug)
         if person is None:
