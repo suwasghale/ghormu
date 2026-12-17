@@ -1,11 +1,12 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { ArrowRight, CalendarDays, ChevronDown, CloudSun, Megaphone, Mic, Music, Phone, ScrollText, type LucideIcon } from "lucide-react"
+import { ArrowRight, CalendarDays, MapPin, CloudSun, Megaphone, Music, Phone, ScrollText, type LucideIcon } from "lucide-react"
 
 import { EventCard } from "@/components/site/event-card"
 import { JsonLd } from "@/components/site/json-ld"
-import { PhotoCredit, PhotoImage } from "@/components/site/photo"
+import { VillageAlbum } from "@/components/site/village-album"
+import { PhotoImage } from "@/components/site/photo"
 import { PostCard } from "@/components/site/post-card"
 import { VideoPlayer } from "@/components/site/video-player"
 import { ArrowLink, buttonStyles, Container, Section } from "@/components/site/section"
@@ -55,7 +56,7 @@ const INDEX_ICONS: Record<string, LucideIcon> = {
 /** "A day in Ghormu", in order. */
 const DAY: PhotoName[] = ["doko", "terraceWork", "football", "sharedMeal"]
 
-const headingClass = "font-display text-3xl leading-tight font-bold text-balance sm:text-4xl"
+const headingClass = "font-display text-4xl leading-tight font-semibold text-balance sm:text-5xl"
 
 export default async function HomePage({ params }: PageProps) {
   const { locale } = await params
@@ -111,88 +112,45 @@ export default async function HomePage({ params }: PageProps) {
         }}
       />
 
-      {/* ── What this site is: the whole first screen ────────── */}
-      <section aria-labelledby="hero-title" className="relative isolate flex h-svh min-h-[34rem] flex-col overflow-hidden bg-ink text-white">
-        <PhotoImage photo={photos.village} locale={locale} fill priority sizes="100vw" credit="none" className="-z-20" />
-        {/* Dark where text sits (the bottom, and the header strip at the top), clear in between. */}
-        <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-t from-ink/90 via-ink/35 via-45% to-transparent" />
-        <div aria-hidden="true" className="absolute inset-x-0 top-0 -z-10 h-40 bg-gradient-to-b from-ink/70 to-transparent" />
-
-        <Container className="flex flex-1 flex-col justify-end pt-28 pb-24 sm:pb-28">
-          <div className="max-w-2xl">
-            <p className="font-medium text-white/90">{t.hero.kicker}</p>
-            <h1 id="hero-title" className="mt-2 font-display text-6xl leading-[1.2] font-bold sm:text-8xl">
-              {t.hero.title}
-            </h1>
-            <p className="mt-5 max-w-xl text-lg leading-relaxed text-white/90 sm:text-xl">{t.hero.lead}</p>
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <Link href={href("/updates")} className={cn(buttonStyles.primary, "bg-white text-ink hover:bg-white/90 hover:opacity-100 focus-visible:outline-white")}>
-                {t.hero.primary}
-                <ArrowRight aria-hidden="true" className="size-4" />
-              </Link>
-              <Link
-                href={href("/about/history")}
-                className="inline-flex h-12 items-center justify-center gap-2 rounded-full border border-white/50 bg-white/10 px-6 font-medium text-white backdrop-blur-sm transition hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-              >
-                {t.hero.secondary}
-              </Link>
-            </div>
+      <section aria-labelledby="hero-title" className="mx-auto grid max-w-[100rem] items-center lg:grid-cols-[42fr_58fr]">
+        <div className="px-5 py-10 sm:px-10 sm:py-14 lg:pr-10 lg:pl-[max(3rem,calc((100vw-77rem)/2))] min-[1600px]:pl-44">
+          <Link href={href("/explore/map")} className="inline-flex items-center gap-2 font-medium text-earth hover:underline">
+            <MapPin aria-hidden="true" className="size-[1.1rem]" />
+            {t.hero.kicker}
+          </Link>
+          <h1 id="hero-title" className="village-name mt-4 font-display text-[clamp(4.6rem,8.2vw,8rem)] leading-[1.15] font-semibold text-brand">
+            {t.hero.title}
+          </h1>
+          <p className="mt-4 max-w-[24rem] text-lg leading-relaxed text-foreground/85 sm:text-xl">{t.hero.lead}</p>
+          <div className="mt-7 flex flex-wrap items-center gap-x-7 gap-y-4">
+            <Link href={href("/about/history")} className={buttonStyles.primary}>
+              {t.hero.secondary}
+              <ArrowRight aria-hidden="true" className="size-4" />
+            </Link>
+            <Link href={href("/explore/gallery")} className="font-semibold text-brand underline decoration-brand/45 underline-offset-6 hover:decoration-brand">
+              {t.hero.primary}
+            </Link>
           </div>
-        </Container>
-
-        <a
-          href="#index"
-          aria-label={t.hero.more}
-          className="absolute bottom-5 left-1/2 flex -translate-x-1/2 flex-col items-center gap-1 rounded-full px-3 py-1 text-sm font-medium text-white/80 transition hover:text-white focus-visible:outline-2 focus-visible:outline-white"
-        >
-          <span aria-hidden="true">{t.hero.more}</span>
-          <ChevronDown aria-hidden="true" className="size-5" />
-        </a>
-        <PhotoCredit photo={photos.village} locale={locale} className="absolute right-4 bottom-5 hidden sm:right-6 sm:block" />
+        </div>
+        <VillageAlbum locale={locale} />
       </section>
 
-      {/* ── Where to find what people come for ───────────────── */}
-      <section id="index" aria-labelledby="index-title" className="scroll-mt-[4.5rem] bg-background">
-        <Container className="py-14 sm:py-20">
-          <h2 id="index-title" className={headingClass}>
-            {t.index.title}
-          </h2>
-          <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {t.index.items.map((item) => {
-              const Icon = INDEX_ICONS[item.href] ?? ArrowRight
-              const urgent = item.href === "/contact/emergency"
-              return (
-                <li key={item.href}>
-                  <Link
-                    href={item.href.startsWith("#") ? item.href : href(item.href)}
-                    className={cn(
-                      "group flex h-full items-start gap-4 rounded-xl p-5 ring-1 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
-                      urgent ? "bg-red-50 ring-red-200 hover:ring-red-400" : "bg-mist/60 ring-border hover:bg-mist hover:ring-brand/40",
-                    )}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        "flex size-11 shrink-0 items-center justify-center rounded-full",
-                        urgent ? "bg-red-100 text-red-700" : "bg-background text-brand ring-1 ring-border",
-                      )}
-                    >
-                      <Icon className="size-5" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className={cn("flex items-center justify-between gap-2 text-lg font-semibold", urgent ? "text-red-800" : "group-hover:text-brand")}>
-                        {item.title}
-                        <ArrowRight aria-hidden="true" className="size-4 shrink-0 opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100" />
-                      </span>
-                      <span className="mt-1 block leading-snug text-foreground/70">{item.body}</span>
-                    </span>
-                  </Link>
-                </li>
-              )
-            })}
-          </ul>
-        </Container>
-      </section>
+      <nav id="index" aria-label={t.index.title} className="border-y border-border bg-snow">
+        <ul className="mx-auto grid max-w-7xl grid-cols-2 px-4 py-3 sm:grid-cols-3 lg:grid-cols-6 lg:py-5">
+          {t.index.items.map((item) => {
+            const Icon = INDEX_ICONS[item.href] ?? ArrowRight
+            return (
+              <li key={item.href} className="lg:border-r lg:last:border-0">
+                <Link href={item.href.startsWith("#") ? item.href : href(item.href)}
+                  className="flex min-h-12 items-center gap-2 px-2 py-2 text-[0.96rem] font-medium underline-offset-4 hover:underline sm:justify-center lg:gap-3 lg:text-base">
+                  <Icon aria-hidden="true" strokeWidth={1.65} className={cn("size-5 shrink-0", item.href === "/contact/emergency" ? "text-earth" : "text-brand")} />
+                  {item.title}
+                </Link>
+              </li>
+            )
+          })}
+        </ul>
+      </nav>
 
       {/* ── Latest: only once there is something to show ──────── */}
       {(latestPosts.length > 0 || nextEvents.length > 0) && (
@@ -230,7 +188,40 @@ export default async function HomePage({ params }: PageProps) {
         </Section>
       )}
 
-      {/* ── Songs and dances: the village's identity ──────────── */}
+      <Section className="py-14 sm:py-20" labelledBy="day-title">
+        <div className="grid gap-4 lg:grid-cols-[2fr_3fr] lg:gap-14">
+          <h2 id="day-title" className={headingClass}>
+            {t.day.title}
+          </h2>
+          <div className="flex flex-col gap-4 text-lg leading-relaxed text-foreground/80">
+            {t.day.lead.map((paragraph) => (
+              <p key={paragraph}>{paragraph}</p>
+            ))}
+          </div>
+        </div>
+
+        <ul className="mt-10 grid grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-4 lg:gap-x-6">
+          {t.day.moments.map((moment, index) => (
+            <li key={moment.label}>
+              <figure>
+                <div className="relative aspect-[4/5] overflow-hidden lg:aspect-[5/6] bg-muted">
+                  <PhotoImage photo={photos[DAY[index]]} locale={locale} fill sizes="(min-width: 1024px) 25vw, 50vw" />
+                </div>
+                <figcaption className="mt-3">
+                  <span className="font-semibold">{moment.label}</span>
+                  <span className="mt-0.5 block leading-snug text-foreground/75">{moment.caption}</span>
+                </figcaption>
+              </figure>
+            </li>
+          ))}
+        </ul>
+
+        <div className="mt-10 flex flex-wrap gap-x-8 gap-y-4">
+          <ArrowLink href={href("/about")}>{t.day.about}</ArrowLink>
+          <ArrowLink href={href("/explore/gallery")}>{t.day.photos}</ArrowLink>
+        </div>
+      </Section>
+
       <section id="songs" aria-labelledby="songs-title" className="scroll-mt-[4.5rem] bg-ink py-20 text-ink-foreground sm:py-28">
         <Container>
           <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
@@ -269,22 +260,19 @@ export default async function HomePage({ params }: PageProps) {
               </Link>
               <ArrowLink href={href("/about/archive")}>{t.history.archive}</ArrowLink>
             </div>
-            <div className="relative mt-12 hidden aspect-[3/2] overflow-hidden rounded-xl lg:block">
+            <div className="relative mt-12 hidden aspect-[3/2] overflow-hidden lg:block">
               <PhotoImage photo={photos.grandmother} locale={locale} fill sizes="(min-width: 1024px) 45vw, 100vw" />
             </div>
           </div>
 
-          <div className="rounded-xl bg-mist p-6 sm:p-8 lg:self-start">
+          <div className="border-t-2 border-brand pt-6 lg:self-start">
             <h3 className="flex items-center gap-3 text-xl font-semibold sm:text-2xl">
-              <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand text-brand-foreground">
-                <Mic className="size-5" />
-              </span>
               {t.history.askTitle}
             </h3>
             <ol className="mt-6 flex flex-col gap-4">
               {t.history.questions.map((question, index) => (
                 <li key={question} className="flex gap-3 text-lg leading-snug">
-                  <span aria-hidden="true" className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-background text-sm font-bold text-brand ring-1 ring-border">
+                  <span aria-hidden="true" className="mt-0.5 flex size-7 shrink-0 items-center justify-center text-sm font-semibold text-earth">
                     {formatNumber(locale, index + 1)}
                   </span>
                   {question}
@@ -299,49 +287,14 @@ export default async function HomePage({ params }: PageProps) {
         </div>
       </Section>
 
-      {/* ── A day in Ghormu ──────────────────────────────────── */}
-      <Section tone="mist" labelledBy="day-title">
-        <div className="max-w-2xl">
-          <h2 id="day-title" className={headingClass}>
-            {t.day.title}
-          </h2>
-          <div className="mt-5 flex flex-col gap-4 text-lg leading-relaxed text-foreground/80">
-            {t.day.lead.map((paragraph) => (
-              <p key={paragraph}>{paragraph}</p>
-            ))}
-          </div>
-        </div>
-
-        <ul className="mt-10 grid grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-4 lg:gap-x-6">
-          {t.day.moments.map((moment, index) => (
-            <li key={moment.label}>
-              <figure>
-                <div className="relative aspect-[4/5] overflow-hidden rounded-lg bg-muted">
-                  <PhotoImage photo={photos[DAY[index]]} locale={locale} fill sizes="(min-width: 1024px) 25vw, 50vw" />
-                </div>
-                <figcaption className="mt-3">
-                  <span className="font-semibold">{moment.label}</span>
-                  <span className="mt-0.5 block leading-snug text-foreground/75">{moment.caption}</span>
-                </figcaption>
-              </figure>
-            </li>
-          ))}
-        </ul>
-
-        <div className="mt-10 flex flex-wrap gap-x-8 gap-y-4">
-          <ArrowLink href={href("/about")}>{t.day.about}</ArrowLink>
-          <ArrowLink href={href("/explore/gallery")}>{t.day.photos}</ArrowLink>
-        </div>
-      </Section>
-
       {/* ── Visiting, and helping ────────────────────────────── */}
       <Section labelledBy="visit-title">
         <div className="grid gap-6 md:grid-cols-2">
-          <article className="flex flex-col overflow-hidden rounded-xl bg-background ring-1 ring-border">
+          <article className="flex flex-col overflow-hidden border-t border-border pt-6">
             <div className="relative aspect-[16/9]">
               <PhotoImage photo={photos.trail} locale={locale} fill sizes="(min-width: 768px) 50vw, 100vw" />
             </div>
-            <div className="flex flex-1 flex-col p-6 sm:p-8">
+            <div className="flex flex-1 flex-col pt-6">
               <h2 id="visit-title" className="text-2xl font-bold sm:text-3xl">
                 {t.visit.title}
               </h2>
@@ -358,11 +311,11 @@ export default async function HomePage({ params }: PageProps) {
             </div>
           </article>
 
-          <article className="flex flex-col overflow-hidden rounded-xl bg-brand-muted ring-1 ring-brand/10">
+          <article className="flex flex-col overflow-hidden border-t border-border pt-6">
             <div className="relative aspect-[16/9]">
               <PhotoImage photo={photos.smiles} locale={locale} fill sizes="(min-width: 768px) 50vw, 100vw" />
             </div>
-            <div className="flex flex-1 flex-col p-6 sm:p-8">
+            <div className="flex flex-1 flex-col pt-6">
               <h2 className="text-2xl font-bold sm:text-3xl">{t.support.title}</h2>
               <p className="mt-3 text-lg leading-relaxed text-foreground/80">{t.support.body}</p>
               <div className="mt-auto flex flex-wrap items-center gap-x-6 gap-y-4 pt-6">

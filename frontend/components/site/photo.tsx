@@ -66,7 +66,7 @@ export function PhotoImage({
 /** The small "Photo: …" badge. Place it inside a positioned container. */
 export function PhotoCredit({ photo, locale, className }: { photo: Photo; locale: Locale; className?: string }) {
   return (
-    <span className={cn("pointer-events-none rounded-full bg-black/45 px-2.5 py-0.5 text-[11px] font-medium text-white/90 backdrop-blur-sm", className)}>
+    <span className={cn("pointer-events-none bg-black/65 px-2 py-0.5 text-xs font-medium text-white", className)}>
       {creditLine(locale, photo)}
     </span>
   )

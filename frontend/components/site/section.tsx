@@ -116,7 +116,7 @@ export function ArrowLink({
 }
 
 const buttonBase =
-  "inline-flex h-12 items-center justify-center gap-2 rounded-full px-6 font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2"
+  "inline-flex h-12 items-center justify-center gap-3 rounded-sm px-5 font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2"
 
 export const buttonStyles = {
   primary: cn(buttonBase, "bg-brand text-brand-foreground hover:opacity-90 focus-visible:outline-brand"),

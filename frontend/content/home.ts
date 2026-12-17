@@ -12,12 +12,11 @@ export default bilingual({
       description: "घोर्मु गाउँको वेबसाइट: गाउँका सूचना र कार्यक्रम, इतिहास, गीत-नाच र तस्बिर।",
     },
     hero: {
-      kicker: "घोर्मु गाउँको आफ्नै वेबसाइट",
+      kicker: "रसुवा, नेपाल",
       title: "घोर्मु",
-      lead: "गाउँका सूचना र कार्यक्रम, हाम्रो इतिहास, गीत-नाच र तस्बिर एकै ठाउँमा। गाउँमै बस्ने, गाउँबाहिर पुगेका र घोर्मु चिन्न चाहने सबैका लागि।",
-      primary: "सूचना र समाचार",
-      secondary: "गाउँको इतिहास",
-      more: "यस वेबसाइटमा के छ",
+      lead: "हाम्रो गाउँमा बिहे होस् वा छेवर, सघाउन छिमेकीहरू आइपुग्छन्। यहाँ हामी गाउँका खबर बाँड्छौँ र बुढापाकाले सुनाएका कुरा सँगाल्छौँ।",
+      primary: "तस्बिरहरू",
+      secondary: "गाउँको कथा",
     },
     index: {
       title: "के खोज्दै हुनुहुन्छ?",
@@ -64,7 +63,7 @@ export default bilingual({
       title: "घोर्मुको एक दिन",
       lead: [
         "बिहान डोकोमा घाँस बोकेर उकालो, दिउँसो गरामा गोरु, अनि खानाको बेला आँगनमा भेला हुने परिवार। हाम्रा दिन यस्तै बित्छन्।",
-        "यहाँ घले, तामाङ, गुरुङलगायत समुदाय पुस्तौँदेखि सँगै बस्छन्। बिहे होस् वा छेवर, एउटा परिवारको काममा अर्को परिवार साथ दिन आइपुग्छ।",
+        "यहाँ घले, तामाङ, गुरुङलगायत समुदाय पुस्तौँदेखि सँगै बस्छन्।",
       ],
       moments: [
         { label: "बिहान", caption: "दिनको पहिलो डोको उकालो लाग्छ।" },
@@ -93,12 +92,11 @@ export default bilingual({
       description: "Ghormu village's website: village notices and events, history, songs, dances and photos.",
     },
     hero: {
-      kicker: "Ghormu village's own website",
+      kicker: "Rasuwa, Nepal",
       title: "Ghormu",
-      lead: "Village notices and events, our history, songs, dances and photos, in one place. For people who live here, people who have moved away, and anyone who wants to know Ghormu.",
-      primary: "Notices and news",
-      secondary: "Village history",
-      more: "What's on this site",
+      lead: "When a family here holds a wedding or a Chhewar, the neighbours come to help. This is where we share news from home and keep the stories our elders tell us.",
+      primary: "Village photos",
+      secondary: "Read our story",
     },
     index: {
       title: "What are you looking for?",
@@ -119,11 +117,11 @@ export default bilingual({
     },
     songs: {
       title: "Songs and dances",
-      lead: "Syabru and Tamang songs and dances are part of what makes Ghormu Ghormu. In the villages around, Ghormu's singers and dancers are known for their skill, and the older ones are looked up to.",
+      lead: "Watch the dancers step together in a Syabru and listen to the Tamang songs sung here in Ghormu.",
       link: "More on our culture",
     },
     history: {
-      title: "Village history, for the next generation",
+      title: "What our elders remember",
       body: [
         "How Ghormu was settled, what life was like before, which families came from where: most of this lives only in our elders' memories.",
         "We are asking about it, checking it with the village and writing it down here, so that children growing up away from Ghormu still know where they come from.",
@@ -144,8 +142,8 @@ export default bilingual({
     day: {
       title: "A day in Ghormu",
       lead: [
-        "Mornings start with a doko of fodder carried uphill, the oxen work the terraces in the afternoon, and at mealtime families gather in the courtyard.",
-        "Ghale, Tamang, Gurung and other families have lived here together for generations. For a wedding or a Chhewar, when one family has work to do, the others turn up to help.",
+        "A doko goes up the path, oxen turn the soil on a terrace, and a football match gets going above the valley.",
+        "Ghale, Tamang, Gurung and other families have lived here together for generations.",
       ],
       moments: [
         { label: "Morning", caption: "The first doko of the day heads uphill." },

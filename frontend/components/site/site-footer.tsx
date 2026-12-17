@@ -31,14 +31,14 @@ export function SiteFooter({ locale, dict }: { locale: Locale; dict: Dictionary 
           <div className="flex shrink-0 flex-wrap gap-3">
             <Link
               href={localizePath(locale, "/contact")}
-              className="inline-flex h-12 items-center gap-2 rounded-full border border-ink-foreground/30 px-6 font-semibold transition-colors hover:border-earth-bright hover:text-earth-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-earth-bright"
+              className="inline-flex h-12 items-center gap-2 rounded-sm border border-ink-foreground/30 px-6 font-semibold transition-colors hover:border-earth-bright hover:text-earth-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-earth-bright"
             >
               {dict.nav.contactUs}
               <ArrowRight aria-hidden="true" className="size-4" />
             </Link>
             <Link
               href={localizePath(locale, "/support")}
-              className="inline-flex h-12 items-center gap-2 rounded-full bg-earth px-6 font-semibold text-white transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-earth-bright"
+              className="inline-flex h-12 items-center gap-2 rounded-sm bg-earth px-6 font-semibold text-white transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-earth-bright"
             >
               <Heart aria-hidden="true" className="size-4" />
               {dict.header.support}
@@ -80,7 +80,7 @@ export function SiteFooter({ locale, dict }: { locale: Locale; dict: Dictionary 
           ))}
         </div>
 
-        <div className="flex flex-col items-start justify-between gap-4 border-t border-ink-foreground/10 py-6 text-sm text-ink-foreground/55 sm:flex-row sm:items-center">
+        <div className="flex flex-col items-start justify-between gap-4 border-t border-ink-foreground/10 py-6 text-sm text-ink-foreground/75 sm:flex-row sm:items-center">
           <p>{dict.footer.copyright.replace("{year}", formatYear(locale, new Date().getFullYear()))}</p>
           <LanguageSwitcher
             locale={locale}

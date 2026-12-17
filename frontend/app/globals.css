@@ -171,15 +171,37 @@
    app/[locale]/layout.tsx) covers Devanagari and Latin with one family, so
    Nepali and English text share the same rhythm. */
 html[data-site="public"] {
+  --background: #faf8f2;
+  --foreground: #222d26;
+  --brand: #214f3a;
+  --brand-muted: #e9eee5;
+  --snow: #fffefa;
+  --mist: #f1eee4;
+  --ink: #162e26;
+  --border: #dcdcd0;
   /* WCAG AA on every ground the site uses: earth reaches 4.7:1 as text on
      the light grounds and 5.3:1 under white text; earth-bright is the same
      hue for dark grounds (ink), 7.3:1 there; muted text reaches 5:1 on the
      tinted grounds. */
-  --earth: oklch(0.54 0.13 50);
+  --earth: #984b29;
   --muted-foreground: oklch(0.51 0.012 170);
   --font-geist-sans: var(--font-mukta), ui-sans-serif, system-ui, sans-serif;
   /* Headings use the same family, heavier: one face throughout. */
   --font-display-family: var(--font-mukta), ui-sans-serif, system-ui, sans-serif;
+}
+
+html[data-site="public"][lang="en"] {
+  --font-display-family: Georgia, "Times New Roman", serif;
+}
+
+html[data-site="public"][lang="en"] .village-name {
+  font-weight: 400;
+  letter-spacing: -0.055em;
+  line-height: 1;
+}
+
+html[data-site="public"][lang="ne"] .village-name {
+  padding-top: 0.12em;
 }
 
 /* Negative tracking pulls Devanagari letters into each other and breaks the
