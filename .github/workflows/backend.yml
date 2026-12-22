@@ -77,7 +77,10 @@ jobs:
       - name: Audit frozen production dependencies
         run: |
           uv export --frozen --no-dev --no-emit-project --format requirements-txt --output-file /tmp/starter-production-requirements.txt
-          uvx pip-audit --no-deps --disable-pip --requirement /tmp/starter-production-requirements.txt
+          # CVE-2026-137940: a crash in Pillow's ImageMath, with no fixed release yet.
+          # Nothing here uses ImageMath; tests/unit/test_pillow_advisory.py enforces it.
+          # Remove both once a fixed Pillow is out.
+          uvx pip-audit --no-deps --disable-pip --ignore-vuln CVE-2026-137940 --requirement /tmp/starter-production-requirements.txt
 
       - name: Lint
         run: uv run ruff check apps core config tests
