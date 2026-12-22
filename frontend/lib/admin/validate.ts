@@ -19,6 +19,9 @@ export type Errors = Record<string, string>
 /** Matches the backend's ALLOWED_SCHEMES for links. */
 const URL_PATTERN = /^https?:\/\/\S+\.\S+/i
 
+/** Where the site keeps its own uploads; the backend accepts these too. */
+const UPLOAD_PATTERN = /^\/api\/media\/\S+$/
+
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 /**
@@ -66,8 +69,14 @@ export function validateField(field: FieldDef, value: unknown): string | null {
   const text = String(value ?? "").trim()
 
   switch (field.type) {
-    case "url":
     case "image":
+    case "file":
+      if (!UPLOAD_PATTERN.test(text) && !URL_PATTERN.test(text)) {
+        return "Upload a file, or paste a full address starting with https://."
+      }
+      break
+
+    case "url":
       if (!URL_PATTERN.test(text)) {
         return "Enter a full address starting with https://."
       }

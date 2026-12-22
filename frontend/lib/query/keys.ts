@@ -19,6 +19,8 @@ export const queryKeys = {
 
   socialProviders: () => ["social-providers"] as const,
 
+  adminDashboard: () => ["admin", "dashboard"] as const,
+
   // ---------------------------------------------------------------------------
   // Security
   // ---------------------------------------------------------------------------

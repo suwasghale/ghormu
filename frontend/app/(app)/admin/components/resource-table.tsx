@@ -22,6 +22,7 @@ import {
   Search,
   Trash2,
 } from "lucide-react"
+import { useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
 import { renderCell } from "./cells"
@@ -34,17 +35,15 @@ import {
   type Pagination,
 } from "@/lib/api/admin/client"
 import { RESOURCES } from "@/lib/admin/resources"
+import { queryKeys } from "@/lib/query/keys"
 import { useAuthStore } from "@/store/auth-store"
 
 type Row = AdminRow & Record<string, unknown>
 
-/**
- * Rows per page.
- *
- * Matches the public site's page size so an editor paging through a
- * list sees the same grouping a visitor does.
- */
-const PAGE_SIZE = 6
+const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1)
+
+/** Enough to scan a list without paging through it. */
+const PAGE_SIZE = 20
 
 interface Props {
   /**
@@ -56,12 +55,16 @@ interface Props {
    * string; the lookup happens here, on the client.
    */
   resourceKey: string
+
+  /** Filters already chosen by the link that led here. */
+  initialFilters?: Record<string, string>
 }
 
-export default function ResourceTable({ resourceKey }: Props) {
+export default function ResourceTable({ resourceKey, initialFilters = {} }: Props) {
   const isSuperuser = useAuthStore((state) => state.user?.is_superuser === true)
   const canManage = resourceKey !== "users" || isSuperuser
   const resource = RESOURCES[resourceKey]
+  const queryClient = useQueryClient()
   const api = adminResource<Row>(resource.key)
 
   const [rows, setRows] = useState<Row[]>([])
@@ -72,7 +75,7 @@ export default function ResourceTable({ resourceKey }: Props) {
 
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState("")
-  const [filters, setFilters] = useState<Record<string, string>>({})
+  const [filters, setFilters] = useState<Record<string, string>>(initialFilters)
   const [ordering, setOrdering] = useState("")
 
   const [pendingDelete, setPendingDelete] = useState<Row | null>(null)
@@ -166,6 +169,7 @@ export default function ResourceTable({ resourceKey }: Props) {
       )
 
       setPendingDelete(null)
+      queryClient.invalidateQueries({ queryKey: queryKeys.adminDashboard() })
       await load()
     } catch (caught) {
       toast.error(errorMessage(caught, "Deleting failed."))
@@ -187,19 +191,19 @@ export default function ResourceTable({ resourceKey }: Props) {
 
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900">
+          <h1 className="font-display text-3xl font-bold text-gray-950">
             {resource.label}
           </h1>
-          <p className="mt-1 text-sm text-gray-500">{resource.description}</p>
+          <p className="mt-1 max-w-2xl text-gray-600">{resource.description}</p>
         </div>
 
         {canCreate && (
           <Link
             href={`/admin/${resource.key}/new`}
-            className="inline-flex items-center gap-2 rounded-lg bg-black px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-gray-800"
+            className="inline-flex h-11 items-center gap-2 rounded-lg bg-brand px-4 font-semibold text-white transition-colors hover:bg-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
           >
-            <Plus size={16} />
-            New
+            <Plus size={17} aria-hidden="true" />
+            Add {lower(resource.labelSingular)}
           </Link>
         )}
       </div>
@@ -209,7 +213,7 @@ export default function ResourceTable({ resourceKey }: Props) {
       {/* ==================================================================== */}
 
       <div className="flex flex-wrap items-center gap-3">
-        <div className="relative min-w-[260px] flex-1">
+        <div className="relative min-w-64 flex-1">
           <Search
             size={16}
             className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
@@ -223,7 +227,7 @@ export default function ResourceTable({ resourceKey }: Props) {
             }}
             placeholder={resource.searchPlaceholder}
             aria-label={`Search ${resource.label}`}
-            className="w-full rounded-lg border border-gray-200 bg-white py-2.5 pl-9 pr-3 text-sm outline-none transition-colors focus:border-gray-900"
+            className="w-full rounded-lg h-11 border border-gray-300 bg-white pl-9 pr-3 outline-none transition-colors focus:border-brand"
           />
         </div>
 
@@ -233,7 +237,7 @@ export default function ResourceTable({ resourceKey }: Props) {
             value={filters[filter.name] ?? ""}
             onChange={(event) => setFilter(filter.name, event.target.value)}
             aria-label={filter.label}
-            className="rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm outline-none transition-colors focus:border-gray-900"
+            className="h-11 rounded-lg border border-gray-300 bg-white px-3 text-sm outline-none transition-colors focus:border-brand"
           >
             <option value="">{filter.label}: all</option>
             {filter.options.map((option) => (
@@ -250,7 +254,7 @@ export default function ResourceTable({ resourceKey }: Props) {
       {/* ==================================================================== */}
 
       <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full">
             <thead className="border-b border-gray-200 bg-gray-50">
               <tr>
@@ -266,7 +270,7 @@ export default function ResourceTable({ resourceKey }: Props) {
                     <th
                       key={column.name}
                       scope="col"
-                      className={`px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 ${column.className ?? ""}`}
+                      className={`px-4 py-3 text-left text-sm font-semibold text-gray-600 ${column.className ?? ""}`}
                       aria-sort={
                         sorted === "asc"
                           ? "ascending"
@@ -334,11 +338,33 @@ export default function ResourceTable({ resourceKey }: Props) {
                 <tr>
                   <td
                     colSpan={resource.columns.length + 1}
-                    className="px-4 py-16 text-center text-sm text-gray-500"
+                    className="px-4 py-16 text-center text-gray-600"
                   >
-                    {search || Object.keys(filters).length > 0
-                      ? "No results for this search."
-                      : `No ${resource.label.toLowerCase()} yet.`}
+                    {search || Object.keys(filters).length > 0 ? (
+                      <>
+                        <p>Nothing matches.</p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSearch("")
+                            setFilters({})
+                            setPage(1)
+                          }}
+                          className="mt-2 font-semibold text-brand underline underline-offset-4"
+                        >
+                          Show everything
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <p>{canCreate ? "Nothing here yet." : "Nothing has arrived yet."}</p>
+                        {canCreate && (
+                          <Link href={`/admin/${resource.key}/new`} className="mt-2 inline-block font-semibold text-brand underline underline-offset-4">
+                            Add the first {lower(resource.labelSingular)}
+                          </Link>
+                        )}
+                      </>
+                    )}
                   </td>
                 </tr>
               )}
@@ -358,10 +384,15 @@ export default function ResourceTable({ resourceKey }: Props) {
                         key={column.name}
                         className={`px-4 py-3 ${column.className ?? ""}`}
                       >
-                        {renderCell(
-                          column.type,
-                          row[column.name],
-                          filter?.options,
+                        {column.name === resource.titleField && canManage ? (
+                          <Link
+                            href={`/admin/${resource.key}/${row.id}`}
+                            className="line-clamp-2 font-semibold text-gray-950 underline-offset-4 hover:text-brand hover:underline"
+                          >
+                            {rowLabel(row)}
+                          </Link>
+                        ) : (
+                          renderCell(column.type, row[column.name], filter?.options, row.kind)
                         )}
                       </td>
                     )
@@ -408,7 +439,7 @@ export default function ResourceTable({ resourceKey }: Props) {
             <p className="text-sm text-gray-500">
               {pagination.count} result{pagination.count === 1 ? "" : "s"}
               {pagination.pages > 1 &&
-                ` · page ${pagination.page} of ${pagination.pages}`}
+                `, page ${pagination.page} of ${pagination.pages}`}
             </p>
 
             {pagination.pages > 1 && (
@@ -502,7 +533,7 @@ function PageNumbers({
             aria-label={`Page ${n}`}
             className={`${box} ${
               n === page
-                ? "bg-gray-900 text-white"
+                ? "bg-brand text-white"
                 : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
             }`}
           >

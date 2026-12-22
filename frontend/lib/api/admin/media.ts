@@ -1,10 +1,10 @@
 // ============================================================================
-// Image upload
+// Uploads
 // ============================================================================
 //
-// POSTs one file to /admin/media/ and gets back the URL it was stored at —
-// the local media directory in development, the ghormu-media R2 bucket in
-// production. The form then writes that URL into the row's `image_url`.
+// POSTs one file and gets back the URL it was stored at, which the form then
+// writes into the row. Images go to /admin/media/ and are re-encoded there;
+// PDFs and recordings go to /admin/media/files/ and are kept as they are.
 //
 // Not routed through `apiClient`: that helper JSON-encodes every body and
 // sets `Content-Type: application/json`, which would corrupt a multipart
@@ -21,18 +21,16 @@ export interface UploadedMedia {
 export class UploadError extends Error {}
 
 /**
- * Upload one image.
- *
  * Throws `UploadError` with the server's own message, which is written
  * for an editor to read ("The image must not exceed 10 MB.") rather
  * than a status code.
  */
-export async function uploadImage(file: File): Promise<UploadedMedia> {
+async function upload(path: string, file: File): Promise<UploadedMedia> {
   const body = new FormData()
   body.append("file", file)
 
   const response = await fetch(
-    "/api/proxy/admin/media",
+    `/api/proxy/${path}`,
     {
       method: "POST",
       // No Content-Type: the browser must set it, because only it knows
@@ -69,3 +67,8 @@ export async function uploadImage(file: File): Promise<UploadedMedia> {
 
   return payload.data
 }
+
+export const uploadImage = (file: File) => upload("admin/media", file)
+
+/** A PDF or a sound recording. */
+export const uploadFile = (file: File) => upload("admin/media/files", file)

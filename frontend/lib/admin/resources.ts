@@ -9,6 +9,8 @@ export type FieldType =
   | "number"
   | "url"
   | "image"
+  // An uploaded PDF or sound recording, kept as its address.
+  | "file"
   | "email"
   | "datetime"
   // A day with no time. Django's DateField wants "YYYY-MM-DD"; sending
@@ -37,6 +39,8 @@ export interface FieldDef {
 
   /** Shown, never submitted. */
   readOnly?: boolean
+  /** Only asked for while another field has one of these values. */
+  showWhen?: { field: string; in: string[] }
   /** For `relation`: the admin list to choose from, and the fields that name a row. */
   relation?: { resource: string; labelFields: string[] }
 }
@@ -85,6 +89,9 @@ export interface ResourceDef {
   /** Field rendered as the row's name in headings and delete prompts. */
   titleField: string
 
+  /** Where a published row can be seen, from its address. */
+  publicPath?: (slug: string) => string
+
   /** Resources that exist but cannot be created from the UI. */
   canCreate?: boolean
   canDelete?: boolean
@@ -129,9 +136,22 @@ const PROJECT_STAGES: Option[] = [
 
 const ARCHIVE_KINDS: Option[] = [
   { value: "photo", label: "Photo" },
+  { value: "video", label: "Song or dance video" },
+  { value: "audio", label: "Sound recording" },
   { value: "document", label: "Document" },
   { value: "map", label: "Map" },
   { value: "satellite", label: "Satellite image (through time)" },
+]
+
+const ARCHIVE_THEMES: Option[] = [
+  { value: "syabru", label: "Syabru dance" },
+  { value: "dance", label: "Other dance" },
+  { value: "song", label: "Song or music" },
+  { value: "story", label: "Story or memory" },
+  { value: "festival", label: "Festival" },
+  { value: "rite", label: "Rite of passage" },
+  { value: "daily_life", label: "Daily life" },
+  { value: "place", label: "Place or building" },
 ]
 
 const PLACE_CATEGORIES: Option[] = [
@@ -202,6 +222,7 @@ export const RESOURCES: Record<string, ResourceDef> = {
     icon: Newspaper,
     description: "News stories and announcements shown under Updates.",
     titleField: "title_ne",
+    publicPath: (slug) => `/ne/updates/${slug}`,
     searchPlaceholder: "Search by title…",
     columns: [
       { name: "image_url", label: "", type: "image", className: "w-16" },
@@ -221,7 +242,7 @@ export const RESOURCES: Record<string, ResourceDef> = {
       { name: "summary_en", label: "Summary (English)", type: "textarea", rows: 3, group: "English" },
       { name: "body_en", label: "Body (English)", type: "html", group: "English" },
       { name: "image_url", label: "Cover image", type: "image", group: "Media" },
-      { name: "attachment_url", label: "Attachment link", type: "url", group: "Media", help: "A PDF such as meeting minutes, hosted anywhere public." },
+      { name: "attachment_url", label: "PDF to download", type: "file", group: "Media", help: "Such as meeting minutes or a public notice." },
       { name: "slug", label: "Address", type: "text", group: "Publishing", help: "ghormu.com/ne/updates/<address>. Filled in automatically when empty." },
       { name: "is_pinned", label: "Pin to top", type: "boolean", group: "Publishing" },
       ...PUBLISHING,
@@ -293,11 +314,12 @@ export const RESOURCES: Record<string, ResourceDef> = {
 
   archive: {
     key: "archive",
-    label: "Archive",
-    labelSingular: "Archive item",
+    label: "Village collection",
+    labelSingular: "Collection item",
     icon: Archive,
-    description: "Old photos, documents, maps and dated satellite views of Ghormu.",
+    description: "Songs, dances, photos, recordings, documents and maps kept for the village.",
     titleField: "title_ne",
+    publicPath: (slug) => `/ne/about/archive/${slug}`,
     searchPlaceholder: "Search by title, place or credit…",
     columns: [
       { name: "image_url", label: "", type: "image", className: "w-16" },
@@ -309,6 +331,7 @@ export const RESOURCES: Record<string, ResourceDef> = {
     ],
     filters: [
       { name: "kind", label: "Kind", options: ARCHIVE_KINDS },
+      { name: "theme", label: "About", options: ARCHIVE_THEMES },
       STATUS_FILTER,
       {
         name: "consent_confirmed",
@@ -321,7 +344,32 @@ export const RESOURCES: Record<string, ResourceDef> = {
     ],
     fields: [
       { name: "kind", label: "Kind", type: "select", options: ARCHIVE_KINDS, required: true, group: "Item" },
-      { name: "image_url", label: "Image or scan", type: "image", group: "Item" },
+      { name: "theme", label: "What it is about", type: "select", options: ARCHIVE_THEMES, group: "Item", help: "Songs and dances are sorted by this on the songs page." },
+      {
+        name: "video_url",
+        label: "YouTube link",
+        type: "url",
+        group: "Item",
+        showWhen: { field: "kind", in: ["video"] },
+        placeholder: "https://www.youtube.com/watch?v=...",
+        help: "Upload the video to YouTube first, then paste its address here. The picture comes from YouTube.",
+      },
+      {
+        name: "file_url",
+        label: "Recording or PDF",
+        type: "file",
+        group: "Item",
+        showWhen: { field: "kind", in: ["audio", "document", "map"] },
+        help: "A PDF, or a sound recording as MP3, M4A or a WhatsApp voice note. Up to 19 MB.",
+      },
+      {
+        name: "image_url",
+        label: "Picture",
+        type: "image",
+        group: "Item",
+        showWhen: { field: "kind", in: ["photo", "document", "map", "satellite", "audio"] },
+        help: "The photo itself, a scan of the paper, or a picture of the person speaking.",
+      },
       { name: "year", label: "Year (AD)", type: "number", group: "Item", help: "Exact or best guess, e.g. 1995. Used to sort and group by decade." },
       {
         name: "credit",
@@ -419,7 +467,7 @@ export const RESOURCES: Record<string, ResourceDef> = {
       { name: "email", label: "Email", type: "email", readOnly: true, group: "Message" },
       { name: "phone", label: "Phone", type: "text", readOnly: true, group: "Message" },
       { name: "topic", label: "Topic", type: "select", options: MESSAGE_TOPICS, readOnly: true, group: "Message" },
-      { name: "language", label: "Language", type: "text", readOnly: true, group: "Message" },
+      { name: "language", label: "Written on", type: "text", options: [{ value: "ne", label: "The Nepali site" }, { value: "en", label: "The English site" }], readOnly: true, group: "Message" },
       { name: "message", label: "Message", type: "textarea", rows: 8, readOnly: true, group: "Message" },
       { name: "handled", label: "Handled", type: "boolean", group: "Follow-up" },
       { name: "staff_note", label: "Staff note", type: "textarea", rows: 3, group: "Follow-up", help: "Only staff see this." },
@@ -720,10 +768,18 @@ export const RESOURCES: Record<string, ResourceDef> = {
     ],
   },
 }
-export const RESOURCE_ORDER: string[] = [
-  "posts", "events", "projects", "archive", "places",
-  "people", "memberships", "contributions", "credits", "team-departments", "contribution-categories",
-  "messages", "users",
+/** The menu, grouped by what someone came to do. */
+export const NAV_GROUPS: { label: string; keys: string[] }[] = [
+  { label: "Culture and history", keys: ["archive", "places"] },
+  { label: "News", keys: ["posts", "events", "projects"] },
+  { label: "People", keys: ["people", "memberships", "team-departments"] },
+  { label: "Contributions", keys: ["contributions", "credits", "contribution-categories"] },
+  { label: "Accounts", keys: ["users"] },
 ]
+export const RESOURCE_ORDER: string[] = ["messages", ...NAV_GROUPS.flatMap((group) => group.keys)]
 export const DASHBOARD_ICON = LayoutDashboard
+/** Fields that apply to the values entered so far. */
+export function visibleFields(fields: FieldDef[], values: Record<string, unknown>): FieldDef[] {
+  return fields.filter(({ showWhen }) => !showWhen || showWhen.in.includes(String(values[showWhen.field] ?? "")))
+}
 export function getResource(key: string): ResourceDef | null { return RESOURCES[key] ?? null }

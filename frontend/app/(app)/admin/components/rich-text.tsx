@@ -88,6 +88,8 @@ function normalise(html: string): string {
 
 export default function RichTextField({
   id,
+  label,
+  lang,
   value,
   onChange,
   onBlur,
@@ -97,6 +99,9 @@ export default function RichTextField({
   rows = 12,
 }: {
   id: string
+  /** The field's name; a label element cannot point at an editable block. */
+  label: string
+  lang?: string
   value: string
   onChange: (value: string) => void
   onBlur?: () => void
@@ -121,6 +126,10 @@ export default function RichTextField({
     editorProps: {
       attributes: {
         id,
+        role: "textbox",
+        "aria-multiline": "true",
+        "aria-label": label,
+        ...(lang ? { lang } : {}),
         class: "admin-prose px-3 py-2.5 outline-none",
         style: `min-height: ${rows * 1.6}rem`,
         ...(invalid ? { "aria-invalid": "true" } : {}),
@@ -169,8 +178,8 @@ export default function RichTextField({
 
   return (
     <div
-      className={`overflow-hidden rounded-lg border bg-white transition-colors focus-within:border-gray-900 ${
-        invalid ? "border-red-300" : "border-gray-200"
+      className={`overflow-hidden rounded-lg border bg-white transition-colors focus-within:border-brand focus-within:ring-4 focus-within:ring-brand/15 ${
+        invalid ? "border-red-600" : "border-gray-300"
       }`}
     >
       <Toolbar
@@ -185,7 +194,8 @@ export default function RichTextField({
         ref={fileInput}
         type="file"
         accept="image/jpeg,image/png,image/webp,image/gif"
-        className="sr-only"
+        aria-hidden="true"
+        className="hidden"
         tabIndex={-1}
         onChange={(event) => insertImage(event.target.files?.[0])}
       />
@@ -211,7 +221,7 @@ function Toolbar({
   const button =
     "flex h-7 w-7 items-center justify-center rounded text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 disabled:pointer-events-none disabled:opacity-40"
 
-  const active = "bg-gray-900 text-white hover:bg-gray-900 hover:text-white"
+  const active = "bg-brand text-white hover:bg-ink hover:text-white"
 
   const marks = [
     {

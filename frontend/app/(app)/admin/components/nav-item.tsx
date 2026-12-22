@@ -9,50 +9,39 @@ interface NavItemProps {
   href: string
   label: string
   icon: LucideIcon
-
+  /** Something waiting there, such as unread messages. */
+  count?: number
   /** Icon-only rail. The label stays in the DOM for screen readers. */
   collapsed?: boolean
 }
 
-export default function NavItem({
-  href,
-  label,
-  icon: Icon,
-  collapsed = false,
-}: NavItemProps) {
+export default function NavItem({ href, label, icon: Icon, count = 0, collapsed = false }: NavItemProps) {
   const pathname = usePathname()
-
   const active = pathname === href || pathname.startsWith(`${href}/`)
 
   return (
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      // The native tooltip is the label's only visible form when
-      // collapsed, so it is set there and omitted when the text is
-      // already on screen.
       title={collapsed ? label : undefined}
-      className={`
-        group/nav relative flex items-center rounded-lg py-3
-        transition-all duration-200
-        ${collapsed ? "justify-center px-0" : "gap-3 px-4"}
-        ${
-          active
-            ? "bg-black text-white shadow"
-            : "text-gray-600 hover:bg-gray-100 hover:text-black"
-        }
-      `}
+      className={`relative flex h-9 items-center rounded-md text-[0.95rem] transition-colors focus-visible:outline-2 focus-visible:outline-marigold ${
+        collapsed ? "justify-center" : "gap-3 px-3"
+      } ${active ? "bg-white/15 font-semibold text-white" : "text-white/80 hover:bg-white/8 hover:text-white"}`}
     >
-      <Icon size={20} className="flex-shrink-0" aria-hidden />
-
-      {/*
-        Hidden visually rather than removed: a screen reader still reads
-        the destination, and the collapsed rail stays navigable without
-        relying on the tooltip.
-      */}
-      <span className={collapsed ? "sr-only" : "truncate font-medium"}>
-        {label}
-      </span>
+      <Icon size={18} className="shrink-0" aria-hidden="true" />
+      <span className={collapsed ? "sr-only" : "min-w-0 flex-1 truncate"}>{label}</span>
+      {count > 0 && (
+        <span
+          className={
+            collapsed
+              ? "absolute top-1 right-1 size-2.5 rounded-full bg-marigold text-[0px]"
+              : "min-w-6 rounded-full bg-marigold px-1.5 text-center text-sm font-semibold text-ink tabular-nums"
+          }
+        >
+          {count}
+          <span className="sr-only"> waiting</span>
+        </span>
+      )}
     </Link>
   )
 }

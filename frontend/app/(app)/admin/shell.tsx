@@ -18,6 +18,7 @@
 
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
+import { X } from "lucide-react"
 
 import Sidebar from "./components/sidebar"
 import Header from "./components/header"
@@ -77,7 +78,7 @@ export default function AdminLayout({ children }: Props) {
   return (
     <div className="flex min-h-screen bg-gray-50">
       {/* Permanent from lg up. */}
-      <div className="hidden lg:flex">
+      <div className="sticky top-0 hidden h-svh lg:block">
         <Sidebar
           collapsed={collapsed}
           onToggle={() => setCollapsed(!collapsed)}
@@ -86,9 +87,15 @@ export default function AdminLayout({ children }: Props) {
 
       {/* Drawer below lg. */}
       {navOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menu"
+          className="fixed inset-0 z-50 lg:hidden"
+          onKeyDown={(event) => event.key === "Escape" && setNavOpen(false)}
+        >
           <div
-            className="absolute inset-0 bg-black/40"
+            className="absolute inset-0 bg-ink/50"
             onClick={() => setNavOpen(false)}
             aria-hidden
           />
@@ -99,12 +106,21 @@ export default function AdminLayout({ children }: Props) {
             of the whole shell on every navigation.
           */}
           <div
-            className="relative h-full w-72"
+            className="relative h-full w-66"
             onClick={(event) => {
               if ((event.target as HTMLElement).closest("a")) setNavOpen(false)
             }}
           >
             <Sidebar />
+            <button
+              type="button"
+              autoFocus
+              onClick={() => setNavOpen(false)}
+              aria-label="Close menu"
+              className="absolute top-5 right-4 flex size-10 items-center justify-center rounded-md text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-marigold"
+            >
+              <X size={20} aria-hidden="true" />
+            </button>
           </div>
         </div>
       )}
@@ -115,7 +131,7 @@ export default function AdminLayout({ children }: Props) {
       <div className="flex min-w-0 flex-1 flex-col">
         <Header user={user} onOpenNav={() => setNavOpen(true)} />
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</main>
       </div>
     </div>
   )

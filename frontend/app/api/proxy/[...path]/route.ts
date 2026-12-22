@@ -22,6 +22,7 @@ import { ACCESS_COOKIE } from '@/lib/auth/cookies'
    they get far longer than an ordinary JSON request. */
 const REQUEST_TIMEOUT_MS = 15_000
 const UPLOAD_TIMEOUT_MS = 120_000
+const UPLOAD_ROUTES = new Set(['admin/media', 'admin/media/files'])
 
 async function forward(request: Request, path: string[]) {
   const rejected = checkOrigin(request)
@@ -65,7 +66,7 @@ async function forward(request: Request, path: string[]) {
     },
     ...(hasBody ? { body: await request.arrayBuffer() } : {}),
     cache: 'no-store',
-    signal: AbortSignal.timeout(route === 'admin/media' ? UPLOAD_TIMEOUT_MS : REQUEST_TIMEOUT_MS),
+    signal: AbortSignal.timeout(UPLOAD_ROUTES.has(route) ? UPLOAD_TIMEOUT_MS : REQUEST_TIMEOUT_MS),
   }, request).catch(() => null)
 
   if (!upstream) {
@@ -75,7 +76,7 @@ async function forward(request: Request, path: string[]) {
   if (upstream.status === 204) return new NextResponse(null, { status: 204 })
 
   let body = await upstream.text()
-  if (route === 'admin/media' && upstream.ok) {
+  if (UPLOAD_ROUTES.has(route) && upstream.ok) {
     const payload = JSON.parse(body)
     if (payload.data?.url) {
       const url = new URL(payload.data.url, API_BASE)

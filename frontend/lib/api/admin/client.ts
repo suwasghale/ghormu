@@ -12,6 +12,7 @@
 // anonymous and cached, admin reads are authenticated and must not be.
 // ============================================================================
 
+import type { ArchiveKind } from "@/lib/api/content"
 import { apiClient } from "@/lib/api/client"
 
 // Re-exported so the admin components keep one import. The
@@ -152,6 +153,10 @@ export type AdminResource<T extends AdminRow> = ReturnType<
 
 export interface DashboardStats {
   users: { total: number; active: number; staff: number; unverified: number }
+  content: Record<"posts" | "events" | "projects" | "archive", { published: number; draft: number }>
+  archive: { kinds: Partial<Record<ArchiveKind, number>>; without_permission: number }
+  open_messages: number
+  recent: { resource: string; id: string; title: string; status: string; updated_at: string }[]
 }
 
 export async function getDashboardStats(): Promise<DashboardStats> {

@@ -51,7 +51,7 @@ export default function ImageField({
       const media = await uploadImage(file)
 
       onChange(media.url)
-      toast.success("Image uploaded.")
+      toast.success("Picture uploaded.")
     } catch (error) {
       toast.error(
         error instanceof UploadError
@@ -70,7 +70,7 @@ export default function ImageField({
     <div className="space-y-2">
       <div
         className={`relative flex aspect-[3/2] w-full max-w-sm items-center justify-center overflow-hidden rounded-lg border border-dashed transition-colors ${
-          invalid ? "border-red-300" : "border-gray-300 hover:border-gray-900"
+          invalid ? "border-red-300" : "border-gray-300 hover:border-brand"
         } bg-gray-50`}
       >
         {value ? (
@@ -91,7 +91,7 @@ export default function ImageField({
             <button
               type="button"
               onClick={() => onChange("")}
-              aria-label="Remove image"
+              aria-label="Remove picture"
               className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-gray-700 shadow-sm backdrop-blur transition-colors hover:text-red-600"
             >
               <X size={15} aria-hidden />
@@ -110,7 +110,7 @@ export default function ImageField({
               <ImagePlus size={20} aria-hidden />
             )}
             <span className="text-xs font-medium">
-              {uploading ? "Uploading…" : "Choose an image"}
+              {uploading ? "Uploading…" : "Choose a picture"}
             </span>
           </button>
         )}
@@ -123,7 +123,7 @@ export default function ImageField({
           disabled={uploading}
           className="text-xs font-medium text-gray-700 underline transition-colors hover:text-gray-900 disabled:opacity-60"
         >
-          {uploading ? "Uploading…" : "Replace image"}
+          {uploading ? "Uploading…" : "Choose another picture"}
         </button>
       )}
 
@@ -131,7 +131,8 @@ export default function ImageField({
         ref={input}
         type="file"
         accept="image/jpeg,image/png,image/webp,image/gif"
-        className="sr-only"
+        aria-hidden="true"
+        className="hidden"
         tabIndex={-1}
         onChange={(event) => pick(event.target.files?.[0])}
       />
@@ -140,17 +141,21 @@ export default function ImageField({
           elsewhere, and retyping a URL must stay possible. */}
       <input
         id={id}
-        type="url"
+        // Not type="url": the browser would refuse the site's own
+        // /api/media/ addresses and block the whole form.
+        type="text"
+        inputMode="url"
         value={value}
         onChange={(event) => onChange(event.target.value)}
         onBlur={onBlur}
-        placeholder="…or paste an image URL"
+        placeholder="Or paste a picture's address"
+        aria-label={value ? "Picture address" : undefined}
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
         className={`w-full rounded-lg border bg-white px-3 py-2.5 text-sm outline-none transition-colors ${
           invalid
             ? "border-red-300 focus:border-red-500"
-            : "border-gray-200 focus:border-gray-900"
+            : "border-gray-200 focus:border-brand"
         }`}
       />
     </div>

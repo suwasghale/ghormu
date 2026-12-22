@@ -10,6 +10,7 @@
 
 import { Check, ImageOff, Minus } from "lucide-react"
 
+import { kindCloth } from "@/components/site/flag-line"
 import type { ColumnType, Option } from "@/lib/admin/resources"
 
 // ----------------------------------------------------------------------------
@@ -30,6 +31,8 @@ const STATUS_LABELS: Record<string, string> = {
 }
 
 export function StatusBadge({ value }: { value: string }) {
+  if (!value) return <Empty />
+
   const style = STATUS_STYLES[value] ?? STATUS_STYLES.archived
 
   return (
@@ -71,9 +74,9 @@ export function Badge({
 
 export function BooleanCell({ value }: { value: boolean }) {
   return value ? (
-    <Check size={16} className="text-emerald-600" aria-label="Oui" />
+    <Check size={16} className="text-emerald-600" aria-label="Yes" />
   ) : (
-    <Minus size={16} className="text-gray-300" aria-label="Non" />
+    <Minus size={16} className="text-gray-300" aria-label="No" />
   )
 }
 
@@ -111,8 +114,18 @@ export function DateCell({ value }: { value: string | null }) {
 // Images
 // ----------------------------------------------------------------------------
 
-export function ImageCell({ src, alt }: { src: string | null; alt: string }) {
+export function ImageCell({ src, alt, kind }: { src: string | null; alt: string; kind?: string }) {
   if (!src) {
+    // A song or a recording has no picture of its own; its flag says what it is.
+    const flag = kind && kind in kindCloth ? kindCloth[kind as keyof typeof kindCloth] : null
+    if (flag) {
+      return (
+        <span className={`flex size-10 items-center justify-center rounded-md border border-gray-200 ${flag.cloth}`}>
+          <flag.icon size={17} strokeWidth={1.7} aria-hidden="true" />
+        </span>
+      )
+    }
+
     return (
       <div className="flex h-10 w-10 items-center justify-center rounded-md bg-gray-100">
         <ImageOff size={14} className="text-gray-400" aria-label="No image" />
@@ -137,7 +150,7 @@ export function ImageCell({ src, alt }: { src: string | null; alt: string }) {
 // ----------------------------------------------------------------------------
 
 function Empty() {
-  return <span className="text-sm text-gray-300">—</span>
+  return <span className="text-sm text-gray-500">Not set</span>
 }
 
 // ----------------------------------------------------------------------------
@@ -148,6 +161,7 @@ export function renderCell(
   type: ColumnType | undefined,
   value: unknown,
   options?: Option[],
+  kind?: unknown,
 ) {
   switch (type) {
     case "status":
@@ -163,12 +177,12 @@ export function renderCell(
       return <DateCell value={value ? String(value) : null} />
 
     case "image":
-      return <ImageCell src={value ? String(value) : null} alt="" />
+      return <ImageCell src={value ? String(value) : null} alt="" kind={typeof kind === "string" ? kind : undefined} />
 
     case "number":
       return (
         <span className="text-sm tabular-nums text-gray-700">
-          {value === null || value === undefined || value === "" ? "—" : String(value)}
+          {value === null || value === undefined || value === "" ? "Not set" : String(value)}
         </span>
       )
 

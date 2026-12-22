@@ -54,7 +54,7 @@ export default function RelationSelect({
   }, [resource])
 
   const label = (row: Row) =>
-    [...new Set(labelFields.map((field) => String(row[field] ?? "").trim()).filter(Boolean))].join(" · ") || String(row.id)
+    [...new Set(labelFields.map((field) => String(row[field] ?? "").trim()).filter(Boolean))].join(" / ") || String(row.id)
 
   return (
     <select

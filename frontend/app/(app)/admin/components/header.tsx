@@ -14,7 +14,7 @@
 
 import { usePathname } from "next/navigation"
 import Link from "next/link"
-import { ChevronRight, Menu } from "lucide-react"
+import { ChevronRight, ExternalLink, Menu } from "lucide-react"
 
 import { getResource } from "@/lib/admin/resources"
 import type { User } from "@/types/auth"
@@ -53,7 +53,7 @@ export default function Header({ user, onOpenNav }: HeaderProps) {
   const initial = (user.first_name || user.email).charAt(0).toUpperCase()
 
   return (
-    <header className="flex h-20 items-center justify-between gap-4 border-b border-gray-200 bg-white px-4 sm:px-6 lg:px-8">
+    <header className="flex h-16 items-center justify-between gap-4 border-b border-gray-200 bg-white px-4 sm:px-6 lg:px-8">
       <button
         type="button"
         onClick={onOpenNav}
@@ -63,7 +63,7 @@ export default function Header({ user, onOpenNav }: HeaderProps) {
         <Menu size={20} />
       </button>
 
-      <nav aria-label="Fil d'Ariane" className="min-w-0 flex-1">
+      <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
         <ol className="flex items-center gap-1.5 text-sm text-gray-500">
           <li>
             <Link
@@ -74,7 +74,7 @@ export default function Header({ user, onOpenNav }: HeaderProps) {
             </Link>
           </li>
 
-          <li aria-hidden className="text-gray-300">
+          <li aria-hidden className="text-gray-400">
             <ChevronRight size={14} />
           </li>
 
@@ -92,7 +92,7 @@ export default function Header({ user, onOpenNav }: HeaderProps) {
 
           {leaf && (
             <>
-              <li aria-hidden className="text-gray-300">
+              <li aria-hidden className="text-gray-400">
                 <ChevronRight size={14} />
               </li>
               <li>
@@ -105,18 +105,23 @@ export default function Header({ user, onOpenNav }: HeaderProps) {
         </ol>
       </nav>
 
-      <div className="flex flex-shrink-0 items-center gap-3 rounded-lg border border-gray-200 px-3 py-2 sm:px-4">
-        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-black font-semibold text-white">
-          {initial}
-        </div>
-
-        <div className="hidden min-w-0 sm:block">
-          <p className="truncate text-sm font-semibold">
-            {`${user.first_name} ${user.last_name}`.trim() || "Administrator"}
-          </p>
-
-          <p className="truncate text-xs text-gray-500">{user.email}</p>
-        </div>
+      <div className="flex shrink-0 items-center gap-2">
+        <Link
+          href="/ne"
+          target="_blank"
+          className="hidden h-10 items-center gap-2 rounded-md px-3 text-sm font-medium text-gray-700 hover:bg-gray-100 hover:text-brand sm:inline-flex"
+        >
+          View the site
+          <ExternalLink size={15} aria-hidden="true" />
+        </Link>
+        <Link href="/profile" className="flex items-center gap-2.5 rounded-md p-1.5 hover:bg-gray-100">
+          <span aria-hidden="true" className="flex size-9 items-center justify-center rounded-full bg-brand font-semibold text-brand-foreground">
+            {initial}
+          </span>
+          <span className="max-w-40 truncate text-sm font-medium max-sm:sr-only">
+            {`${user.first_name} ${user.last_name}`.trim() || "Your account"}
+          </span>
+        </Link>
       </div>
     </header>
   )
