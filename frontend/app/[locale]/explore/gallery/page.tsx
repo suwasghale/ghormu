@@ -39,7 +39,7 @@ export default async function GalleryPage({ params }: PageProps) {
       <PageHero
         photo={{ photo: photos.village, locale }}
         crumbs={crumbs(locale, [
-          [dict.nav.explore, "/explore"],
+          [dict.nav.heritage, "/about/culture"],
           [t.gallery.title, "/explore/gallery"],
         ])}
         breadcrumbLabel={dict.header.breadcrumb}
@@ -81,11 +81,11 @@ export default async function GalleryPage({ params }: PageProps) {
                   href={localizePath(locale, `/about/archive/${photo.slug}`)}
                   className="group relative block overflow-hidden rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
                 >
-                  <ContentImage src={photo.image_url} alt={photo.title} className="w-full transition duration-700 group-hover:scale-[1.02]" />
+                  <ContentImage src={photo.image_url} alt={photo.title} className="w-full" />
                   <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-4 pt-12 text-white">
                     <span className="block font-display text-lg font-semibold">{photo.title}</span>
                     <span className="text-sm text-white/80">
-                      {[itemDate(locale, photo), photo.credit].filter(Boolean).join(" · ")}
+                      {[itemDate(locale, photo), photo.credit].filter(Boolean).join(". ")}
                     </span>
                   </span>
                 </Link>

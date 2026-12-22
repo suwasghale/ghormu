@@ -22,7 +22,12 @@ const nextConfig: NextConfig = {
   },
 
   images: {
-    remotePatterns: process.env.MEDIA_HOST ? [{ protocol: 'https', hostname: process.env.MEDIA_HOST }] : [],
+    remotePatterns: [
+      ...(process.env.MEDIA_HOST ? [{ protocol: 'https' as const, hostname: process.env.MEDIA_HOST }] : []),
+      // Pictures for songs added in the admin. This server fetches them, so
+      // opening the page tells YouTube nothing about the visitor.
+      { protocol: 'https', hostname: 'i.ytimg.com', pathname: '/vi/**' },
+    ],
     formats: ['image/avif', 'image/webp'],
     // 85 for full-screen hero photos (components/site/photo.tsx), 75 elsewhere.
     qualities: [75, 85],
@@ -73,9 +78,11 @@ function contentSecurityPolicy({ anyImageHost = false } = {}): string {
       : ["'self'", "data:", "blob:", ...mapTileOrigins, ...(process.env.MEDIA_HOST ? [`https://${process.env.MEDIA_HOST}`] : [])],
     // The village map fetches its terrain and imagery tiles itself.
     "connect-src": ["'self'", apiOrigin(), ...mapTileOrigins].filter(Boolean),
+    // Recordings in the collection.
+    "media-src": ["'self'", ...(process.env.MEDIA_HOST ? [`https://${process.env.MEDIA_HOST}`] : [])],
     // MapLibre starts its renderer from /vendor and from blob: URLs.
     "worker-src": ["'self'", "blob:"],
-    // The songs-and-dances player on /about/culture (privacy-enhanced YouTube).
+    // The songs-and-dances player and films in the collection (privacy-enhanced YouTube).
     "frame-src": ["https://www.youtube-nocookie.com"],
     "frame-ancestors": ["'none'"],
 

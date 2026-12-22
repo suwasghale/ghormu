@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react"
 import type { Photo } from "@/content/photos"
 import type { Locale } from "@/lib/i18n/config"
 import { formatNumber } from "@/lib/i18n/format"
+import { useHash } from "@/lib/use-hash"
 
 import { PhotoCredit, PhotoImage } from "./photo"
 
@@ -20,18 +21,25 @@ const SWIPE = 50
  * The viewer is a native <dialog> opened as a modal: the page behind it is
  * inert, focus stays inside, Escape closes it and focus returns to the
  * photo that opened it. Arrow keys and sideways swipes move between photos.
+ * An address ending in `#photo-id` arrives with that photo open.
  */
 export function PhotoGallery({ photos, locale, strings }: { photos: Photo[]; locale: Locale; strings: Strings }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const swipeStart = useRef<number | null>(null)
-  const [index, setIndex] = useState<number | null>(null)
+  const hash = useHash()
+  const linked = photos.findIndex((item) => item.id === hash)
+  // undefined: nothing chosen yet, so the address decides.
+  const [chosen, setChosen] = useState<number | null | undefined>(undefined)
+  const index = chosen === undefined ? (linked === -1 ? null : linked) : chosen
 
   const photo = index === null ? null : photos[index]
-  const step = (by: number) => setIndex((current) => (current === null ? current : (current + by + photos.length) % photos.length))
+  const step = (by: number) => setChosen(index === null ? null : (index + by + photos.length) % photos.length)
 
-  // The page behind does not scroll while a photo is open.
+  // Open the viewer when there is a photo to show; the page behind it does
+  // not scroll until it closes.
   useEffect(() => {
     if (index === null) return
+    if (!dialog.current?.open) dialog.current?.showModal()
     const root = document.documentElement
     const previous = root.style.overflow
     root.style.overflow = "hidden"
@@ -40,11 +48,6 @@ export function PhotoGallery({ photos, locale, strings }: { photos: Photo[]; loc
     }
   }, [index])
 
-  function open(at: number) {
-    setIndex(at)
-    dialog.current?.showModal()
-  }
-
   return (
     <>
       <ul className="columns-1 gap-4 sm:columns-2 lg:columns-3">
@@ -52,15 +55,14 @@ export function PhotoGallery({ photos, locale, strings }: { photos: Photo[]; loc
           <li key={item.id} className="mb-4 break-inside-avoid">
             <button
               type="button"
-              onClick={() => open(at)}
-              className="group relative block w-full cursor-zoom-in overflow-hidden rounded-2xl bg-muted text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
+              onClick={() => setChosen(at)}
+              className="group relative block w-full cursor-zoom-in overflow-hidden rounded-lg bg-muted text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
             >
               <PhotoImage
                 photo={item}
                 locale={locale}
                 sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
                 credit="none"
-                className="transition duration-700 group-hover:scale-[1.02]"
               />
               <span className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-gradient-to-t from-black/70 via-black/20 to-transparent p-4 pt-14 text-white">
                 <span className="text-sm leading-snug opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100">
@@ -80,7 +82,7 @@ export function PhotoGallery({ photos, locale, strings }: { photos: Photo[]; loc
       <dialog
         ref={dialog}
         aria-label={photo?.alt[locale]}
-        onClose={() => setIndex(null)}
+        onClose={() => setChosen(null)}
         onKeyDown={(event) => {
           if (event.key === "ArrowRight") step(1)
           if (event.key === "ArrowLeft") step(-1)

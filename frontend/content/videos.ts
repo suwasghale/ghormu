@@ -1,5 +1,6 @@
 import type { StaticImageData } from "next/image"
 
+import type { ArchiveItem } from "@/lib/api/content"
 import type { Locale } from "@/lib/i18n/config"
 
 import t4ljT6KgSh08 from "@/assets/videos/4ljT6KgSh08.jpg"
@@ -20,8 +21,8 @@ import Y6E_WJQ4DOE from "@/assets/videos/Y6E_WJQ4DOE.jpg"
  * once a visitor presses play; every video shows its channel.
  *
  * Names are the song names the uploaders gave, not their full video titles,
- * which name the district. To add one: run
- * `node scripts/video-thumbnails.mjs VIDEO_ID`, then add it here.
+ * which name the district. New ones are added in the admin (Collection, kind
+ * "Song or dance video") and join these through `withArchiveVideos`.
  */
 
 export const videoChannels = {
@@ -31,7 +32,7 @@ export const videoChannels = {
   lmc: { name: "LMC Digital Media", url: "https://www.youtube.com/@lhapsangkarpo" },
 } as const
 
-type Kind = "syabru" | "tamangDance" | "dance" | "song"
+type Kind = "syabru" | "tamangDance" | "dance" | "song" | "other"
 
 /** What each video is, as its uploader described it. */
 export const videoKinds: Record<Kind, Record<Locale, string>> = {
@@ -39,10 +40,11 @@ export const videoKinds: Record<Kind, Record<Locale, string>> = {
   tamangDance: { ne: "तामाङ नाच", en: "Tamang dance" },
   dance: { ne: "सांस्कृतिक नाच", en: "Cultural dance" },
   song: { ne: "सांस्कृतिक गीत", en: "Cultural song" },
+  other: { ne: "भिडियो", en: "Video" },
 }
 
 /** The groups a visitor can pick between, in the order shown. */
-export const videoCategories = ["syabru", "dances", "songs"] as const
+export const videoCategories = ["syabru", "dances", "songs", "others"] as const
 export type VideoCategory = (typeof videoCategories)[number]
 
 const CATEGORY_OF: Record<Kind, VideoCategory> = {
@@ -50,6 +52,7 @@ const CATEGORY_OF: Record<Kind, VideoCategory> = {
   tamangDance: "dances",
   dance: "dances",
   song: "songs",
+  other: "others",
 }
 
 export function videoCategory(video: Video): VideoCategory {
@@ -60,7 +63,7 @@ export function videoCategory(video: Video): VideoCategory {
 export const videoText = {
   ne: {
     all: "सबै",
-    categories: { syabru: "स्याब्रु नाच", dances: "अरू नाच", songs: "गीत" },
+    categories: { syabru: "स्याब्रु नाच", dances: "अरू नाच", songs: "गीत", others: "अरू" },
     categoriesLabel: "भिडियोको प्रकार",
     play: "बजाउनुहोस्",
     playing: "बजिरहेको",
@@ -71,7 +74,7 @@ export const videoText = {
   },
   en: {
     all: "All",
-    categories: { syabru: "Syabru dances", dances: "Other dances", songs: "Songs" },
+    categories: { syabru: "Syabru dances", dances: "Other dances", songs: "Songs", others: "Other" },
     categoriesLabel: "Kind of video",
     play: "Play",
     playing: "Now playing",
@@ -89,14 +92,16 @@ export type Video = {
   /** The song's name, as the uploader wrote it. */
   name: Record<Locale, string>
   kind: Kind
-  channel: keyof typeof videoChannels
-  thumbnail: StaticImageData
+  /** Who filmed and published it. `url` is missing when only a name is known. */
+  channel: { name: string; url?: string }
+  /** A picture kept with the site, or an address for songs from the admin. */
+  thumbnail: StaticImageData | string
   /** Seconds in, where the song starts. */
   start?: number
 }
 
-function video(id: string, thumbnail: StaticImageData, kind: Kind, channel: Video["channel"], name: string, nameNe = name, start?: number): Video {
-  return { id, thumbnail, kind, channel, name: { ne: nameNe, en: name }, start }
+function video(id: string, thumbnail: StaticImageData, kind: Kind, channel: keyof typeof videoChannels, name: string, nameNe = name, start?: number): Video {
+  return { id, thumbnail, kind, channel: videoChannels[channel], name: { ne: nameNe, en: name }, start }
 }
 
 export const videos: Video[] = [
@@ -115,6 +120,25 @@ export const videos: Video[] = [
   video("DcSiMZ_6iuo", DcSiMZ_6iuo, "song", "roman", "Singing together", "सँगै गाउँदा", 98),
   video("XFF99gTABH0", XFF99gTABH0, "song", "lmc", "Tamang song", "तामाङ गीत"),
 ]
+
+const KIND_OF_THEME: Partial<Record<ArchiveItem["theme"], Kind>> = { syabru: "syabru", dance: "dance", song: "song" }
+
+/** A film from the archive, as the player shows it. */
+export function archiveVideo(item: ArchiveItem): Video {
+  return {
+    id: item.video_id,
+    name: { ne: item.title, en: item.title },
+    kind: KIND_OF_THEME[item.theme] ?? "other",
+    channel: { name: item.credit },
+    thumbnail: item.image_url || `https://i.ytimg.com/vi/${item.video_id}/hqdefault.jpg`,
+  }
+}
+
+/** The films above, then those published in the admin; a film in both shows once. */
+export function withArchiveVideos(items: ArchiveItem[]): Video[] {
+  const known = new Set(videos.map((item) => item.id))
+  return [...videos, ...items.filter((item) => item.video_id && !known.has(item.video_id)).map(archiveVideo)]
+}
 
 export function youtubeUrl(video: Video): string {
   return `https://www.youtube.com/watch?v=${video.id}${video.start ? `&t=${video.start}s` : ""}`

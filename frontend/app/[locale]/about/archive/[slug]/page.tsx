@@ -1,17 +1,20 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { ArrowLeft, ShieldQuestion } from "lucide-react"
+import { ArrowLeft, Download, FileText } from "lucide-react"
 
 import { ContentImage } from "@/components/site/content-ui"
 import { ShareButtons } from "@/components/site/share-buttons"
 import { JsonLd } from "@/components/site/json-ld"
 import { PersonAvatar, PersonName } from "@/components/site/people"
-import { Container } from "@/components/site/section"
+import { kindCloth } from "@/components/site/flag-line"
+import { buttonStyles, Container } from "@/components/site/section"
+import { SingleVideo } from "@/components/site/video-player"
 import { site } from "@/config/site"
 import archive from "@/content/archive"
 import people from "@/content/people"
-import { getArchiveItem } from "@/lib/api/content"
+import { archiveVideo, videoText } from "@/content/videos"
+import { getArchiveItem, type ArchiveKind } from "@/lib/api/content"
 import { itemDate } from "@/lib/archive"
 import { getDictionary, localizePath } from "@/lib/i18n"
 import { alternatesFor } from "@/lib/i18n/metadata"
@@ -24,6 +27,17 @@ export const dynamicParams = true
 export function generateStaticParams() {
   return []
 }
+
+const SCHEMA_TYPES: Record<ArchiveKind, string> = {
+  photo: "Photograph",
+  satellite: "Photograph",
+  audio: "AudioObject",
+  map: "Map",
+  document: "CreativeWork",
+  video: "CreativeWork",
+}
+
+const absolute = (url: string) => (url.startsWith("/") ? new URL(url, site.url).toString() : url)
 
 type PageProps = { params: Promise<{ locale: string; slug: string }> }
 
@@ -60,14 +74,15 @@ export default async function ArchiveItemPage({ params }: PageProps) {
   const thanks = people[locale]
   const dict = getDictionary(locale)
   const date = itemDate(locale, item)
+  const Voice = kindCloth.audio.icon
   const trail = crumbs(locale, [
-    [dict.nav.about, "/about"],
+    [dict.nav.heritage, "/about/culture"],
     [t.archive.title, "/about/archive"],
     [item.title, `/about/archive/${item.slug}`],
   ])
 
   const facts = [
-    { label: t.item.kind, value: t.archive.kinds[item.kind] },
+    { label: t.item.kind, value: t.archive.one[item.kind] },
     { label: t.item.date, value: date },
     { label: t.item.place, value: item.place },
     { label: t.item.credit, value: item.credit },
@@ -77,13 +92,14 @@ export default async function ArchiveItemPage({ params }: PageProps) {
     <>
       <JsonLd
         data={{
-          "@type": item.kind === "photo" || item.kind === "satellite" ? "Photograph" : "CreativeWork",
+          "@type": SCHEMA_TYPES[item.kind],
           name: item.title,
           description: item.description || undefined,
           dateCreated: item.year ? String(item.year) : undefined,
           contentLocation: item.place ? { "@type": "Place", name: item.place } : undefined,
           creditText: item.credit || undefined,
-          image: item.image_url ? (item.image_url.startsWith("/") ? new URL(item.image_url, site.url).toString() : item.image_url) : undefined,
+          image: item.image_url ? absolute(item.image_url) : undefined,
+          ...(item.kind === "audio" && item.file_url ? { contentUrl: absolute(item.file_url) } : {}),
           inLanguage: locale,
         }}
       />
@@ -104,11 +120,26 @@ export default async function ArchiveItemPage({ params }: PageProps) {
               </li>
             </ol>
           </nav>
-          <div className="mt-8 flex justify-center">
-            {item.image_url ? (
-              <ContentImage src={item.image_url} alt={item.title} priority className="max-h-[75vh] w-auto max-w-full rounded-2xl object-contain" />
+          <div className="mx-auto mt-8 flex max-w-4xl flex-col items-center gap-6">
+            {item.video_id ? (
+              <SingleVideo video={archiveVideo(item)} locale={locale} play={videoText[locale].play} />
             ) : (
-              <ContentImage src="" alt="" className="aspect-[16/9] w-full max-w-3xl rounded-2xl" />
+              item.image_url && <ContentImage src={item.image_url} alt={item.title} priority className="max-h-[75vh] w-auto max-w-full rounded-lg object-contain" />
+            )}
+            {item.kind === "audio" && item.file_url && (
+              <div className="w-full rounded-lg bg-white/10 p-5 sm:p-8">
+                <p className="mb-4 flex items-center gap-3 font-display text-xl font-semibold">
+                  <Voice aria-hidden="true" className="size-6 text-marigold" />
+                  {t.item.listen}
+                </p>
+                <audio controls preload="metadata" src={item.file_url} aria-label={item.title} className="w-full" />
+              </div>
+            )}
+            {item.file_url && (
+              <a href={item.file_url} target="_blank" rel="noopener" {...(item.kind === "audio" ? { download: true } : {})} className={item.kind === "audio" ? buttonStyles.ghostOnInk : buttonStyles.onInk}>
+                {item.kind === "audio" ? <Download aria-hidden="true" className="size-5" /> : <FileText aria-hidden="true" className="size-5" />}
+                {item.kind === "audio" ? t.item.downloadFile : t.item.openFile}
+              </a>
             )}
           </div>
         </Container>
@@ -117,8 +148,8 @@ export default async function ArchiveItemPage({ params }: PageProps) {
       <Container className="py-14 sm:py-20">
         <div className="grid gap-12 lg:grid-cols-[1.5fr_1fr] lg:gap-16">
           <article>
-            {date && <p className="text-sm font-semibold text-earth">{date}</p>}
-            <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight text-balance sm:text-5xl">{item.title}</h1>
+            {date && <p className="text-sm font-semibold text-laliguras">{date}</p>}
+            <h1 className="mt-2 font-display text-3xl leading-tight font-semibold tracking-tight text-balance sm:text-5xl">{item.title}</h1>
             {item.description && <p className="mt-6 text-lg leading-relaxed whitespace-pre-line text-muted-foreground">{item.description}</p>}
             <ShareButtons
               url={new URL(localizePath(locale, `/about/archive/${item.slug}`), site.url).toString()}
@@ -133,7 +164,7 @@ export default async function ArchiveItemPage({ params }: PageProps) {
           </article>
 
           <aside className="flex flex-col gap-6">
-            <dl className="divide-y divide-border rounded-2xl border border-border px-6">
+            <dl className="divide-y divide-border rounded-lg border border-border bg-snow px-6">
               {facts.map((fact) => (
                 <div key={fact.label} className="py-4">
                   <dt className="text-sm text-muted-foreground">{fact.label}</dt>
@@ -142,7 +173,7 @@ export default async function ArchiveItemPage({ params }: PageProps) {
               ))}
             </dl>
             {item.contributors && item.contributors.length > 0 && (
-              <div className="rounded-2xl bg-brand-muted p-6">
+              <div className="rounded-lg bg-brand-muted p-6">
                 <h2 className="font-semibold">{thanks.credits.title}</h2>
                 <ul className="mt-4 flex flex-col gap-4">
                   {item.contributors.map((credit) => (
@@ -157,9 +188,8 @@ export default async function ArchiveItemPage({ params }: PageProps) {
                 </ul>
               </div>
             )}
-            <div className="rounded-2xl bg-muted p-6">
-              <ShieldQuestion aria-hidden="true" className="size-6 text-brand" />
-              <p className="mt-3 font-semibold">{t.item.removalTitle}</p>
+            <div className="rounded-lg bg-mist p-6">
+              <p className="font-semibold">{t.item.removalTitle}</p>
               <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{t.item.removalBody}</p>
               <Link
                 href={`${localizePath(locale, "/contact/feedback")}?topic=correction&about=${encodeURIComponent(item.slug)}`}

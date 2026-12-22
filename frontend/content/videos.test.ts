@@ -4,7 +4,9 @@ import { describe, expect, it } from "vitest"
 
 import culture from "./culture"
 import home from "./home"
-import { embedUrl, videoCategories, videoCategory, videoChannels, videos, videoText, youtubeUrl } from "./videos"
+import type { ArchiveItem } from "@/lib/api/content"
+
+import { embedUrl, videoCategories, videoCategory, videos, videoText, withArchiveVideos, youtubeUrl } from "./videos"
 
 describe("songs and dances", () => {
   it("never names the district, in any language", () => {
@@ -16,14 +18,27 @@ describe("songs and dances", () => {
     expect(new Set(videos.map((video) => video.id)).size).toBe(videos.length)
     for (const video of videos) {
       expect(existsSync(join(__dirname, "..", "assets", "videos", `${video.id}.jpg`))).toBe(true)
-      expect(videoChannels[video.channel].url).toMatch(/^https:\/\/www\.youtube\.com\/@/)
+      expect(video.channel.url).toMatch(/^https:\/\/www\.youtube\.com\/@/)
     }
   })
 
   it("puts every video in a group, groups kept together in the list", () => {
     const order = videos.map(videoCategory)
     expect(order).toEqual([...order].sort((a, b) => videoCategories.indexOf(a) - videoCategories.indexOf(b)))
-    for (const category of videoCategories) expect(order).toContain(category)
+    // "Other" is only for films added in the admin without a theme.
+    for (const category of videoCategories.filter((key) => key !== "others")) expect(order).toContain(category)
+  })
+
+  it("adds films from the admin once, under their theme", () => {
+    const film = (video_id: string, theme: ArchiveItem["theme"]) =>
+      ({ video_id, theme, title: "नयाँ गीत", credit: "Somebody", image_url: "" }) as ArchiveItem
+    const all = withArchiveVideos([film(videos[0].id, "syabru"), film("abcdefghijk", "song"), film("lmnopqrstuv", ""), film("", "song")])
+
+    expect(all.slice(0, videos.length)).toEqual(videos)
+    expect(all.slice(videos.length).map((video) => [video.id, videoCategory(video)])).toEqual([
+      ["abcdefghijk", "songs"],
+      ["lmnopqrstuv", "others"],
+    ])
   })
 
   it("plays from the privacy-enhanced player, starting where the song starts", () => {

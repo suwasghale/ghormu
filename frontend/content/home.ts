@@ -24,10 +24,21 @@ export default bilingual({
         { href: "/updates", title: "सूचना र समाचार", body: "गाउँका सूचना, बैठक र खबर।" },
         { href: "/community/events", title: "कार्यक्रम पात्रो", body: "आउँदै गरेका चाडपर्व, बैठक र जमघट, मितिसहित।" },
         { href: "/about/history", title: "गाउँको इतिहास", body: "पुर्खाका कथा, पुराना तस्बिर, र वर्षअनुसार माथिबाट खिचिएको गाउँ।" },
-        { href: "#songs", title: "गीत र नाच", body: "घोर्मुका स्याब्रु र तामाङ गीत-नाचका भिडियो।" },
+        { href: "/about/songs", title: "गीत र नाच", body: "घोर्मुका स्याब्रु र तामाङ गीत-नाचका भिडियो।" },
         { href: "/explore/travel-guide", title: "बाटो र मौसम", body: "घोर्मु आउने बाटो, अहिलेको अवस्था र मौसम।" },
         { href: "/contact/emergency", title: "आपतकालीन सम्पर्क", body: "बिरामी, दुर्घटना वा प्रकोप पर्दा कसलाई खबर गर्ने।" },
       ],
+    },
+    collection: {
+      title: "गाउँको सँगालो",
+      lead: "गीत-नाच, तस्बिर, बुढापाकाको आवाज, पुराना कागजात र नक्सा। हराउन नदिन घोर्मुले सँगालेका कुरा यहीँ छन्।",
+      flags: { songs: "गीत र नाच", photos: "तस्बिर", voices: "आवाज", papers: "कागजात", maps: "नक्सा" },
+      /** `{n}` is how many there are. */
+      counts: { songs: "{n} वटा भिडियो", photos: "{n} वटा तस्बिर", voices: "{n} वटा रेकर्डिङ", papers: "{n} वटा कागजात" },
+      none: "पहिलो पठाउनुहोस्",
+      maps: "३D मा गाउँ",
+      all: "पूरा सँगालो हेर्नुहोस्",
+      add: "आफूसँग भएको पठाउनुहोस्",
     },
     latest: {
       title: "गाउँका ताजा खबर",
@@ -38,7 +49,7 @@ export default bilingual({
     songs: {
       title: "गीत र नाच",
       lead: "स्याब्रु र तामाङ गीत-नाच घोर्मुको पहिचान हो। आसपासका गाउँमा पनि घोर्मुका नाच्ने-गाउनेलाई सिपालु र अग्रज मानिन्छ।",
-      link: "संस्कृतिबारे थप",
+      link: "सबै गीत र नाच",
     },
     history: {
       title: "नयाँ पुस्ताका लागि गाउँको इतिहास",
@@ -104,10 +115,20 @@ export default bilingual({
         { href: "/updates", title: "Notices and news", body: "Village notices, meetings and news." },
         { href: "/community/events", title: "Events calendar", body: "Festivals, meetings and gatherings coming up, with dates." },
         { href: "/about/history", title: "Village history", body: "Our ancestors' stories, old photos, and the village seen from above over the years." },
-        { href: "#songs", title: "Songs and dances", body: "Videos of Ghormu's Syabru and Tamang songs and dances." },
+        { href: "/about/songs", title: "Songs and dances", body: "Videos of Ghormu's Syabru and Tamang songs and dances." },
         { href: "/explore/travel-guide", title: "Road and weather", body: "The way to Ghormu, how the road is now, and the weather." },
         { href: "/contact/emergency", title: "Emergency contacts", body: "Who to call for illness, an accident or a disaster." },
       ],
+    },
+    collection: {
+      title: "The village collection",
+      lead: "Songs and dances, photographs, our elders' voices, old papers and maps. What Ghormu is keeping, so that none of it gets lost.",
+      flags: { songs: "Songs", photos: "Photos", voices: "Voices", papers: "Papers", maps: "Maps" },
+      counts: { songs: "{n} videos", photos: "{n} photos", voices: "{n} recorded", papers: "{n} kept" },
+      none: "Send the first one",
+      maps: "The village in 3D",
+      all: "See the whole collection",
+      add: "Send what you have",
     },
     latest: {
       title: "News from the village",
@@ -118,7 +139,7 @@ export default bilingual({
     songs: {
       title: "Songs and dances",
       lead: "Watch the dancers step together in a Syabru and listen to the Tamang songs sung here in Ghormu.",
-      link: "More on our culture",
+      link: "All songs and dances",
     },
     history: {
       title: "What our elders remember",

@@ -68,10 +68,16 @@ export type Project = {
   image_url: string
 }
 
+export type ArchiveKind = "photo" | "video" | "audio" | "document" | "map" | "satellite"
+
+export type ArchiveTheme = "syabru" | "dance" | "song" | "story" | "festival" | "rite" | "daily_life" | "place"
+
 export type ArchiveItem = {
   id: string
   slug: string
-  kind: "photo" | "document" | "map" | "satellite"
+  kind: ArchiveKind
+  /** What it is about; empty when the editor did not say. */
+  theme: ArchiveTheme | ""
   title: string
   description: string
   year: number | null
@@ -79,6 +85,10 @@ export type ArchiveItem = {
   place: string
   credit: string
   image_url: string
+  /** A film's YouTube id. */
+  video_id: string
+  /** An uploaded recording or PDF. */
+  file_url: string
   /** Only on an item's own page: who to thank, as they agreed to be named. */
   contributors?: Credit[]
 }
@@ -201,8 +211,28 @@ export function listProjects(locale: Locale) {
   return list<Project>("projects/", locale, CONTENT_TAGS.projects)
 }
 
-export function listArchive(locale: Locale, kind?: ArchiveItem["kind"]) {
-  return list<ArchiveItem>("archive/", locale, CONTENT_TAGS.archive, { kind })
+/** Pages of 60 to read before giving up: 1,200 items is years of collecting. */
+const MAX_ARCHIVE_PAGES = 20
+
+/** Every published item, or every item of one kind, however many there are. */
+export async function listArchive(locale: Locale, kind?: ArchiveKind): Promise<ListResult<ArchiveItem>> {
+  const items: ArchiveItem[] = []
+
+  for (let page = 1; page <= MAX_ARCHIVE_PAGES; page += 1) {
+    const { data, ok } = await request<{ results: ArchiveItem[]; pagination: { pages: number } }>("archive/", locale, [CONTENT_TAGS.archive], {
+      kind,
+      page: String(page),
+      page_size: "60",
+    })
+
+    // Better a short list than none: keep what already arrived.
+    if (!data) return { items, ok }
+
+    items.push(...data.results)
+    if (page >= data.pagination.pages) break
+  }
+
+  return { items, ok: true }
 }
 
 export async function getArchiveItem(locale: Locale, slug: string): Promise<ArchiveItem | null> {

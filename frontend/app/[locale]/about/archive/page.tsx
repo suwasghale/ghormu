@@ -1,16 +1,15 @@
 import Link from "next/link"
-import { Images } from "lucide-react"
 
 import { ArchiveExplorer } from "@/components/site/archive-explorer"
-import { EmptyState, LoadFailed } from "@/components/site/content-ui"
+import { LoadFailed } from "@/components/site/content-ui"
 import { PageHero } from "@/components/site/page-hero"
 import { buttonStyles, Section, SectionHeader } from "@/components/site/section"
 import { ThroughTimeSection } from "@/components/site/through-time-section"
 import archive from "@/content/archive"
 import { listArchive } from "@/lib/api/content"
-import { archiveGroups } from "@/lib/archive"
+import { collection } from "@/lib/archive"
 import { getDictionary, localizePath } from "@/lib/i18n"
-import { formatIndex } from "@/lib/i18n/config"
+import { formatNumber } from "@/lib/i18n/format"
 import { crumbs, pageLocale, pageMetadata } from "@/lib/i18n/page"
 import { photos } from "@/content/photos"
 
@@ -34,9 +33,8 @@ export default async function ArchivePage({ params }: PageProps) {
   return (
     <>
       <PageHero
-        photo={{ photo: photos.flags, locale }}
         crumbs={crumbs(locale, [
-          [dict.nav.about, "/about"],
+          [dict.nav.heritage, "/about/culture"],
           [t.archive.title, "/about/archive"],
         ])}
         breadcrumbLabel={dict.header.breadcrumb}
@@ -44,32 +42,29 @@ export default async function ArchivePage({ params }: PageProps) {
         lead={t.archive.lead}
       />
 
-      <ThroughTimeSection locale={locale} tone="default" />
-
-      <Section labelledBy="collection-title">
-        <SectionHeader id="collection-title" title={t.archive.collectionTitle} />
-        <div className="mt-8">
-          {!ok && <LoadFailed message={t.loadFailed} />}
-          {ok && items.length === 0 && (
-            <EmptyState
-              icon={Images}
-              title={t.archive.emptyTitle}
-              body={t.archive.emptyBody}
-              action={{ href: contribute, label: t.archive.emptyAction }}
-            />
-          )}
-          {items.length > 0 && <ArchiveExplorer groups={archiveGroups(locale, items, t.archive)} strings={t.archive} />}
-        </div>
+      <Section className="py-10 sm:py-14" labelledBy="collection-title">
+        <h2 id="collection-title" className="sr-only">
+          {t.archive.collectionTitle}
+        </h2>
+        {!ok && (
+          <div className="mb-8">
+            <LoadFailed message={t.loadFailed} />
+          </div>
+        )}
+        <ArchiveExplorer items={collection(locale, items)} strings={t.archive} locale={locale} contribute={contribute} />
       </Section>
+
+      <ThroughTimeSection locale={locale} />
 
       <Section tone="brand" labelledBy="contribute-title">
         <SectionHeader id="contribute-title" title={t.archive.contributeTitle} />
-        <ol className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <ol className="mt-10 grid gap-x-8 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
           {t.archive.steps.map((step, index) => (
-            <li key={step.title} className="rounded-2xl bg-background p-6 ring-1 ring-brand/10">
-              <span className="font-display text-sm text-earth">{formatIndex(locale, index + 1)}</span>
-              <h3 className="mt-3 font-display text-lg font-semibold">{step.title}</h3>
-              <p className="mt-2 text-[0.95rem] leading-relaxed text-muted-foreground">{step.body}</p>
+            <li key={step.title} className="border-t-2 border-brand pt-4">
+              <h3 className="font-display text-xl font-semibold">
+                {formatNumber(locale, index + 1)}. {step.title}
+              </h3>
+              <p className="mt-2 leading-relaxed text-foreground/75">{step.body}</p>
             </li>
           ))}
         </ol>

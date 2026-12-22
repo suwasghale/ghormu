@@ -45,8 +45,8 @@ export default bilingual({
     more: [
       { title: "इतिहास", href: "/about/history", body: "गाउँ कसरी बस्यो, र कसरी फेरिँदै आयो।" },
       { title: "हाम्रो दृष्टि", href: "/about/vision", body: "हामीले यो वेबसाइट किन बनायौँ, र यसबाट के आशा गर्छौँ।" },
-      { title: "संस्कृति र सम्पदा", href: "/about/culture", body: "भाषा, भेषभूषा, गीत, नाच र संस्कार।" },
-      { title: "डिजिटल अभिलेख", href: "/about/archive", body: "पुराना तस्बिर, कागजात र मौखिक इतिहास।" },
+      { title: "रीतिथिति र चाडपर्व", href: "/about/culture", body: "भाषा, भेषभूषा, गीत, नाच र संस्कार।" },
+      { title: "गाउँको सँगालो", href: "/about/archive", body: "पुराना तस्बिर, कागजात र मौखिक इतिहास।" },
     ],
     faqTitle: "प्रायः सोधिने प्रश्न",
     faq: [
@@ -106,8 +106,8 @@ export default bilingual({
     more: [
       { title: "History", href: "/about/history", body: "How the village began, and how it has changed." },
       { title: "Our Vision", href: "/about/vision", body: "Why we built this website, and what we hope it does." },
-      { title: "Culture & Heritage", href: "/about/culture", body: "Language, dress, songs, dances and rites." },
-      { title: "Digital Archive", href: "/about/archive", body: "Old photos, documents and oral history." },
+      { title: "Customs and festivals", href: "/about/culture", body: "Language, dress, songs, dances and rites." },
+      { title: "The village collection", href: "/about/archive", body: "Old photos, documents and oral history." },
     ],
     faqTitle: "Frequently asked questions",
     faq: [
