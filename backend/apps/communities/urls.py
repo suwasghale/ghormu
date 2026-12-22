@@ -4,6 +4,7 @@ from . import api
 
 urlpatterns = [
     path("", api.AssignedCommunities.as_view()),
+    path("<slug:slug>/history/", api.CommunityHistory.as_view()),
     path("<slug:slug>/families/", api.Families.as_view()),
     path("<slug:slug>/ceremonies/", api.Ceremonies.as_view()),
     path(

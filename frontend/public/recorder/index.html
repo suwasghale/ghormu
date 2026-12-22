@@ -2,24 +2,45 @@
 <html lang="ne">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<link rel="manifest" href="./manifest.webmanifest">
 <title>घोर्मु · Offline register</title>
 <style>
 :root{color-scheme:light;font:17px/1.55 system-ui,sans-serif;color:#182e26;background:#f8f7f1}*{box-sizing:border-box}body{margin:0}main{max-width:40rem;margin:auto;padding:2rem 1rem}h1,h2{line-height:1.25}section{border-top:1px solid #aebbb0;padding:1rem 0}form,label{display:grid;gap:.4rem}form{gap:.8rem;margin:1rem 0}input,select,button{font:inherit;padding:.6rem;border:1px solid #697d70;border-radius:.35rem;max-width:100%;background:white;color:inherit}button{cursor:pointer;background:#214f3d;color:white}button:disabled{opacity:.55}a{color:#20543d}li{padding:.45rem 0}li button{margin:.25rem}nav{display:flex;justify-content:space-between}#status{font-weight:600}[hidden]{display:none!important}
+
+main{max-width:48rem}input,select{min-width:0;width:100%;box-sizing:border-box}label{min-width:0}h1{font-size:clamp(1.65rem,5vw,2.2rem);margin-bottom:.7rem}summary{cursor:pointer;text-decoration:underline}#connection{font-size:.95rem;color:#6d3900}#history{overflow-wrap:anywhere}#history article p{margin-top:.65rem}#remove,#onlineHistory{background:transparent;color:#214f3d}#onlineHistory{width:100%}#asOf{font-size:.95rem}#historyTitle{margin:.4rem 0}select,input{min-height:46px}#printHistory{margin-top:1rem}#history article{border-top:1px solid #aebbb0;padding:.9rem 0;break-inside:avoid}#history p{margin:.3rem 0}.filters{display:grid;gap:.8rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));margin:1rem 0}.sum{font-weight:650;background:#e6efe7;padding:.75rem}.waiting{color:#82400c}.watermark{display:none}
+@media print{body{background:white;color:black}main{padding:0}main>:not(#history),.filters,button{display:none!important}.watermark{display:block;position:fixed;top:40%;left:8%;transform:rotate(-32deg);opacity:.18;font-size:2.3rem}}
 </style>
 <script type="module" src="./recorder.js"></script>
 </head>
 <body><main>
 <nav><a id="back" href="/portal">पोर्टल</a><a id="language" href="?lang=en">English</a></nav>
 <h1 id="title"></h1>
+<details id="installGuide"><summary id="installLabel"></summary><p id="installText"></p><button type="button" hidden id="install"></button></details>
 <p id="status" role="status" aria-live="polite"></p>
+<p id="connection"></p>
 <section id="gate" hidden><p id="guide"></p>
+<button type="button" hidden id="onlineHistory"></button>
 <form id="unlock"><label><span id="passLabel"></span><input id="pass" type="password" required></label>
 <button id="open"></button></form></section>
-<section id="desk" hidden><h2 id="eventTitle"></h2>
+<section id="desk" hidden>
+<form id="choose" hidden><label><span id="chooseLabel"></span><select id="chooseEvent" required></select></label><button id="chooseButton"></button></form><div id="ceremonyDesk"><h2 id="eventTitle"></h2>
 <form id="record"><label><span id="familyLabel"></span><select id="family" required></select></label>
 <label><span id="nameLabel"></span><input id="name" required maxlength="120"></label>
 <label><span id="amountLabel"></span><input id="amount" required type="number" min="0.01" max="9999999999.99" step=".01"></label><button id="save"></button></form>
-<h2 id="entriesTitle"></h2><ul id="entries"></ul>
+<h2 id="entriesTitle"></h2><ul id="entries"></ul></div>
 <button id="sync" type="button"></button> <button id="lock" type="button"></button>
+<p><button id="downloadHistory" type="button"></button></p>
 <p><button id="remove" type="button"></button></p></section>
+<section id="history" hidden>
+<h2 id="historyTitle"></h2><p id="asOf"></p>
+<div class="filters">
+<label><span id="findLabel"></span><input type="search" autocomplete="off" id="find"></label>
+<label><span id="houseLabel"></span><select id="house"></select></label>
+<label><span id="yearLabel"></span><select id="year"></select></label>
+<label><span id="otherLabel"></span><select id="other"></select></label>
+</div>
+<div id="report"></div>
+<button type="button" id="printHistory"></button>
+<div class="watermark" id="watermark"></div>
+</section>
 </main></body></html>

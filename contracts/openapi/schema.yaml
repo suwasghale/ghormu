@@ -2786,6 +2786,27 @@ paths:
               schema:
                 $ref: '#/components/schemas/EmergencyResponse'
           description: ''
+  /api/v1/communities/{slug}/history/:
+    get:
+      operationId: communities_history_retrieve
+      description: Private snapshot for one assigned community's offline register.
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/History'
+          description: ''
 components:
   schemas:
     Address:
@@ -6667,6 +6688,55 @@ components:
         * `police` - Police
         * `ward` - Ward office
         * `community` - Community contact
+    History:
+      type: object
+      properties:
+        owner:
+          type: string
+          format: uuid
+        community:
+          type: string
+        as_of:
+          type: string
+          format: date-time
+        families:
+          type: array
+          items:
+            $ref: '#/components/schemas/Family'
+        ceremonies:
+          type: array
+          items:
+            $ref: '#/components/schemas/Ceremony'
+        contributions:
+          type: array
+          items:
+            $ref: '#/components/schemas/HistoryEntry'
+      required:
+      - as_of
+      - ceremonies
+      - community
+      - contributions
+      - families
+      - owner
+    HistoryEntry:
+      type: object
+      properties:
+        ceremony:
+          type: integer
+        family:
+          type: integer
+        contributor:
+          type: string
+          maxLength: 120
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+      required:
+      - amount
+      - ceremony
+      - contributor
+      - family
   securitySchemes:
     jwtAuth:
       type: http

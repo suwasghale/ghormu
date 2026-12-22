@@ -1,11 +1,11 @@
-// Only these two public assets are saved. Authenticated traffic bypasses this worker.
-const cacheName = "ceremony-recorder-shell-v1"
-const assets = ["/recorder/index.html", "/recorder/recorder.js"]
+// Only public assets are saved. Authenticated traffic bypasses this worker.
+const cacheName = "ceremony-recorder-shell-v2"
+const assets = ["/recorder/index.html", "/recorder/recorder.js", "/recorder/history.js", "/recorder/manifest.webmanifest", "/icons/web-app-manifest-192x192.png", "/icons/web-app-manifest-512x512.png"]
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(assets)).then(() => self.skipWaiting()))
 })
 self.addEventListener("activate", event => {
-  event.waitUntil(self.clients.claim())
+  event.waitUntil(caches.delete("ceremony-recorder-shell-v1").then(() => self.clients.claim()))
 })
 self.addEventListener("fetch", event => {
   const url = new URL(event.request.url)

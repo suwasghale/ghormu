@@ -4,6 +4,17 @@ import { readFile } from "node:fs/promises"
 import path from "node:path"
 import type { AddressInfo } from "node:net"
 
+function isAsset(url: string) {
+  return /^\/recorder\/(index\.html|worker\.js|recorder\.js|history\.js|manifest\.webmanifest)$/.test(url) ||
+    /^\/icons\/web-app-manifest-(192x192|512x512)\.png$/.test(url)
+}
+
+function assetType(url: string) {
+  if (url.endsWith(".png")) return "image/png"
+  if (url.endsWith(".webmanifest")) return "application/manifest+json"
+  return url.endsWith(".js") ? "text/javascript" : "text/html"
+}
+
 test("offline ceremony survives restart, interrupted sync and a second device's entry", async ({ context, page }) => {
   const owner = "3dc7111a-c023-4bb9-a74a-ce75d85cf5d9"
   const eventPath = "/api/proxy/communities/ghale/ceremonies"
@@ -13,8 +24,8 @@ test("offline ceremony survives restart, interrupted sync and a second device's 
   let interrupt = true
   const server = createServer(async (req, res) => {
     const url = new URL(req.url!, "http://localhost").pathname
-    if (["/recorder/index.html", "/recorder/worker.js", "/recorder/recorder.js"].includes(url)) {
-      res.setHeader("Content-Type", url.endsWith(".js") ? "text/javascript" : "text/html")
+    if (isAsset(url)) {
+      res.setHeader("Content-Type", assetType(url))
       res.end(await readFile(path.join(process.cwd(), "public", url)))
       return
     }
@@ -85,3 +96,112 @@ test("offline ceremony survives restart, interrupted sync and a second device's 
   }
 })
 
+
+test("family history survives offline restart and reconciles local entries once", async ({ context, page }) => {
+  const owner = "3dc7111a-c023-4bb9-a74a-ce75d85cf5d9"
+  const families = [{ id: 1, code: "GH001", representative: "Parent" },
+    { id: 2, code: "GH001-1", representative: "Branch", parent: 1 }]
+  const ceremonies = [
+    { id: 4, date: "2026-12-04", host: 1, kind: "marriage", recipient: "Host", gift_cost: null },
+    { id: 3, date: "2025-05-02", host: 2, kind: "chhewar", recipient: "Son", gift_cost: "20.25" },
+  ]
+  const received: { family: number; amount: string; contributor: string }[] = []
+  const server = createServer(async (req, res) => {
+    const url = new URL(req.url!, "http://localhost").pathname
+    if (isAsset(url)) {
+      res.setHeader("Content-Type", assetType(url))
+      res.end(await readFile(path.join(process.cwd(), "public", url)))
+      return
+    }
+    res.setHeader("Content-Type", "application/json")
+    const json = (value: unknown) => res.end(JSON.stringify(value))
+    if (url.endsWith("/auth/me")) return json({ data: { id: owner } })
+    if (url.endsWith("/history")) return json({
+      owner, community: "ghale", families, ceremonies, as_of: new Date().toISOString(),
+      contributions: [{ ceremony: 3, family: 1, contributor: "Prior giver", amount: "500.50" },
+        ...received.map(r => ({ ...r, ceremony: 4 }))],
+    })
+    if (url.endsWith("/ceremonies")) return json(ceremonies)
+    if (url.endsWith("/4/contributions")) {
+      if (req.method === "GET") return json(received)
+      const chunks = []
+      for await (const chunk of req) chunks.push(chunk)
+      const body = JSON.parse(Buffer.concat(chunks).toString())
+      received.push(body)
+      return json(body)
+    }
+    res.writeHead(404).end()
+  })
+  await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve))
+  const origin = "http://127.0.0.1:" + (server.address() as AddressInfo).port
+  const pass = "private family register"
+  try {
+    await page.goto(origin + "/recorder/index.html?community=ghale&history=1&lang=en#2")
+    await page.getByText("View online only").click()
+    const report = page.locator("#report")
+    await expect(report).toContainText("Net handover · NPR 480.25")
+    await page.locator("#pass").fill(pass)
+    await page.getByRole("button", { name: "Download history" }).click()
+    await expect(page.locator("#choose")).toBeVisible()
+    expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain("Prior giver")
+    await context.setOffline(true)
+    await page.reload()
+    await page.locator("#pass").fill("wrong password")
+    await page.locator("#open").click()
+    await expect(page.locator("#status")).toContainText("Incorrect passphrase")
+    await expect(report).toBeHidden()
+    await page.locator("#pass").fill(pass)
+    await page.locator("#open").click()
+    await expect(report).toContainText("Prior giver")
+    await page.locator("#chooseEvent").selectOption("4")
+    await page.locator("#chooseButton").click()
+    await page.locator("#family").selectOption("2")
+    await page.locator("#name").fill("Offline giver")
+    await page.locator("#amount").fill("100.01")
+    await page.locator("#save").click()
+    await expect(report).toContainText("Pending sync")
+    await expect(report).toContainText("Given · —")
+    await page.reload()
+    await page.locator("#pass").fill(pass)
+    await page.locator("#open").click()
+    await expect(report).toContainText("Pending sync")
+    await context.setOffline(false)
+    await expect(page.locator("#status")).toContainText("Sync complete")
+    await expect(report).toContainText("Given · NPR 100.01")
+    await expect(report).not.toContainText("Pending sync")
+    await page.locator("#year").selectOption("2025")
+    await expect(report).not.toContainText("Offline giver")
+    await page.locator("#year").selectOption("")
+    await page.locator("#house").selectOption("1")
+    await expect(report).toContainText("Received before costs · NPR 100.01")
+    await page.locator("#sync").click()
+    await expect(page.locator("#sync")).toBeEnabled()
+    expect(received).toHaveLength(1)
+    await page.emulateMedia({ media: "print" })
+    await expect(page.locator("#watermark")).toBeVisible()
+    await expect(page.locator("#record")).toBeHidden()
+    await page.emulateMedia({ media: "screen" })
+    await context.setOffline(true)
+    await page.goto(origin + "/recorder/index.html")
+    await expect(page.locator("#history")).toBeHidden()
+    await page.locator("#pass").fill(pass)
+    await page.locator("#open").click()
+    await page.locator("#find").fill("GH००१-१")
+    await expect(page.locator("#house")).toHaveValue("2")
+    await expect(report).toContainText("Offline giver")
+    await page.locator("#other").selectOption("1")
+    await expect(report).toContainText("Prior giver")
+    expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
+    const cached = await page.evaluate(async () => {
+      const cache = await caches.open("ceremony-recorder-shell-v2")
+      return (await cache.keys()).map(request => new URL(request.url).pathname)
+    })
+    expect(cached).toContain("/recorder/manifest.webmanifest")
+    expect(cached.some(path => path.startsWith("/api/"))).toBe(false)
+    await page.locator("#lock").click()
+    await expect(page.locator("#history")).toBeHidden()
+  } finally {
+    server.closeAllConnections()
+    await new Promise<void>(resolve => server.close(() => resolve()))
+  }
+})

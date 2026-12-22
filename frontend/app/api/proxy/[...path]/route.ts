@@ -86,7 +86,7 @@ async function forward(request: Request, path: string[]) {
   }
   return new NextResponse(body, {
     status: upstream.status,
-    headers: { 'Content-Type': upstream.headers.get('Content-Type') ?? 'application/json' },
+    headers: { 'Cache-Control': 'private, no-store', 'Content-Type': upstream.headers.get('Content-Type') ?? 'application/json' },
   })
 }
 

@@ -140,13 +140,17 @@ function Register({ community, t }: { community: Community; t: Translate }) {
   const [selected, setSelected] = useState("")
   const [search, setSearch] = useState("")
   if (!families.data || !ceremonies.data || families.isError || ceremonies.isError) return <LoadState failed={families.isError || ceremonies.isError} t={t} />
+  const historyUrl = `/recorder/index.html?community=${encodeURIComponent(community.slug)}&history=1&lang=${t('ne','en')}`
   const list = families.data
   const ceremony = ceremonies.data.find(e => String(e.id) === selected) ?? ceremonies.data[0]
   return <>
     <section className={card + " print:hidden"}>
       <h2 className={heading}>{t("परिवार दर्ता", "Family register")} · {list.length}</h2>
+      <a href={historyUrl} className="block font-semibold underline underline-offset-4">
+        {t("परिवारको सहयोग इतिहास हेर्नुहोस् वा अफलाइन राख्नुहोस्", "View or save family contribution history offline")}
+      </a>
       <label>{t("परिवार खोज्नुहोस्", "Find a family")}<input className={input} value={search} onChange={e => setSearch(e.target.value)} /></label>
-      <ul className="max-h-48 overflow-y-auto">{list.filter(f => (f.code + " " + f.representative).toLowerCase().includes(search.trim().toLowerCase())).map(f => <li key={f.id}>{f.code} · {f.representative}</li>)}</ul>
+      <ul className="max-h-48 overflow-y-auto">{list.filter(f => (f.code + " " + f.representative).toLowerCase().includes(search.trim().toLowerCase())).map(f => <li key={f.id}><a className="inline-block py-2 underline underline-offset-4" href={historyUrl + "#" + f.id}>{f.code} · {f.representative}</a></li>)}</ul>
       <details><summary className="cursor-pointer font-semibold">{t("परिवार थप्नुहोस्", "Add family")}</summary>
         <WriteForm path={base + "/families"} title={t("परिवार दर्ता गर्नुहोस्", "Register family")} t={t}>
           <FamilyField families={list} name="parent" optional label={t("छुट्टिएको भए मूल परिवार", "Parent household if separated")} />

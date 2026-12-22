@@ -1,3 +1,5 @@
+import { archive, displayHistory } from "./history.js"
+
 const params = new URLSearchParams(location.search)
 const english = params.get("lang") === "en"
 const t = (ne, en) => english ? en : ne
@@ -6,7 +8,10 @@ const label = (id, ne, en) => { byId(id).textContent = t(ne, en) }
 const status = message => { byId("status").textContent = message }
 const storageKey = "ghormu.ceremony-recorder.v1"
 const enc = new TextEncoder()
-let key, salt, pack, busy = false
+let key, salt, pack, snapshot, busy = false
+const historyMode = params.get("history") === "1"
+const requested = params.get("community")
+const validGroup = /^[\w-]+$/.test(requested ?? "")
 
 document.documentElement.lang = english ? "en" : "ne"
 label("title", "अफलाइन योगदान दर्ता", "Offline contribution register")
@@ -25,6 +30,25 @@ label("entriesTitle", "यस फोनका प्रविष्टिहर�
 label("sync", "अहिले सिङ्क गर्नुहोस्", "Sync now")
 label("lock", "दर्ता बन्द गर्नुहोस्", "Lock register")
 label("remove", "यस फोनबाट दर्ता हटाउनुहोस्", "Remove register from device")
+
+label("installLabel", "फोनमा राखेर अफलाइन कसरी चलाउने?", "How to use this register offline")
+label("installText", "इन्टरनेट हुँदा ब्राउजरबाट गृह स्क्रिनमा थप्नुहोस्। यही उपकरणमा इतिहास वा समारोह डाउनलोड गर्नुहोस्। इन्टरनेट बन्द गरेर फेरि खोली जाँच्नुहोस्। सिङ्क गर्न इन्टरनेट फर्किएपछि खाता अनलक राख्नुहोस्।", "Install or add to your home screen from the browser menu. Download history or a ceremony on this device while connected. Test reopening offline. Reconnect and unlock to sync. Do not clear site data before syncing.")
+label("install", "फोनमा राख्नुहोस्", "Install register")
+window.addEventListener("beforeinstallprompt", event => {
+  event.preventDefault()
+  byId("install").hidden = false
+  byId("install").onclick = async () => {
+    byId("install").hidden = true
+    await event.prompt()
+  }
+})
+function connection() {
+  byId("connection").textContent = navigator.onLine ? "" :
+    t("अफलाइन · यस उपकरणमा सुरक्षित विवरण मात्र देखिन्छ।", "Offline · Only the saved device copy is available.")
+}
+connection()
+window.addEventListener("offline", connection)
+window.addEventListener("online", connection)
 
 function bytesToText(bytes) {
   // Chunk before spreading. Family registers can exceed the argument limit.
@@ -76,10 +100,41 @@ async function identity() {
   }
 }
 
+async function fetchHistory(group, owner) {
+  const data = await api("communities/" + group + "/history")
+  if (data.owner !== owner || data.community !== group) throw Error(t("खाता जाँच्नुहोस्।", "Check the signed-in account."))
+  return data
+}
+
+async function downloadHistory() {
+  const next = await fetchHistory(pack.community, pack.owner)
+  await archive("save", key, next)
+  if (!pack.history) await persist({ ...pack, history: true })
+  snapshot = next
+  status(t("इतिहास यो उपकरणमा सुरक्षित भयो।", "History saved for offline use."))
+}
+
 function render() {
+  displayHistory(snapshot, pack, t)
   if (!pack) return
   byId("gate").hidden = true
   byId("desk").hidden = false
+  if (pack.history && !pack.eventId) label("title", "परिवारको सहयोग इतिहास", "Family contribution history")
+  byId("ceremonyDesk").hidden = !pack.eventId
+  byId("downloadHistory").hidden = !!snapshot
+  byId("choose").hidden = true
+  byId("remove").disabled = pack.entries.some(e => e.state !== "synced")
+  if (!pack.eventId) {
+    if (snapshot) {
+      const options = snapshot.ceremonies.filter(c => c.gift_cost === null)
+      const picker = byId("chooseEvent")
+      picker.replaceChildren(new Option("-", ""))
+      for (const c of options) picker.add(new Option(c.date + " · " + c.recipient, String(c.id)))
+      if (options.some(c => String(c.id) === params.get("event"))) picker.value = params.get("event")
+      byId("choose").hidden = options.length === 0
+    }
+    return
+  }
   byId("eventTitle").textContent = pack.community + " · " + pack.title
   const used = new Set([...pack.received.map(e => e.family), ...pack.entries.map(e => e.family)])
   const select = byId("family")
@@ -130,21 +185,57 @@ async function run(operation) {
   }
 }
 
+label("onlineHistory", "अनलाइन मात्र हेर्नुहोस्", "View online only")
+label("chooseLabel", "खुला समारोह", "Open ceremony")
+label("chooseButton", "यस समारोहमा सहयोग लेख्नुहोस्", "Start recording this ceremony")
+label("downloadHistory", "परिवारको इतिहास अफलाइन राख्नुहोस्", "Save family history offline")
+
+byId("onlineHistory").onclick = () => run(async () => {
+  snapshot = await fetchHistory(requested, await identity())
+  status(t("अनलाइन मात्र। अफलाइन राख्न पासफ्रेज प्रयोग गर्नुहोस्।", "Online view only. Use a passphrase to keep an offline copy."))
+})
+byId("downloadHistory").onclick = () => run(downloadHistory)
+byId("choose").onsubmit = event => {
+  event.preventDefault()
+  run(async () => {
+    const eventId = byId("chooseEvent").value
+    const ceremony = snapshot.ceremonies.find(c => String(c.id) === eventId)
+    if (!ceremony || ceremony.gift_cost !== null || pack.eventId) return
+    const received = snapshot.contributions.filter(row => row.ceremony === ceremony.id)
+    const path = "communities/" + pack.community + "/ceremonies/" + eventId + "/contributions"
+    await persist({ ...pack, title: ceremony.date + " · " + ceremony.recipient, eventId, path,
+      families: snapshot.families, received, closed: false })
+    status(t("अफलाइन लेख्न तयार छ।", "Ready for offline recording."))
+  })
+}
+
 function prepareGate() {
   const existing = localStorage.getItem(storageKey)
   byId("gate").hidden = false
+  byId("onlineHistory").hidden = !historyMode || !validGroup
+  if (historyMode) label("title", "परिवारको सहयोग इतिहास", "Family contribution history")
   byId("pass").minLength = existing ? 1 : 10
   byId("pass").autocomplete = existing ? "current-password" : "new-password"
   label("open", existing ? "खोल्नुहोस्" : "समारोह सुरक्षित गर्नुहोस्", existing ? "Unlock register" : "Download ceremony")
   byId("guide").textContent = existing ?
     t("यस फोनको समारोह खोल्न पासफ्रेज हाल्नुहोस्।", "Unlock the ceremony already saved on this device.") :
     t("इन्टरनेट हुँदा समारोह डाउनलोड गर्नुहोस्। कम्तीमा १० अक्षरको पासफ्रेज सम्झनुहोस्।", "Download the ceremony while online. Remember your passphrase of at least 10 characters. It cannot be reset for this local copy.")
+  if (existing) label("guide", "यस उपकरणमा सुरक्षित खाता अनलक गर्नुहोस्।", "Unlock the register already saved on this device.")
+  if (!existing && !validGroup) {
+    byId("unlock").hidden = true
+    label("guide", "पहिले अनलाइन पोर्टलमा समुदाय र परिवार छान्नुहोस्।", "Open the portal while connected and choose a family or ceremony to set up this device.")
+  }
+  if (!existing && historyMode) {
+    label("open", "इतिहास अफलाइन राख्नुहोस्", "Download history")
+    label("guide", "यस समूहका सबै परिवारको इतिहास सुरक्षित राख्न कम्तीमा १० अक्षरको पासफ्रेज राख्नुहोस्। यो फेरि पाउन सकिँदैन।", "Save this community’s entire history only on a trusted device. Choose at least 10 characters. This passphrase cannot be reset.")
+  }
 }
 
 byId("unlock").onsubmit = event => {
   event.preventDefault()
   run(async () => {
     const existing = localStorage.getItem(storageKey)
+    snapshot = undefined
     const envelope = existing && JSON.parse(existing)
     salt = envelope ? bytes(envelope.salt) : crypto.getRandomValues(new Uint8Array(16))
     key = await derive(byId("pass").value, salt)
@@ -153,6 +244,19 @@ byId("unlock").onsubmit = event => {
         const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes(envelope.iv) }, key, bytes(envelope.data))
         pack = JSON.parse(new TextDecoder().decode(plain))
       } catch { throw Error(t("पासफ्रेज मिलेन वा प्रतिलिपि खोल्न सकिएन।", "Incorrect passphrase or unreadable device copy.")) }
+      if (pack.history) {
+        try {
+          const cached = await archive("load", key)
+          if (cached?.owner === pack.owner && cached.community === pack.community) snapshot = cached
+        } catch { /* The queue remains usable if the separate archive was evicted. */ }
+      }
+    } else if (historyMode && validGroup) {
+      const owner = await identity()
+      const next = await fetchHistory(requested, owner)
+      await archive("save", key, next)
+      await persist({ owner, community: requested, entries: [], history: true })
+      snapshot = next
+      await navigator.storage?.persist?.().catch(() => {})
     } else {
       const community = params.get("community"), eventId = params.get("event")
       if (!/^[\w-]+$/.test(community ?? "") || !/^\d+$/.test(eventId ?? "")) {
@@ -170,8 +274,10 @@ byId("unlock").onsubmit = event => {
     }
     byId("pass").value = ""
     status(t("अफलाइन दर्ता तयार छ।", "Ready for offline recording."))
-    if (navigator.onLine && pack.entries.some(e => e.state === "pending")) await sync()
-    if ((params.has("event") && params.get("event") !== pack.eventId) ||
+    if (!pack.eventId) status(t("इतिहास अनलक भयो।", "History unlocked."))
+    if (pack.history && !snapshot) status(t("इतिहास फेरि डाउनलोड गर्नुहोस्।", "Download the history again."))
+    if (navigator.onLine && (pack.entries.some(e => e.state === "pending") || (existing && pack.history))) await sync()
+    if ((pack.eventId && params.has("event") && params.get("event") !== pack.eventId) ||
         (params.has("community") && params.get("community") !== pack.community)) {
       status(t("यस फोनमा अर्को समारोह छ। नयाँ समारोह डाउनलोड गर्न पहिले यसलाई सिङ्क गरी हटाउनुहोस्।", "This device holds a different ceremony. Sync and remove this register before downloading the selected ceremony."))
     }
@@ -189,13 +295,14 @@ byId("record").onsubmit = event => {
     await persist({ ...pack, entries: [...pack.entries, entry] })
     byId("record").reset()
     status(t("फोनमा सुरक्षित भयो।", "Saved on this device."))
-    if (navigator.onLine) await sync()
+    if (navigator.onLine) await sync(false)
   })
 }
 
-async function sync() {
+async function sync(refreshArchive = true) {
   if (!pack) return
   if (await identity() !== pack.owner) throw Error(t("तयार गर्ने खाताबाट प्रवेश गर्नुहोस्।", "Sign in with the account that downloaded this register."))
+  if (!pack.eventId) return downloadHistory()
   const received = await api(pack.path)
   const events = await api("communities/" + pack.community + "/ceremonies")
   const ceremony = events.find(e => String(e.id) === pack.eventId)
@@ -214,6 +321,9 @@ async function sync() {
     const receivedRows = server ? [...pack.received.filter(e => e.family !== server.family), server] : pack.received
     await persist({ ...pack, received: receivedRows, entries: pack.entries.map(e => e.id === row.id ? update : e) })
   }
+  // A normal save needs just this ceremony's receipts. Refresh the larger
+  // archive on unlock, reconnection or a deliberate sync.
+  if (pack.history && refreshArchive) await downloadHistory()
   status(pack.entries.some(e => e.state === "review") ?
     t("फरक परेका प्रविष्टि जाँच गर्नुहोस्।", "Review conflicting entries before handover.") : t("सिङ्क पूरा भयो।", "Sync complete."))
 }
@@ -221,6 +331,7 @@ byId("sync").onclick = () => run(sync)
 byId("lock").onclick = () => location.reload()
 byId("remove").onclick = () => run(async () => {
   if (pack.entries.every(e => e.state === "synced") && confirm(t("फोनको प्रतिलिपि हटाउने?", "Remove this device copy? Synced records stay in the portal."))) {
+    if (pack.history && window.indexedDB) await archive("remove")
     localStorage.removeItem(storageKey)
     location.href = byId("back").href
   }
@@ -228,9 +339,16 @@ byId("remove").onclick = () => run(async () => {
 function retry() {
   if (!document.hidden && pack?.entries.some(e => e.state === "pending") && navigator.onLine) run(sync)
 }
-window.addEventListener("online", retry)
-document.addEventListener("visibilitychange", retry)
+window.addEventListener("online", () => pack?.history ? run(sync) : retry())
+
 setInterval(retry, 30000)
+// A hidden handheld register should require unlocking when left unattended.
+let hiddenSince = 0
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) hiddenSince = Date.now()
+  else if ((pack || snapshot) && hiddenSince && Date.now() - hiddenSince >= 300000 && !busy) location.reload()
+  else retry()
+})
 window.addEventListener("pageshow", event => { if (event.persisted) location.reload() })
 
 async function start() {

@@ -3,6 +3,7 @@ import re
 from django.db import IntegrityError, transaction
 from django.db.models import Sum
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django.utils.functional import cached_property
 from rest_framework import generics, serializers
 from rest_framework.exceptions import ValidationError
@@ -111,7 +112,7 @@ class ContributionSerializer(serializers.ModelSerializer):
         return amount
 
 
-class CommunityRegister(generics.ListCreateAPIView):
+class AssignedCommunityMixin:
     pagination_class = None
 
     @cached_property
@@ -127,6 +128,8 @@ class CommunityRegister(generics.ListCreateAPIView):
         # Resolve the assignment before accepting any operation, including OPTIONS.
         _ = self.community
 
+
+class CommunityRegister(AssignedCommunityMixin, generics.ListCreateAPIView):
     def save_unique(self, serializer, **fields):
         try:
             with transaction.atomic():
@@ -231,3 +234,45 @@ class Handover(generics.GenericAPIView):
         ceremony.gift_cost = cost
         ceremony.save(update_fields=["gift_cost"])
         return Response(form.data)
+
+
+class HistoryEntrySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Contribution
+        fields = ("ceremony", "family", "contributor", "amount")
+
+
+class HistorySerializer(serializers.Serializer):
+    owner = serializers.UUIDField()
+    community = serializers.CharField()
+    as_of = serializers.DateTimeField()
+    families = FamilySerializer(many=True)
+    ceremonies = CeremonySerializer(many=True)
+    contributions = HistoryEntrySerializer(many=True)
+
+
+class CommunityHistory(AssignedCommunityMixin, generics.GenericAPIView):
+    """Private snapshot for one assigned community's offline register."""
+
+    serializer_class = HistorySerializer
+
+    def get(self, request, slug):
+        community = self.community
+        # Materialize in this order. A concurrent new family or ceremony cannot
+        # introduce orphan entries into a snapshot already being assembled.
+        families = list(Family.objects.filter(community=community))
+        ceremonies = list(Ceremony.objects.filter(host__in=families))
+        contributions = Contribution.objects.filter(
+            ceremony__in=ceremonies, family__in=families
+        )
+        data = self.get_serializer(
+            {
+                "owner": request.user.pk,
+                "community": community.slug,
+                "as_of": timezone.now(),
+                "families": families,
+                "ceremonies": ceremonies,
+                "contributions": contributions,
+            }
+        ).data
+        return Response(data, headers={"Cache-Control": "private, no-store"})

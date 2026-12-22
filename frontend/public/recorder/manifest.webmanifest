@@ -1,0 +1,14 @@
+{
+  "id": "/recorder/index.html",
+  "name": "घोर्मु · Ghormu Family Register",
+  "short_name": "घोर्मु खाता",
+  "start_url": "/recorder/index.html",
+  "scope": "/recorder/",
+  "display": "standalone",
+  "theme_color": "#214f3d",
+  "background_color": "#f8f7f1",
+  "icons": [
+    {"src":"/icons/web-app-manifest-192x192.png","sizes":"192x192","type":"image/png"},
+    {"src":"/icons/web-app-manifest-512x512.png","sizes":"512x512","type":"image/png"}
+  ]
+}
