@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import api
+from . import api, audit
 
 urlpatterns = [
     path("", api.AssignedCommunities.as_view()),
@@ -9,6 +9,11 @@ urlpatterns = [
     path("<slug:slug>/ceremonies/", api.Ceremonies.as_view()),
     path(
         "<slug:slug>/ceremonies/<int:event>/contributions/", api.Contributions.as_view()
+    ),
+    path("<slug:slug>/ceremonies/<int:event>/audit/", audit.CeremonyAudit.as_view()),
+    path(
+        "<slug:slug>/ceremonies/<int:event>/contributions/<int:entry>/corrections/",
+        audit.CorrectContribution.as_view(),
     ),
     path("<slug:slug>/ceremonies/<int:event>/handover/", api.Handover.as_view()),
 ]

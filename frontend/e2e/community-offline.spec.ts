@@ -5,7 +5,7 @@ import path from "node:path"
 import type { AddressInfo } from "node:net"
 
 function isAsset(url: string) {
-  return /^\/recorder\/(index\.html|worker\.js|recorder\.js|history\.js|exports\.js|workbook\.js|manifest\.webmanifest)$/.test(url) ||
+  return /^\/recorder\/(index\.html|worker\.js|recorder\.js|history\.js|corrections\.js|exports\.js|workbook\.js|manifest\.webmanifest)$/.test(url) ||
     /^\/icons\/web-app-manifest-(192x192|512x512)\.png$/.test(url)
 }
 
@@ -21,6 +21,7 @@ test("offline ceremony survives restart, interrupted sync and a second device's 
   const ledger = eventPath + "/1/contributions"
   type Entry = { id: number; submission_id: string; family: number; amount: string; contributor: string }
   const received: Entry[] = []
+  const corrected: string[] = []
   let interrupt = true
   const server = createServer(async (req, res) => {
     const url = new URL(req.url!, "http://localhost").pathname
@@ -34,6 +35,16 @@ test("offline ceremony survives restart, interrupted sync and a second device's 
     if (url === "/api/proxy/auth/me") return json({ data: { id: owner } })
     if (url.endsWith("/families")) return json([1, 2].map(id => ({ id, code: "GH00" + id, representative: "Family " + id })))
     if (url === eventPath) return json([{ id: 1, date: "2026-12-04", recipient: "Host", gift_cost: null }])
+    if (url.endsWith("/corrections")) {
+      corrected.push(url)
+      const chunks = []
+      for await (const chunk of req) chunks.push(chunk)
+      const data = JSON.parse(Buffer.concat(chunks).toString())
+      const original = received.find(r => url === ledger + "/" + r.id + "/corrections")
+      if (!original) return res.writeHead(404).end()
+      original.amount = data.amount
+      return json({ ...original, revision: 1 })
+    }
     if (url === ledger && req.method === "GET") return json(received)
     if (url === ledger && req.method === "POST") {
       const chunks = []
@@ -72,6 +83,16 @@ test("offline ceremony survives restart, interrupted sync and a second device's 
     }
     await record("1", "Offline contributor")
     await record("2", "Second contributor")
+    const panel = page.locator("#corrections")
+    for (const family of ["1", "2"]) {
+      await panel.locator("summary").click()
+      await panel.getByLabel("Entry to correct").selectOption(family)
+      await panel.getByLabel("Correct amount").fill("1300")
+      await panel.getByLabel("Reason for correction").fill("Checked cash again")
+      page.once("dialog", d => d.accept())
+      await panel.getByRole("button", { name: "Save correction" }).click()
+      await expect(panel.locator("article")).toHaveCount(Number(family))
+    }
     expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain("Offline contributor")
     await page.reload()
     await page.getByLabel("Device register passphrase").fill("a private offline passphrase")
@@ -87,6 +108,9 @@ test("offline ceremony survives restart, interrupted sync and a second device's 
     await expect(conflict).toContainText("Needs review")
     await expect(conflict).toContainText("Another person")
     expect(received).toHaveLength(2)
+    expect(corrected).toEqual([ledger + "/2/corrections"])
+    expect(received.map(row => row.amount)).toEqual(["1150.00", "1300.00"])
+    await expect(panel).toContainText("Correction needs review")
     page.once("dialog", dialog => dialog.accept())
     await conflict.getByRole("button").click()
     await expect(page.locator("li")).toHaveCount(1)
@@ -235,13 +259,98 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v3")
+      const cache = await caches.open("ceremony-recorder-shell-v4")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")
     expect(cached.some(path => path.startsWith("/api/"))).toBe(false)
     await page.locator("#lock").click()
     await expect(page.locator("#history")).toBeHidden()
+  } finally {
+    server.closeAllConnections()
+    await new Promise<void>(resolve => server.close(() => resolve()))
+  }
+})
+
+test("offline correction retries its reference and never overwrites a competing correction", async ({ page, context }) => {
+  const owner = "3dc7111a-c023-4bb9-a74a-ce75d85cf5d9"
+  let row = { id: 10, family: 1, revision: 0, amount: "250.00", contributor: "Original" }
+  let interrupt = true
+  const accepted = new Set<string>()
+  const server = createServer(async (req, res) => {
+    const url = new URL(req.url!, "http://localhost").pathname
+    if (isAsset(url)) {
+      res.setHeader("Content-Type", assetType(url))
+      res.end(await readFile(path.join(process.cwd(), "public", url)))
+      return
+    }
+    res.setHeader("Content-Type", "application/json")
+    const json = (value: unknown) => res.end(JSON.stringify(value))
+    if (url.endsWith("/auth/me")) return json({ data: { id: owner } })
+    if (url.endsWith("/families")) return json([{ id: 1, code: "GH001", representative: "Family" }])
+    if (url.endsWith("/ceremonies")) return json([{ id: 1, date: "2026-12-04", recipient: "Host", gift_cost: null }])
+    if (url.endsWith("/contributions")) return json([row])
+    if (url.endsWith("/10/corrections")) {
+      const chunks = []
+      for await (const chunk of req) chunks.push(chunk)
+      const data = JSON.parse(Buffer.concat(chunks).toString())
+      if (accepted.has(data.request_id)) return interrupt ? res.writeHead(503).end() : json(row)
+      if (data.expected_revision !== row.revision || data.offline_owner !== owner || !data.reason) {
+        res.statusCode = 400
+        return json({})
+      }
+      accepted.add(data.request_id)
+      row = { ...row, contributor: data.contributor, amount: data.amount, revision: row.revision + 1 }
+      res.writeHead(503).end()
+      return
+    }
+    res.writeHead(404).end()
+  })
+  await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve))
+  const origin = "http://127.0.0.1:" + (server.address() as AddressInfo).port
+  const pass = "device password 12"
+  const panel = page.locator("#corrections")
+  async function correct(amount: string) {
+    await panel.locator("summary").click()
+    await panel.getByLabel("Entry to correct").selectOption("1")
+    await panel.getByLabel("Correct amount").fill(amount)
+    await panel.getByLabel("Reason for correction").fill("Recounted the envelope")
+    page.once("dialog", d => d.accept())
+    await panel.getByRole("button", { name: "Save correction" }).click()
+    await expect(panel).toContainText("Correction pending sync")
+    await expect(page.locator("#remove")).toBeDisabled()
+  }
+  try {
+    await page.goto(origin + "/recorder/index.html?community=ghale&event=1&lang=en")
+    await page.locator("#pass").fill(pass)
+    await page.locator("#open").click()
+    await expect(panel).toContainText("Correct contribution")
+    await context.setOffline(true)
+    await correct("260.25")
+    expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain("Recounted")
+    await page.reload()
+    await page.locator("#pass").fill(pass)
+    await page.locator("#open").click()
+    await expect(panel).toContainText("260.25")
+    await context.setOffline(false)
+    await expect(page.locator("#status")).toContainText("503")
+    interrupt = false
+    await page.locator("#sync").click()
+    await expect(page.locator("#status")).toContainText("Sync complete")
+    await expect(page.locator("#receipts")).toContainText("260.25")
+    expect(accepted.size).toBe(1)
+    await context.setOffline(true)
+    await correct("290.00")
+    row = { ...row, amount: "275.00", revision: 2 }
+    await context.setOffline(false)
+    await expect(panel).toContainText("Correction needs review")
+    await expect(panel).toContainText("275.00")
+    await expect(page.locator("#remove")).toBeDisabled()
+    page.once("dialog", d => d.accept())
+    await panel.getByText("Keep server entry").click()
+    await expect(page.locator("#remove")).toBeEnabled()
+    expect(row.amount).toBe("275.00")
+    expect(accepted.size).toBe(1)
   } finally {
     server.closeAllConnections()
     await new Promise<void>(resolve => server.close(() => resolve()))

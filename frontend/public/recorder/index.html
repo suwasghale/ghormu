@@ -17,7 +17,7 @@ main{max-width:48rem}input,select{min-width:0;width:100%;box-sizing:border-box}l
   body.print-register #ceremonyPrint{display:block;overflow-wrap:anywhere}
   #ceremonyPrint p{break-inside:avoid;padding:.35rem 0;border-bottom:1px solid #ccc}
 }
-</style>
+#corrections article{margin:1rem 0;padding:1rem;border:1px solid #995d21;overflow-wrap:anywhere}#corrections details{margin:1rem 0}#corrections summary{padding:.7rem 0}</style>
 <script type="module" src="./recorder.js"></script>
 </head>
 <body><main>
@@ -36,6 +36,7 @@ main{max-width:48rem}input,select{min-width:0;width:100%;box-sizing:border-box}l
 <label><span id="nameLabel"></span><input id="name" required maxlength="120"></label>
 <label><span id="amountLabel"></span><input id="amount" required type="number" min="0.01" max="9999999999.99" step=".01"></label><button id="save"></button></form>
 <div id="ceremonyExports" hidden><p id="exportNote"></p><button type="button" id="excelCeremony"></button> <button type="button" id="pdfCeremony"></button><details><summary id="receiptLabel"></summary><div id="receipts"></div></details></div>
+<div id="corrections"></div>
 <h2 id="entriesTitle"></h2><ul id="entries"></ul></div>
 <button id="sync" type="button"></button> <button id="lock" type="button"></button>
 <p><button id="downloadHistory" type="button"></button></p>

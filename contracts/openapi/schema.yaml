@@ -2807,6 +2807,75 @@ paths:
               schema:
                 $ref: '#/components/schemas/History'
           description: ''
+  /api/v1/communities/{slug}/ceremonies/{event}/audit/:
+    get:
+      operationId: communities_ceremonies_audit_list
+      parameters:
+      - in: path
+        name: event
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AuditRecord'
+          description: ''
+  /api/v1/communities/{slug}/ceremonies/{event}/contributions/{entry}/corrections/:
+    post:
+      operationId: communities_ceremonies_contributions_corrections_create
+      parameters:
+      - in: path
+        name: entry
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: event
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContributionChangeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ContributionChangeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ContributionChangeRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contribution'
+          description: ''
 components:
   schemas:
     Address:
@@ -3388,11 +3457,15 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        revision:
+          type: integer
+          readOnly: true
       required:
       - amount
       - contributor
       - family
       - id
+      - revision
     ContributionRequest:
       type: object
       properties:
@@ -4272,6 +4345,10 @@ components:
     Handover:
       type: object
       properties:
+        expected_revisions:
+          type: integer
+          minimum: 0
+          default: 0
         expected_total:
           type: string
           format: decimal
@@ -4286,6 +4363,10 @@ components:
     HandoverRequest:
       type: object
       properties:
+        expected_revisions:
+          type: integer
+          minimum: 0
+          default: 0
         expected_total:
           type: string
           format: decimal
@@ -6721,6 +6802,12 @@ components:
     HistoryEntry:
       type: object
       properties:
+        id:
+          type: integer
+          readOnly: true
+        revision:
+          type: integer
+          readOnly: true
         ceremony:
           type: integer
         family:
@@ -6737,6 +6824,83 @@ components:
       - ceremony
       - contributor
       - family
+      - id
+      - revision
+    ActionEnum:
+      enum:
+      - recorded
+      - corrected
+      - handover
+      type: string
+      description: |-
+        * `recorded` - recorded
+        * `corrected` - corrected
+        * `handover` - handover
+    AuditRecord:
+      type: object
+      properties:
+        action:
+          $ref: '#/components/schemas/ActionEnum'
+        actor:
+          type: string
+          nullable: true
+        at:
+          type: string
+          format: date-time
+          nullable: true
+        family:
+          type: string
+        contributor:
+          type: string
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        previous_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        previous_contributor:
+          type: string
+        reason:
+          type: string
+        revision:
+          type: integer
+      required:
+      - action
+      - actor
+      - amount
+      - at
+    ContributionChangeRequest:
+      type: object
+      properties:
+        request_id:
+          type: string
+          format: uuid
+        offline_owner:
+          type: string
+          format: uuid
+        expected_revision:
+          type: integer
+          minimum: 0
+        contributor:
+          type: string
+          minLength: 1
+          maxLength: 120
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+      required:
+      - amount
+      - contributor
+      - expected_revision
+      - reason
+      - request_id
   securitySchemes:
     jwtAuth:
       type: http

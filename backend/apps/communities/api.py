@@ -94,6 +94,7 @@ class ContributionSerializer(serializers.ModelSerializer):
             "family",
             "contributor",
             "amount",
+            "revision",
             "submission_id",
             "offline_owner",
         )
@@ -182,11 +183,18 @@ class Contributions(CommunityRegister):
                 ceremony=ceremony, submission_id=submission_id
             ).first()
             if receipt:
+                # A lost acknowledgement can be retried after another admin
+                # corrected the entry. Compare the original submission only.
+                original = receipt.corrections.first() if receipt.revision else None
+                amount = original.previous_amount if original else receipt.amount
+                name = (
+                    original.previous_contributor if original else receipt.contributor
+                )
                 if (
                     receipt.recorded_by_id == self.request.user.pk
                     and receipt.family_id == data["family"].pk
-                    and receipt.amount == data["amount"]
-                    and receipt.contributor == data["contributor"]
+                    and amount == data["amount"]
+                    and name == data["contributor"]
                 ):
                     serializer.instance = receipt
                     return
@@ -199,6 +207,7 @@ class Contributions(CommunityRegister):
 
 
 class HandoverSerializer(serializers.Serializer):
+    expected_revisions = serializers.IntegerField(min_value=0, default=0)
     expected_total = serializers.DecimalField(
         max_digits=18, decimal_places=2, min_value=0
     )
@@ -217,12 +226,14 @@ class Handover(generics.GenericAPIView):
         form = self.get_serializer(data=request.data)
         form.is_valid(raise_exception=True)
         cost = form.validated_data["gift_cost"]
-        total = (
-            Contribution.objects.filter(ceremony=ceremony).aggregate(
-                total=Sum("amount")
-            )["total"]
-            or 0
+        summary = Contribution.objects.filter(ceremony=ceremony).aggregate(
+            total=Sum("amount"), revisions=Sum("revision")
         )
+        total = summary["total"] or 0
+        if (summary["revisions"] or 0) != form.validated_data["expected_revisions"]:
+            raise ValidationError(
+                "Corrections have changed. Reload and review the register."
+            )
         if ceremony.gift_cost is not None and cost != ceremony.gift_cost:
             raise ValidationError("The handover is complete.")
         if cost > total:
@@ -231,15 +242,18 @@ class Handover(generics.GenericAPIView):
             raise ValidationError(
                 "The collection has changed. Reload and review the total."
             )
-        ceremony.gift_cost = cost
-        ceremony.save(update_fields=["gift_cost"])
+        if ceremony.gift_cost is None:
+            ceremony.gift_cost = cost
+            ceremony.finalized_by = request.user
+            ceremony.finalized_at = timezone.now()
+            ceremony.save(update_fields=["gift_cost", "finalized_by", "finalized_at"])
         return Response(form.data)
 
 
 class HistoryEntrySerializer(serializers.ModelSerializer):
     class Meta:
         model = Contribution
-        fields = ("ceremony", "family", "contributor", "amount")
+        fields = ("id", "revision", "ceremony", "family", "contributor", "amount")
 
 
 class HistorySerializer(serializers.Serializer):

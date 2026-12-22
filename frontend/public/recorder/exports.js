@@ -53,6 +53,7 @@ export function receipt(t, group, ceremony, row, families) {
   const mark = pending ? t("सिङ्क बाँकी · अन्तिम रसिद होइन", "PENDING SYNC · NOT A FINAL RECEIPT") : t("गोप्य", "CONFIDENTIAL")
   add("small", mark).dataset.mark = mark
   add("p", (pending ? t("स्थानीय सङ्केत", "Device reference") : t("रसिद नं.", "Receipt no.")) + " " + number)
+  if (row.revision) add("p", t("संशोधन", "Revision") + " " + row.revision)
   add("strong", new Intl.NumberFormat(t("ne-NP", "en-IN"), {
     style: "currency", currency: "NPR", minimumFractionDigits: 2, maximumFractionDigits: 2,
   }).format(Number(row.amount)))
@@ -127,7 +128,7 @@ export function exportLedger(t, group, families, records, selection = null) {
   const eventHeaders = [t("समारोह नं.", "Ceremony ID"), t("मिति (ई.सं.)", "Date (AD)"), t("समारोह", "Ceremony"),
     t("आयोजक", "Host household"), t("प्राप्तकर्ता", "Recipient")]
   const entries = [[t("रसिद नं.", "Receipt no."), ...eventHeaders, t("सहयोगी परिवार", "Giving household"),
-    t("रकम बुझाउने", "Handed over by"), t("सहयोग (रु.)", "Amount (NPR)")]]
+    t("रकम बुझाउने", "Handed over by"), t("सहयोग (रु.)", "Amount (NPR)"), t("संशोधन", "Revision")]]
   const handovers = [[...eventHeaders, t("जम्मा (रु.)", "Collected (NPR)"), t("उपहार खर्च (रु.)", "Gift cost (NPR)"),
     t("खुद हस्तान्तरण (रु.)", "Net handover (NPR)"), t("स्थिति", "Status")]]
   let given = 0n, received = 0n
@@ -138,7 +139,7 @@ export function exportLedger(t, group, families, records, selection = null) {
       if (row.state && row.state !== "synced") continue
       const amount = paise(row.amount)
       total += amount
-      entries.push([reference(group, c, row), ...event, label(row.family), row.contributor, amount])
+      entries.push([reference(group, c, row), ...event, label(row.family), row.contributor, amount, String(row.revision ?? 0)])
       if (selection?.id === row.family) given += amount
       if (selection?.id === c.host) received += amount
     }

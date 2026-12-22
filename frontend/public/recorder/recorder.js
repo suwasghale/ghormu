@@ -1,3 +1,4 @@
+import { hasOutstanding, needsUpload, renderCorrections, uploadCorrections } from "./corrections.js"
 import { exportLedger, printRegister, receipt } from "./exports.js"
 import { archive, displayHistory } from "./history.js"
 
@@ -69,7 +70,7 @@ async function persist(next) {
   const iv = crypto.getRandomValues(new Uint8Array(12))
   const ciphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, enc.encode(JSON.stringify(next)))
   try {
-    const pendingFor = next.entries.some(e => e.state !== "synced") ? next.path : null
+    const pendingFor = hasOutstanding(next) ? next.path : null
     localStorage.setItem(storageKey, JSON.stringify({ pendingFor, salt: bytesToText(salt), iv: bytesToText(iv), data: bytesToText(new Uint8Array(ciphertext)) }))
   } catch {
     throw Error(t("फोनमा सुरक्षित गर्न सकिएन। भण्डारण जाँच गर्नुहोस्।", "Device save failed. Check available browser storage."))
@@ -124,7 +125,7 @@ function render() {
   byId("ceremonyDesk").hidden = !pack.eventId
   byId("downloadHistory").hidden = !!snapshot
   byId("choose").hidden = true
-  byId("remove").disabled = pack.entries.some(e => e.state !== "synced")
+  byId("remove").disabled = hasOutstanding(pack)
   if (!pack.eventId) {
     if (snapshot) {
       const options = snapshot.ceremonies.filter(c => c.gift_cost === null)
@@ -156,6 +157,15 @@ function render() {
       receipts.append(button)
     }
   }
+  renderCorrections(pack, t, change => run(async () => {
+    await persist({ ...pack, corrections: [...(pack.corrections ?? []), change] })
+    status(t("संशोधन सुरक्षित भयो। सिङ्क भएपछि मात्र जम्मा बदलिन्छ।", "Correction saved. Totals change only after sync."))
+    if (navigator.onLine) await sync(false)
+  }), change => run(async () => {
+    if (!confirm(t("यो संशोधन हटाएर सर्भरको विवरण राख्ने?", "Discard this correction and keep the server entry?"))) return
+    await persist({ ...pack, corrections: pack.corrections.filter(c => c.family !== change.family) })
+    status(t("सर्भरको विवरण राखियो।", "Kept the server entry."))
+  }))
   const used = new Set([...pack.received.map(e => e.family), ...pack.entries.map(e => e.family)])
   const select = byId("family")
   const selected = select.value
@@ -172,7 +182,8 @@ function render() {
     const family = pack.families.find(f => f.id === row.family)
     const state = row.state === "synced" ? t("सिङ्क भयो", "Synced") : row.state === "review" ?
       t("जाँच आवश्यक", "Needs review") : t("फोनमा सुरक्षित", "Saved on device")
-    item.textContent = [family?.code, row.contributor, "NPR " + row.amount, state].join(" · ")
+    const shown = row.state === "synced" ? pack.received.find(r => r.family === row.family) ?? row : row
+    item.textContent = [family?.code, shown.contributor, "NPR " + shown.amount, state].join(" · ")
     if (row.state === "pending" && ceremony) {
       const slip = document.createElement("button")
       slip.textContent = t("अस्थायी निस्सा", "Provisional slip")
@@ -193,7 +204,7 @@ function render() {
     }
     list.append(item)
   }
-  byId("remove").disabled = pack.entries.some(e => e.state !== "synced")
+  byId("remove").disabled = hasOutstanding(pack)
 }
 
 async function run(operation) {
@@ -302,7 +313,7 @@ byId("unlock").onsubmit = event => {
     status(t("अफलाइन दर्ता तयार छ।", "Ready for offline recording."))
     if (!pack.eventId) status(t("इतिहास अनलक भयो।", "History unlocked."))
     if (pack.history && !snapshot) status(t("इतिहास फेरि डाउनलोड गर्नुहोस्।", "Download the history again."))
-    if (navigator.onLine && (pack.entries.some(e => e.state === "pending") || (existing && pack.history))) await sync()
+    if (navigator.onLine && existing) await sync()
     if ((pack.eventId && params.has("event") && params.get("event") !== pack.eventId) ||
         (params.has("community") && params.get("community") !== pack.community)) {
       status(t("यस फोनमा अर्को समारोह छ। नयाँ समारोह डाउनलोड गर्न पहिले यसलाई सिङ्क गरी हटाउनुहोस्।", "This device holds a different ceremony. Sync and remove this register before downloading the selected ceremony."))
@@ -347,25 +358,30 @@ async function sync(refreshArchive = true) {
     const receivedRows = server ? [...pack.received.filter(e => e.family !== server.family), server] : pack.received
     await persist({ ...pack, received: receivedRows, entries: pack.entries.map(e => e.id === row.id ? update : e) })
   }
+  await uploadCorrections(pack, api, persist)
   // A normal save needs just this ceremony's receipts. Refresh the larger
   // archive on unlock, reconnection or a deliberate sync.
   if (pack.history && refreshArchive) await downloadHistory()
-  status(pack.entries.some(e => e.state === "review") ?
+  status(hasOutstanding(pack) ?
     t("फरक परेका प्रविष्टि जाँच गर्नुहोस्।", "Review conflicting entries before handover.") : t("सिङ्क पूरा भयो।", "Sync complete."))
 }
 byId("sync").onclick = () => run(sync)
 byId("lock").onclick = () => location.reload()
 byId("remove").onclick = () => run(async () => {
-  if (pack.entries.every(e => e.state === "synced") && confirm(t("फोनको प्रतिलिपि हटाउने?", "Remove this device copy? Synced records stay in the portal."))) {
+  if (!hasOutstanding(pack) && confirm(t("फोनको प्रतिलिपि हटाउने?", "Remove this device copy? Synced records stay in the portal."))) {
     if (pack.history && window.indexedDB) await archive("remove")
     localStorage.removeItem(storageKey)
     location.href = byId("back").href
   }
 })
 function retry() {
-  if (!document.hidden && pack?.entries.some(e => e.state === "pending") && navigator.onLine) run(sync)
+  if (!document.hidden && pack && needsUpload(pack) && navigator.onLine && !document.querySelector("#corrections details[open]")) run(sync)
 }
-window.addEventListener("online", () => pack?.history ? run(sync) : retry())
+window.addEventListener("online", () => {
+  if (document.querySelector("#corrections details[open]")) return
+  if (pack?.history) run(sync)
+  else retry()
+})
 
 setInterval(retry, 30000)
 // A hidden handheld register should require unlocking when left unattended.

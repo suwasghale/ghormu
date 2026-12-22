@@ -79,7 +79,10 @@ export function displayHistory(snapshot, pack, t) {
 
   // Merge receipts by ceremony and household, never by amount or person's name.
   const rows = new Map()
-  const put = row => rows.set(row.ceremony + "/" + row.family, row)
+  const put = row => {
+    const key = row.ceremony + "/" + row.family
+    if ((row.revision ?? 0) >= (rows.get(key)?.revision ?? 0)) rows.set(key, row)
+  }
   snapshot.contributions.forEach(put)
   const active = Number(pack?.eventId)
   if (active) {

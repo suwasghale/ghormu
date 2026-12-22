@@ -71,6 +71,16 @@ An assigned administrator opens /portal, selects their community, then chooses a
 3. Record only the actual amount. Local pending or disputed amounts are separate from the synced totals. The device keeps its encrypted queue through reloads. When connected, open and unlock with the original account. The app retries pending uploads while open. Use **Sync now** to refresh the full archive and check other devices before final handover. Closing the app pauses sync.
 4. Lock the register after use. Removing the device register also removes the history archive. Do this before passing the device to another person, after all entries have synced. Clearing site data, browser eviction or losing the passphrase can lose unsynced entries. A printed or exported copy is outside the encrypted register.
 
+### Contribution corrections and audit log (2.3)
+
+Assigned administrators can open a ceremony in the portal and select **Correct** beside a contribution. Check the family code, change the contributor name or amount and enter a reason. The household, ceremony and receipt reference stay fixed. Use **Ceremony audit log** online to review the original entry, each change with its author, time and reason, and the final handover. Older handovers may have no recorded author or time. Reasons remain private to the register and are excluded from receipts and Excel exports.
+
+In the downloaded register, use **Correct contribution**. The phone encrypts the proposed change with the register. For a new offline entry, the original uploads first. Confirmed amounts and receipts update after the server accepts the correction. If another phone changed the same entry or handover has closed, compare the proposal with the server record. **Keep server entry** discards the local proposal. If a change is still needed, start a new correction against the current entry while the ceremony is open.
+
+Before handover, unlock and sync **every recording device**. The portal cannot see another phone's unsent changes. Refresh and review any new revisions, even when the total stayed the same. Finalizing closes the ceremony to corrections. Reissue any affected receipts from the synced register.
+
+Deploy the communities migration 0005 with the backend. On devices with an older recorder, reopen online, reload after the worker updates and use **Sync now** before going offline again.
+
 ### Receipts and exports
 
 In the portal, open a ceremony and select **Receipt** beside a synced contribution. The recorder offers the same receipts under **Confirmed receipts** and beside synced family history entries. The reference combines community slug, ceremony ID and household ID, matching the one-contribution-per-household rule. Pending entries can produce only a provisional slip with a device reference. A disputed local entry cannot produce a receipt. The receipt shows the actual contribution before any collective gift deduction.

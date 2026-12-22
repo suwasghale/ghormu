@@ -47,6 +47,10 @@ class Ceremony(models.Model):
     )
     date = models.DateField()
     recipient = models.CharField(max_length=120)
+    finalized_at = models.DateTimeField(null=True, editable=False)
+    finalized_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, editable=False, on_delete=models.PROTECT
+    )
     gift_cost = models.DecimalField(max_digits=14, decimal_places=2, null=True)
 
     class Meta:
@@ -63,6 +67,7 @@ class Contribution(models.Model):
     amount = models.DecimalField(max_digits=12, decimal_places=2)
     recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     recorded_at = models.DateTimeField(auto_now_add=True)
+    revision = models.PositiveIntegerField(default=0, editable=False)
     submission_id = models.UUIDField(null=True, editable=False)
 
     class Meta:
@@ -76,5 +81,36 @@ class Contribution(models.Model):
             ),
             models.CheckConstraint(
                 condition=models.Q(amount__gt=0), name="positive_contribution"
+            ),
+        ]
+
+
+class ContributionCorrection(models.Model):
+    """Append-only through the API. The original recorded_by/at never change."""
+
+    def __str__(self):
+        return f"{self.contribution_id} · v{self.revision}"
+
+    contribution = models.ForeignKey(
+        Contribution, related_name="corrections", on_delete=models.PROTECT
+    )
+    revision = models.PositiveIntegerField()
+    request_id = models.UUIDField()
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    changed_at = models.DateTimeField(auto_now_add=True)
+    reason = models.CharField(max_length=500)
+    previous_contributor = models.CharField(max_length=120)
+    previous_amount = models.DecimalField(max_digits=12, decimal_places=2)
+    contributor = models.CharField(max_length=120)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+
+    class Meta:
+        ordering = ["revision"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["contribution", "revision"], name="unique_contribution_revision"
+            ),
+            models.UniqueConstraint(
+                fields=["contribution", "request_id"], name="unique_correction_request"
             ),
         ]

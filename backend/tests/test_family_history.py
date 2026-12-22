@@ -53,6 +53,8 @@ def test_history_scopes_both_sides_and_preserves_branches(api_client, user, othe
     assert event["gift_cost"] == "10.25"
     assert res.data["contributions"] == [
         {
+            "id": Contribution.objects.get(ceremony=hosted, family=branch).pk,
+            "revision": 0,
             "ceremony": hosted.pk,
             "family": branch.pk,
             "amount": "50.50",
