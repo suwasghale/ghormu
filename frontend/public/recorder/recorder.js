@@ -1,3 +1,4 @@
+import { exportLedger, printRegister, receipt } from "./exports.js"
 import { archive, displayHistory } from "./history.js"
 
 const params = new URLSearchParams(location.search)
@@ -136,6 +137,25 @@ function render() {
     return
   }
   byId("eventTitle").textContent = pack.community + " · " + pack.title
+  const ceremony = pack.ceremony ?? snapshot?.ceremonies.find(c => String(c.id) === pack.eventId)
+  const receipts = byId("receipts")
+  receipts.replaceChildren()
+  byId("ceremonyExports").hidden = !ceremony || !pack.received.length
+  if (ceremony && pack.received.length) {
+    label("exportNote", "सिङ्क भएका विवरण मात्र। फाइल गोप्य राख्नुहोस्।", "Synced entries only. Keep exported files private.")
+    label("receiptLabel", "रसिदहरू", "Confirmed receipts")
+    label("excelCeremony", "समारोहको एक्सेल डाउनलोड गर्नुहोस्", "Download ceremony Excel")
+    label("pdfCeremony", "दर्ता छाप्नुहोस् वा PDF राख्नुहोस्", "Print register or save PDF")
+    byId("pdfCeremony").onclick = () => printRegister(t, pack.community, ceremony, pack.received, pack.families)
+    byId("excelCeremony").onclick = () => exportLedger(t, pack.community, pack.families, [{ ceremony, rows: pack.received }])
+    for (const row of pack.received) {
+      const button = document.createElement("button")
+      const code = pack.families.find(f => f.id === row.family)?.code ?? "#" + row.family
+      button.textContent = [code, row.contributor, row.amount].join(" · ")
+      button.onclick = () => receipt(t, pack.community, ceremony, row, pack.families)
+      receipts.append(button)
+    }
+  }
   const used = new Set([...pack.received.map(e => e.family), ...pack.entries.map(e => e.family)])
   const select = byId("family")
   const selected = select.value
@@ -153,6 +173,12 @@ function render() {
     const state = row.state === "synced" ? t("सिङ्क भयो", "Synced") : row.state === "review" ?
       t("जाँच आवश्यक", "Needs review") : t("फोनमा सुरक्षित", "Saved on device")
     item.textContent = [family?.code, row.contributor, "NPR " + row.amount, state].join(" · ")
+    if (row.state === "pending" && ceremony) {
+      const slip = document.createElement("button")
+      slip.textContent = t("अस्थायी निस्सा", "Provisional slip")
+      slip.onclick = () => receipt(t, pack.community, ceremony, row, pack.families)
+      item.append(slip)
+    }
     if (row.state === "review") {
       const reason = document.createElement("p")
       reason.textContent = row.server ? t("सर्भरमा", "Server record") + " · " + row.server.contributor + " · NPR " + row.server.amount :
@@ -203,7 +229,7 @@ byId("choose").onsubmit = event => {
     if (!ceremony || ceremony.gift_cost !== null || pack.eventId) return
     const received = snapshot.contributions.filter(row => row.ceremony === ceremony.id)
     const path = "communities/" + pack.community + "/ceremonies/" + eventId + "/contributions"
-    await persist({ ...pack, title: ceremony.date + " · " + ceremony.recipient, eventId, path,
+    await persist({ ...pack, ceremony, title: ceremony.date + " · " + ceremony.recipient, eventId, path,
       families: snapshot.families, received, closed: false })
     status(t("अफलाइन लेख्न तयार छ।", "Ready for offline recording."))
   })
@@ -269,7 +295,7 @@ byId("unlock").onsubmit = event => {
       const [families, ceremonies, received] = await Promise.all([api(base + "/families"), api(events), api(path)])
       const ceremony = ceremonies.find(c => String(c.id) === eventId)
       if (!ceremony || ceremony.gift_cost !== null) throw Error(t("यो समारोह बन्द छ।", "This ceremony is closed."))
-      await persist({ owner, community, title: ceremony.date + " · " + ceremony.recipient, eventId, path, families, received, entries: [], closed: false })
+      await persist({ owner, community, ceremony, title: ceremony.date + " · " + ceremony.recipient, eventId, path, families, received, entries: [], closed: false })
       await navigator.storage?.persist?.().catch(() => {})
     }
     byId("pass").value = ""
@@ -306,7 +332,7 @@ async function sync(refreshArchive = true) {
   const received = await api(pack.path)
   const events = await api("communities/" + pack.community + "/ceremonies")
   const ceremony = events.find(e => String(e.id) === pack.eventId)
-  await persist({ ...pack, received, closed: !ceremony || ceremony.gift_cost !== null })
+  await persist({ ...pack, ceremony, received, closed: !ceremony || ceremony.gift_cost !== null })
   for (const row of pack.entries.filter(e => e.state === "pending")) {
     let update, server
     try {

@@ -2,6 +2,7 @@
 
 import { useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react"
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query"
+import { exportLedger, receipt } from "@/public/recorder/exports.js"
 import { apiClient, ApiError } from "@/lib/api/client"
 
 type Translate = (ne: string, en: string) => string
@@ -98,6 +99,7 @@ function Ledger({ ceremony, events, families, t }: { ceremony: Ceremony; events:
   const pending = useSyncExternalStore(watchRecorder, pendingRegister, () => null) === base + "/contributions"
   if (!entries.data || entries.isError) return <LoadState failed={entries.isError} t={t} />
   const rows = entries.data
+  const group = events.split("/")[1]
   const total = rows.reduce((sum, row) => sum + Math.round(Number(row.amount) * 100), 0) / 100
   const recorded = new Set(rows.map(row => row.family))
   const remaining = families.filter(f => !recorded.has(f.id))
@@ -114,11 +116,29 @@ function Ledger({ ceremony, events, families, t }: { ceremony: Ceremony; events:
       <Field label={t("रकम बुझाउने व्यक्ति", "Person handing over the money")} name="contributor" />
       <Field label={t("प्राप्त रकम (रु.)", "Amount received (NPR)")} name="amount" type="number" />
     </WriteForm>}
-    <table className="w-full text-left"><caption className="text-left font-semibold">{t("योगदान विवरण", "Contributions")}</caption>
+    <table className="w-full text-left wrap-anywhere"><caption className="text-left font-semibold">{t("योगदान विवरण", "Contributions")}</caption>
       <thead><tr><th>{t("परिवार", "Family")}</th><th>{t("व्यक्ति", "Contributor")}</th><th className="text-right">{t("रकम", "Amount")}</th></tr></thead>
-      <tbody>{rows.map(row => <tr key={row.id}><td>{families.find(f => f.id === row.family)?.code}</td><td>{row.contributor}</td><td className="text-right">{currency.format(Number(row.amount))}</td></tr>)}</tbody>
+      <tbody>{rows.map(row => <tr key={row.id}><td>{families.find(f => f.id === row.family)?.code}</td><td>{row.contributor}</td><td className="text-right">
+          {currency.format(Number(row.amount))}
+          <button type="button" className="ml-auto block min-h-11 px-2 underline print:hidden"
+            onClick={() => receipt(t, group, ceremony, row, families)}>
+            {t("रसिद", "Receipt")}
+          </button>
+        </td></tr>)}</tbody>
     </table>
     <p>{t("जम्मा संकलन", "Total collected")} <strong>{currency.format(total)}</strong></p>
+    {rows.length > 0 && <div className="space-y-2 print:hidden">
+      <p className="text-sm">{t("सिङ्क भएका विवरण मात्र। डाउनलोड गरिएका फाइल गोप्य राख्नुहोस्।", "Synced entries only. Keep downloaded files private.")}</p>
+      <div className="flex flex-wrap gap-3">
+        <button className={action} type="button" onClick={() => exportLedger(t, group, families, [{ ceremony, rows }])}>
+          {t("एक्सेलमा राख्नुहोस्", "Download Excel")}
+        </button>
+        {ceremony.gift_cost === null && <button className={action} type="button" onClick={() => window.print()}>
+          {t("दर्ता छाप्नुहोस् वा PDF राख्नुहोस्", "Print register or save PDF")}
+        </button>}
+      </div>
+    </div>}
+    <p className="hidden print:block">{t("गोप्य · सिङ्क भएका विवरण मात्र", "Confidential · Synced entries only")}</p>
     {ceremony.gift_cost !== null ? <>
       <p>{t("उपहार खर्च", "Gift cost")} {currency.format(Number(ceremony.gift_cost))}</p>
       <p>{t("हस्तान्तरण रकम", "Net handover")} <strong>{currency.format(total - Number(ceremony.gift_cost))}</strong></p>

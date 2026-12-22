@@ -5,7 +5,7 @@ import path from "node:path"
 import type { AddressInfo } from "node:net"
 
 function isAsset(url: string) {
-  return /^\/recorder\/(index\.html|worker\.js|recorder\.js|history\.js|manifest\.webmanifest)$/.test(url) ||
+  return /^\/recorder\/(index\.html|worker\.js|recorder\.js|history\.js|exports\.js|workbook\.js|manifest\.webmanifest)$/.test(url) ||
     /^\/icons\/web-app-manifest-(192x192|512x512)\.png$/.test(url)
 }
 
@@ -97,7 +97,7 @@ test("offline ceremony survives restart, interrupted sync and a second device's 
 })
 
 
-test("family history survives offline restart and reconciles local entries once", async ({ context, page }) => {
+test("family history survives offline restart and reconciles local entries once", async ({ context, page }, testInfo) => {
   const owner = "3dc7111a-c023-4bb9-a74a-ce75d85cf5d9"
   const families = [{ id: 1, code: "GH001", representative: "Parent" },
     { id: 2, code: "GH001-1", representative: "Branch", parent: 1 }]
@@ -153,6 +153,29 @@ test("family history survives offline restart and reconciles local entries once"
     await page.locator("#pass").fill(pass)
     await page.locator("#open").click()
     await expect(report).toContainText("Prior giver")
+    await report.getByRole("button", { name: "Receipt" }).click()
+    const dialog = page.getByRole("dialog")
+    await expect(dialog).toContainText("ghale-3-1")
+    await expect(dialog).toContainText("500.50")
+    if (testInfo.project.use.browserName === "chromium" || !testInfo.project.use.browserName) {
+      await page.pdf({ path: testInfo.outputPath("receipt.pdf"), format: "A4" })
+    }
+    await dialog.getByRole("button", { name: "Close" }).click()
+    async function exportFile(selector: string, filename: string) {
+      const download = page.waitForEvent("download")
+      await page.locator(selector).click()
+      const file = await download
+      await file.saveAs(testInfo.outputPath(filename))
+      const content = await readFile(testInfo.outputPath(filename))
+      expect(content.subarray(0, 2).toString()).toBe("PK")
+      expect(content.toString()).toContain("xl/worksheets/sheet2.xml")
+      if (filename === "filtered.xlsx") {
+        expect(content.toString()).not.toContain("Offline giver")
+        expect(content.toString()).toContain("<v>480.25</v>")
+      }
+      expect(file.suggestedFilename()).toMatch(/\.xlsx$/)
+    }
+    await exportFile("#excelHistory", "history.xlsx")
     await page.locator("#chooseEvent").selectOption("4")
     await page.locator("#chooseButton").click()
     await page.locator("#family").selectOption("2")
@@ -161,6 +184,11 @@ test("family history survives offline restart and reconciles local entries once"
     await page.locator("#save").click()
     await expect(report).toContainText("Pending sync")
     await expect(report).toContainText("Given · —")
+    await expect(page.locator("#excelCeremony")).toBeHidden()
+    await page.getByRole("button", { name: "Provisional slip" }).click()
+    await expect(dialog).toContainText("PENDING SYNC")
+    await expect(dialog).not.toContainText("Receipt no.")
+    await dialog.getByRole("button", { name: "Close" }).click()
     await page.reload()
     await page.locator("#pass").fill(pass)
     await page.locator("#open").click()
@@ -169,7 +197,21 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(page.locator("#status")).toContainText("Sync complete")
     await expect(report).toContainText("Given · NPR 100.01")
     await expect(report).not.toContainText("Pending sync")
+    await exportFile("#excelCeremony", "ceremony.xlsx")
+    await page.evaluate(() => { window.print = () => {} })
+    await page.locator("#pdfCeremony").click()
+    await page.emulateMedia({ media: "print" })
+    await expect(page.locator("#ceremonyPrint")).toContainText("NPR 100.01")
+    await expect(report).toBeHidden()
+    await page.evaluate(() => window.dispatchEvent(new Event("afterprint")))
+    await page.emulateMedia({ media: "screen" })
+    await page.locator("#receiptLabel").click()
+    await page.locator("#receipts button").click()
+    await expect(dialog).toContainText("ghale-4-2")
+    await expect(dialog).not.toContainText("Prior giver")
+    await dialog.getByRole("button", { name: "Close" }).click()
     await page.locator("#year").selectOption("2025")
+    await exportFile("#excelHistory", "filtered.xlsx")
     await expect(report).not.toContainText("Offline giver")
     await page.locator("#year").selectOption("")
     await page.locator("#house").selectOption("1")
@@ -193,7 +235,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v2")
+      const cache = await caches.open("ceremony-recorder-shell-v3")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")

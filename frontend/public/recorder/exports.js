@@ -1,0 +1,166 @@
+import { workbook } from "./workbook.js"
+
+export function paise(value) {
+  const [whole, fraction = ""] = String(value).split(".")
+  return BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0"))
+}
+
+// One contribution per household per ceremony. The same reference works
+// for old encrypted history snapshots without a contribution primary key.
+function reference(group, ceremony, row) {
+  return group + "-" + ceremony.id + "-" + row.family
+}
+
+function kind(t, ceremony) {
+  return {
+    marriage: t("विवाह", "Marriage"), chhewar: t("छेवर", "Chhewar"),
+    gufa_basne: t("गुफा बस्ने", "Gufa Basne"), other: t("अन्य", "Other"),
+  }[ceremony.kind] ?? "—"
+}
+
+export function receipt(t, group, ceremony, row, families) {
+  if (row.state === "review") return
+  const pending = row.state === "pending"
+  const number = pending ? row.id : reference(group, ceremony, row)
+  const name = id => {
+    const family = families.find(f => f.id === id)
+    return family ? family.code + " · " + family.representative : "#" + id
+  }
+  const dialog = document.createElement("dialog")
+  dialog.id = "gh-receipt"
+  dialog.setAttribute("aria-labelledby", "receipt-heading")
+  const add = (tag, text) => {
+    const node = document.createElement(tag)
+    node.textContent = text
+    dialog.append(node)
+    return node
+  }
+  add("style", `
+    #gh-receipt{position:fixed;inset:0;margin:auto;width:min(92vw,36rem);max-height:92dvh;overflow:auto;box-sizing:border-box;
+      padding:clamp(1rem,4vw,2rem);background:#fffdf7;color:#183329;border:1px solid #698276;border-radius:6px;overflow-wrap:anywhere;font:16px/1.5 system-ui,sans-serif}
+    #gh-receipt::backdrop{background:#10261dbb}
+    #gh-receipt h2{font-size:1.5rem;margin:.3rem 0}#gh-receipt p{margin:.5rem 0}
+    #gh-receipt strong{display:block;font-size:1.7rem;margin:1rem 0;border-block:1px solid #b3bcb6;padding:.65rem 0}
+    #gh-receipt button{font:inherit;padding:.6rem;margin:.8rem .5rem 0 0;cursor:pointer;border-radius:4px;color:white;background:#214f3d}
+    #gh-receipt small{display:block;color:#703112;font-weight:700}
+    @media print{body:has(#gh-receipt[open]) > :not(#gh-receipt){display:none!important}
+      #gh-receipt[open]{position:static;display:block;width:auto;max-height:none;overflow:visible;break-inside:avoid}
+      #gh-receipt button,#gh-receipt::backdrop{display:none!important}
+      #gh-receipt small::after{content:attr(data-mark);position:fixed;top:35%;left:12%;transform:rotate(-30deg);font-size:34pt;opacity:.14}}
+  `)
+  add("p", "Ghormu · " + group)
+  add("h2", pending ? t("अस्थायी निस्सा", "Provisional slip") : t("सहयोग रसिद", "Contribution receipt")).id = "receipt-heading"
+  const mark = pending ? t("सिङ्क बाँकी · अन्तिम रसिद होइन", "PENDING SYNC · NOT A FINAL RECEIPT") : t("गोप्य", "CONFIDENTIAL")
+  add("small", mark).dataset.mark = mark
+  add("p", (pending ? t("स्थानीय सङ्केत", "Device reference") : t("रसिद नं.", "Receipt no.")) + " " + number)
+  add("strong", new Intl.NumberFormat(t("ne-NP", "en-IN"), {
+    style: "currency", currency: "NPR", minimumFractionDigits: 2, maximumFractionDigits: 2,
+  }).format(Number(row.amount)))
+  add("p", [ceremony.date, kind(t, ceremony)].join(" · "))
+  add("p", t("आयोजक परिवार", "Host household") + " · " + name(ceremony.host))
+  add("p", t("प्राप्तकर्ता", "Recipient") + " · " + ceremony.recipient)
+  add("p", t("सहयोगी परिवार", "Contributing household") + " · " + name(row.family))
+  add("p", t("रकम बुझाउने", "Handed over by") + " · " + row.contributor)
+  add("p", t("रकम बुझ्नेको हस्ताक्षर", "Collector signature") + " ______________")
+  const print = add("button", t("छाप्नुहोस् वा PDF राख्नुहोस्", "Print or save PDF"))
+  print.onclick = () => window.print()
+  add("button", t("बन्द गर्नुहोस्", "Close")).onclick = () => dialog.close()
+  dialog.onclose = () => dialog.remove()
+  document.body.append(dialog)
+  dialog.showModal()
+}
+
+// A separate print surface keeps the entry form, conflicts and unrelated
+// household histories out of the ceremony PDF, including on long registers.
+export function printRegister(t, group, ceremony, rows, families) {
+  const sheet = document.createElement("section")
+  sheet.id = "ceremonyPrint"
+  const add = (tag, text) => {
+    const node = document.createElement(tag)
+    node.textContent = text
+    sheet.append(node)
+    return node
+  }
+  const names = new Map(families.map(f => [f.id, f.code + " · " + f.representative]))
+  const format = amount => t("रु. ", "NPR ") + amount / 100n + "." + String(amount % 100n).padStart(2, "0")
+  add("div", t("गोप्य", "CONFIDENTIAL") + " · " + group).className = "watermark"
+  add("h1", [group, kind(t, ceremony), ceremony.date].join(" · "))
+  add("p", [t("आयोजक", "Host"), names.get(ceremony.host), t("प्राप्तकर्ता", "Recipient"), ceremony.recipient].join(" · "))
+  add("strong", t("सिङ्क भएको सहयोग मात्र", "Synced contributions only"))
+  let total = 0n
+  for (const row of rows) {
+    const amount = paise(row.amount)
+    total += amount
+    add("p", [reference(group, ceremony, row), names.get(row.family), row.contributor, format(amount)].join(" · "))
+  }
+  add("h2", t("जम्मा सङ्कलन", "Collected") + " · " + format(total))
+  if (ceremony.gift_cost == null) add("p", t("हस्तान्तरण बाँकी", "Handover open"))
+  else {
+    const cost = paise(ceremony.gift_cost)
+    add("p", [t("उपहार खर्च", "Gift cost"), format(cost), t("खुद हस्तान्तरण", "Net handover"), format(total - cost)].join(" · "))
+    add("p", t("प्राप्तकर्ताको हस्ताक्षर", "Recipient signature") + " ______________")
+  }
+  document.getElementById("ceremonyPrint")?.remove()
+  document.body.append(sheet)
+  document.body.classList.add("print-register")
+  window.addEventListener("afterprint", () => {
+    document.body.classList.remove("print-register")
+    sheet.remove()
+  }, { once: true })
+  window.print()
+}
+
+function save(sheets, filename) {
+  const url = URL.createObjectURL(workbook(sheets))
+  const link = document.createElement("a")
+  link.href = url
+  link.download = filename + ".xlsx"
+  document.body.append(link)
+  link.click()
+  link.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 60000)
+}
+
+export function exportLedger(t, group, families, records, selection = null) {
+  const names = new Map(families.map(f => [f.id, f.code + " · " + f.representative]))
+  const label = id => names.get(id) ?? "#" + id
+  const eventHeaders = [t("समारोह नं.", "Ceremony ID"), t("मिति (ई.सं.)", "Date (AD)"), t("समारोह", "Ceremony"),
+    t("आयोजक", "Host household"), t("प्राप्तकर्ता", "Recipient")]
+  const entries = [[t("रसिद नं.", "Receipt no."), ...eventHeaders, t("सहयोगी परिवार", "Giving household"),
+    t("रकम बुझाउने", "Handed over by"), t("सहयोग (रु.)", "Amount (NPR)")]]
+  const handovers = [[...eventHeaders, t("जम्मा (रु.)", "Collected (NPR)"), t("उपहार खर्च (रु.)", "Gift cost (NPR)"),
+    t("खुद हस्तान्तरण (रु.)", "Net handover (NPR)"), t("स्थिति", "Status")]]
+  let given = 0n, received = 0n
+  for (const { ceremony: c, rows } of records) {
+    const event = [String(c.id), c.date, kind(t, c), label(c.host), c.recipient]
+    let total = 0n
+    for (const row of rows) {
+      if (row.state && row.state !== "synced") continue
+      const amount = paise(row.amount)
+      total += amount
+      entries.push([reference(group, c, row), ...event, label(row.family), row.contributor, amount])
+      if (selection?.id === row.family) given += amount
+      if (selection?.id === c.host) received += amount
+    }
+    // Never subtract a whole ceremony's gift from a filtered exchange.
+    if (selection && (selection.peer || selection.id !== c.host)) continue
+    const cost = c.gift_cost == null ? null : paise(c.gift_cost)
+    handovers.push([...event, total || null, cost, cost === null ? null : total - cost,
+      cost === null ? t("खुला", "Open") : t("हस्तान्तरण भयो", "Finalized")])
+  }
+  const summary = [
+    ["Ghormu · " + group, t("गोप्य विवरण", "Confidential register")],
+    [t("निर्यात समय (UTC)", "Exported (UTC)"), new Date().toISOString()],
+    [t("समावेश", "Includes"), t("सिङ्क भएको सहयोग मात्र", "Synced contributions only")],
+  ]
+  if (selection) {
+    summary.push([t("परिवार", "Household"), label(selection.id)],
+      [t("वर्ष र परिवार", "Year and households"), selection.filter],
+      [t("विवरण समय", "History snapshot"), selection.asOf],
+      [t("दिएको (रु.)", "Given (NPR)"), given || null],
+      [t("खर्चअघिको प्राप्ति (रु.)", "Received before costs (NPR)"), received || null])
+  }
+  const sheets = [[t("सारांश", "Summary"), summary], [t("सहयोग", "Contributions"), entries]]
+  if (handovers.length > 1) sheets.push([t("हस्तान्तरण", "Handovers"), handovers])
+  save(sheets, "ghormu-" + group + (selection ? "-family-" + selection.id : "-ceremony-" + records[0].ceremony.id))
+}

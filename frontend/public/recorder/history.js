@@ -1,3 +1,5 @@
+import { exportLedger, paise, receipt } from "./exports.js"
+
 // The encrypted archive lives outside the recorder's small, frequently written queue.
 export async function archive(operation, key, snapshot) {
   const enc = new TextEncoder()
@@ -37,12 +39,6 @@ function add(parent, tag, text, style = "") {
   child.textContent = text
   parent.append(child)
   return child
-}
-
-// Add exact paise, including when a community's lifetime totals exceed Number precision.
-function paise(value) {
-  const [whole, fraction = ""] = String(value).split(".")
-  return BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0"))
 }
 
 export function displayHistory(snapshot, pack, t) {
@@ -100,6 +96,9 @@ export function displayHistory(snapshot, pack, t) {
     const id = Number(house.value), peer = Number(other.value)
     const family = families.get(id)
     el("printHistory").hidden = !family
+    el("excelHistory").hidden = true
+    el("excelHistory").onclick = null
+    const records = []
     if (!family) {
       add(report, "p", house.options.length < 2 ? t("परिवार भेटिएन।", "No matching household.") :
         t("इतिहास हेर्न परिवार छान्नुहोस्।", "Choose a household to see its history."))
@@ -119,6 +118,7 @@ export function displayHistory(snapshot, pack, t) {
       const entries = all.filter(matches)
       const waiting = c.id === active ? pack.entries.filter(e => e.state !== "synced" && matches(e)) : []
       if (!entries.length && !waiting.length && !(host && !peer)) continue
+      records.push({ ceremony: c, rows: entries })
       const item = add(report, "article", "")
       add(item, "strong", [c.date, kinds[c.kind], c.recipient].join(" · "))
       add(item, "p", t("आयोजक", "Host") + " · " + name(c.host))
@@ -128,6 +128,8 @@ export function displayHistory(snapshot, pack, t) {
         if (host) received += value
         count++
         add(item, "p", [host ? t("प्राप्त", "Received") : t("दिएको", "Given"), name(row.family), row.contributor, money(value)].join(" · "))
+        const button = add(item, "button", t("रसिद", "Receipt"))
+        button.onclick = () => receipt(t, snapshot.community, c, row, snapshot.families)
       }
       for (const row of waiting) {
         add(item, "p", [row.state === "review" ? t("जाँच आवश्यक", "Needs review") : t("सिङ्क बाँकी", "Pending sync"),
@@ -142,6 +144,13 @@ export function displayHistory(snapshot, pack, t) {
           add(item, "p", [t("उपहार खर्च", "Gift cost"), money(cost), t("खुद हस्तान्तरण", "Net handover"), money(total - cost)].join(" · "))
         }
       }
+    }
+    if (count) {
+      const excel = el("excelHistory")
+      excel.hidden = false
+      excel.textContent = t("एक्सेलमा राख्नुहोस् (सिङ्क भएको मात्र)", "Download Excel (synced only)")
+      excel.onclick = () => exportLedger(t, snapshot.community, snapshot.families, records,
+        { id, peer, filter, asOf: snapshot.as_of })
     }
     summary.textContent = count ? [t("दिएको", "Given"), given ? money(given) : "—", t("प्राप्त (खर्चअघि)", "Received before costs"), received ? money(received) : "—"].join(" · ") :
       t("सिङ्क भएको सहयोगको विवरण छैन।", "No synced contributions recorded.")

@@ -9,6 +9,14 @@
 
 main{max-width:48rem}input,select{min-width:0;width:100%;box-sizing:border-box}label{min-width:0}h1{font-size:clamp(1.65rem,5vw,2.2rem);margin-bottom:.7rem}summary{cursor:pointer;text-decoration:underline}#connection{font-size:.95rem;color:#6d3900}#history{overflow-wrap:anywhere}#history article p{margin-top:.65rem}#remove,#onlineHistory{background:transparent;color:#214f3d}#onlineHistory{width:100%}#asOf{font-size:.95rem}#historyTitle{margin:.4rem 0}select,input{min-height:46px}#printHistory{margin-top:1rem}#history article{border-top:1px solid #aebbb0;padding:.9rem 0;break-inside:avoid}#history p{margin:.3rem 0}.filters{display:grid;gap:.8rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));margin:1rem 0}.sum{font-weight:650;background:#e6efe7;padding:.75rem}.waiting{color:#82400c}.watermark{display:none}
 @media print{body{background:white;color:black}main{padding:0}main>:not(#history),.filters,button{display:none!important}.watermark{display:block;position:fixed;top:40%;left:8%;transform:rotate(-32deg);opacity:.18;font-size:2.3rem}}
+#receipts button,#history article button{display:block;margin:.5rem 0;background:transparent;color:#214f3d;padding:.35rem .7rem}#ceremonyExports details{margin:1rem 0}#ceremonyExports{overflow-wrap:anywhere}@media print{#receipts button,#history article button{display:none}}
+
+#ceremonyPrint{display:none}
+@media print{
+  body.print-register main{display:none!important}
+  body.print-register #ceremonyPrint{display:block;overflow-wrap:anywhere}
+  #ceremonyPrint p{break-inside:avoid;padding:.35rem 0;border-bottom:1px solid #ccc}
+}
 </style>
 <script type="module" src="./recorder.js"></script>
 </head>
@@ -27,6 +35,7 @@ main{max-width:48rem}input,select{min-width:0;width:100%;box-sizing:border-box}l
 <form id="record"><label><span id="familyLabel"></span><select id="family" required></select></label>
 <label><span id="nameLabel"></span><input id="name" required maxlength="120"></label>
 <label><span id="amountLabel"></span><input id="amount" required type="number" min="0.01" max="9999999999.99" step=".01"></label><button id="save"></button></form>
+<div id="ceremonyExports" hidden><p id="exportNote"></p><button type="button" id="excelCeremony"></button> <button type="button" id="pdfCeremony"></button><details><summary id="receiptLabel"></summary><div id="receipts"></div></details></div>
 <h2 id="entriesTitle"></h2><ul id="entries"></ul></div>
 <button id="sync" type="button"></button> <button id="lock" type="button"></button>
 <p><button id="downloadHistory" type="button"></button></p>
@@ -40,7 +49,7 @@ main{max-width:48rem}input,select{min-width:0;width:100%;box-sizing:border-box}l
 <label><span id="otherLabel"></span><select id="other"></select></label>
 </div>
 <div id="report"></div>
-<button type="button" id="printHistory"></button>
+<button type="button" id="printHistory"></button> <button type="button" id="excelHistory" hidden></button>
 <div class="watermark" id="watermark"></div>
 </section>
 </main></body></html>
