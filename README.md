@@ -25,6 +25,12 @@ Open /ne/explore/transport or /en/explore/transport. In Django admin, add one Tr
 
 Tick Published only after checking with the operator. Listings expire after 30 Nepal calendar days including the verification date. Clear Published to withdraw one sooner. For temporary disruptions, also post a transport report in Ghormu Today.
 
+## Emergency contacts
+
+Open /ne/contact/emergency or /en/contact/emergency. National numbers and the Rasuwa District Police office line live in frontend/content/contact.ts with source links. Check them yearly and whenever a correction arrives. The service worker attempts to save both language pages during installation. The offline fallback also includes the three primary call links. Calls still require phone service.
+
+In Django admin, use Emergency contacts for village listings. Enter a public name, area served, hours, phone number and date checked in Nepal. Confirm permission each time you publish. To remove an entry clear Published. Listings expire after 90 calendar days including the verification day. The API and service worker do not cache these local contacts. A visible directory refreshes every five minutes and when the device reconnects.
+
 ## Start here
 
 Install Docker Desktop with Linux containers and Python 3.14, then run from this directory:

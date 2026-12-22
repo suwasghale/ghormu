@@ -16,7 +16,7 @@ export function LogoMark({ size = 48, className }: { size?: number; className?: 
       className={cn("inline-flex shrink-0 items-center justify-center rounded-full bg-white shadow-sm ring-1 ring-black/5", className)}
       style={{ width: size, height: size, padding: Math.round(size * 0.08) }}
     >
-      <Image src="/icons/logo-512.png" alt="" width={size} height={size} className="size-full object-contain" />
+      <Image unoptimized src="/icons/logo-512.png" alt="" width={size} height={size} className="size-full object-contain" />
     </span>
   )
 }

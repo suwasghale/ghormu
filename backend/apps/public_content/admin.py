@@ -12,6 +12,7 @@ from django.utils import timezone
 
 from apps.public_content.models import (
     ArchiveItem,
+    EmergencyContact,
     Event,
     MapPlace,
     Post,
@@ -158,3 +159,35 @@ class TransportServiceAdmin(admin.ModelAdmin):
     )
     list_filter = ("direction", "vehicle", "published")
     search_fields = ("operator", "stop_ne", "stop_en")
+
+
+class EmergencyContactForm(forms.ModelForm):
+    class Meta:
+        model = EmergencyContact
+        fields = (
+            "service",
+            "name_ne",
+            "name_en",
+            "details_ne",
+            "details_en",
+            "phone",
+            "verified_on",
+            "permission_confirmed",
+            "published",
+        )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.initial["permission_confirmed"] = False
+        self.fields["permission_confirmed"].help_text = (
+            "On each save, confirm permission to publish this contact and number. "
+            "Untick Published to withdraw the listing."
+        )
+
+
+@admin.register(EmergencyContact)
+class EmergencyContactAdmin(admin.ModelAdmin):
+    form = EmergencyContactForm
+    list_display = ("name_ne", "service", "verified_on", "published")
+    list_filter = ("service", "published")
+    search_fields = ("name_ne", "name_en")

@@ -31,3 +31,8 @@ export function formatRupees(locale: Locale, amount: number): string {
     maximumFractionDigits: 0,
   }).format(amount)
 }
+
+/** Preserve leading zeroes and international prefixes. Dial the original string. */
+export function displayPhone(locale: Locale, number: string): string {
+  return locale === "ne" ? number.replace(/[0-9]/g, digit => DEVANAGARI_DIGITS[Number(digit)]) : number
+}

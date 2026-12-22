@@ -1,16 +1,13 @@
 import { bilingual } from "./bilingual"
 
-/**
- * Contact, feedback and emergency pages.
- *
- * National emergency numbers (checked October 2026): police 100, fire 101,
- * ambulance 102 and tourist police 1144 from the UK and Canadian
- * governments' Nepal travel advice; child helpline 1098 and women
- * helpline 1145 from Ncell's emergency services list. Re-check yearly.
- *
- * `local` is for the village's own contacts (ward office, health post,
- * community leaders). Add only numbers people have agreed to publish.
- */
+/** Public lines checked on 22 December 2026. Review yearly and on corrections. */
+export const emergencySources = [
+  { label: "Nepal Police", url: "https://www.nepalpolice.gov.np/ne/tourist-police/" },
+  { label: "Ncell", url: "https://www.ncell.com.np/en/individual/emergency-services-information" },
+  { label: "Bagmati Police", url: "https://bagmati.nepalpolice.gov.np/contact/subordinates-office-contact-number/" },
+] as const
+export const districtPolice = "010540200"
+
 export const emergencyNumbers = [
   { key: "police", number: "100" },
   { key: "fire", number: "101" },
@@ -47,7 +44,7 @@ export default bilingual({
     },
     emergency: {
       title: "आपत्कालीन सम्पर्क",
-      lead: "आपत्कालमा यी नम्बरमा तुरुन्त फोन गर्नुहोस्। यी नम्बर नेपालभर निःशुल्क चल्छन्।",
+      lead: "फोन गर्न नम्बर थिच्नुहोस्। इन्टरनेट नभए पनि फोन गर्न मोबाइल वा ल्यान्डलाइन सेवा चाहिन्छ।",
       nationalTitle: "राष्ट्रिय आपत्कालीन नम्बर",
       call: "फोन गर्नुहोस्",
       numbers: {
@@ -59,8 +56,7 @@ export default bilingual({
         women: "महिला हेल्पलाइन",
       },
       localTitle: "गाउँका सम्पर्क",
-      local: [] as { name: string; role: string; phone: string }[],
-      localPending: "वडा कार्यालय, स्वास्थ्य चौकी र गाउँका जिम्मेवार व्यक्तिका नम्बर उहाँहरूको सहमतिपछि यहाँ थपिनेछन्।",
+      district: "जिल्ला प्रहरी कार्यालय, रसुवा",
       tipsTitle: "फोन गर्दा",
       tips: [
         "शान्त रहनुहोस् र आफू कहाँ हुनुहुन्छ (गाउँ, वडा र नजिकको चिनिने ठाउँ) स्पष्ट भन्नुहोस्।",
@@ -68,7 +64,7 @@ export default bilingual({
         "उताबाट नभनेसम्म फोन नराख्नुहोस्।",
         "यात्रा अघि यी नम्बर फोनमा सेभ गर्नुहोस्; पहाडमा नेटवर्क कमजोर हुन सक्छ।",
       ],
-      sources: "स्रोत: बेलायत र क्यानडा सरकारका नेपाल यात्रा सल्लाह, र एनसेलको आपत्कालीन सेवा सूची (अक्टोबर २०२६)।",
+      sources: "स्रोतहरू · २२ डिसेम्बर २०२६ मा जाँच गरिएको",
     },
     form: {
       name: "तपाईंको नाम",
@@ -130,7 +126,7 @@ export default bilingual({
     },
     emergency: {
       title: "Emergency Contacts",
-      lead: "In an emergency, call these numbers right away. They are free to call anywhere in Nepal.",
+      lead: "Tap a number to call. You can read saved numbers offline, but calls still need phone service.",
       nationalTitle: "National emergency numbers",
       call: "Call",
       numbers: {
@@ -142,8 +138,7 @@ export default bilingual({
         women: "Women's helpline",
       },
       localTitle: "Village contacts",
-      local: [] as { name: string; role: string; phone: string }[],
-      localPending: "Numbers for the ward office, health post and village contacts will be added here once they agree to publication.",
+      district: "District Police Office, Rasuwa",
       tipsTitle: "When you call",
       tips: [
         "Stay calm and say clearly where you are: the village, the ward and a nearby landmark.",
@@ -151,7 +146,7 @@ export default bilingual({
         "Don't hang up until you are told to.",
         "Save these numbers before you travel; the network can be weak in the hills.",
       ],
-      sources: "Sources: UK and Canadian government travel advice for Nepal, and Ncell's emergency services list (October 2026).",
+      sources: "Sources checked 22 December 2026",
     },
     form: {
       name: "Your name",

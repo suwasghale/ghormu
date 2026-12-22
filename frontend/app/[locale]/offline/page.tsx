@@ -3,6 +3,8 @@ import { WifiOff } from "lucide-react"
 
 import { RetryButton, SavedPages } from "@/components/site/saved-pages"
 import { buttonStyles, Container } from "@/components/site/section"
+import contact, { emergencyNumbers } from "@/content/contact"
+import { displayPhone } from "@/lib/i18n/format"
 import { linkedPages } from "@/config/navigation"
 import { getDictionary } from "@/lib/i18n"
 import { pageLocale } from "@/lib/i18n/page"
@@ -36,6 +38,18 @@ export default async function OfflinePage({ params }: PageProps) {
           <p className="mt-8 text-sm font-semibold tracking-wide text-laliguras">{t.eyebrow}</p>
           <h1 className="mt-2 font-display text-4xl leading-tight font-semibold tracking-tight text-balance sm:text-5xl">{t.title}</h1>
           <p className="mt-5 text-lg leading-relaxed text-muted-foreground">{t.body}</p>
+          <div className="mt-6 border-y border-border py-4">
+            <a className="font-semibold text-brand underline" href={`/${locale}/contact/emergency`}>{dict.nav.emergency}</a>
+            <ul className="mt-2 flex flex-wrap gap-x-5">
+              {emergencyNumbers.slice(0, 3).map(({ key, number }) => (
+                <li key={key}>
+                  <a href={"tel:" + number} className="inline-block py-3">
+                    {contact[locale].emergency.numbers[key]} <strong>{displayPhone(locale, number)}</strong>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
           <RetryButton label={t.retry} className={`${buttonStyles.primary} mt-8`} />
           <a className="mt-5 block underline" href={`/recorder/index.html?lang=${locale}`}>
             {locale === "ne" ? "यस फोनको अफलाइन योगदान दर्ता खोल्नुहोस्" : "Open this device’s offline contribution register"}

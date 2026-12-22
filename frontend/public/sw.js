@@ -26,6 +26,10 @@ const WEAK_SIGNAL_MS = 4000
 const LIMITS = { [PAGES]: 40, [IMAGES]: 150 }
 const OFFLINE_PAGES = { ne: "/ne/offline", en: "/en/offline" }
 
+// Keep the existing cache so previously saved village pages survive this update.
+const EMERGENCY_PAGES = ["/ne/contact/emergency", "/en/contact/emergency"]
+const PINNED = new Set([...Object.values(OFFLINE_PAGES), ...EMERGENCY_PAGES])
+
 const PUBLIC_PAGE = /^\/(ne|en)(\/|$)/
 const IMMUTABLE = /^\/(_next\/static|icons|images)\//
 
@@ -40,15 +44,24 @@ self.addEventListener("install", (event) => {
 async function saveOfflinePages() {
   const pages = await caches.open(PAGES)
   const assets = await caches.open(ASSETS)
+  const saved = new Set()
 
-  for (const path of Object.values(OFFLINE_PAGES)) {
-    const response = await fetch(path, { cache: "no-store" })
-    if (!response.ok) continue
+  for (const path of PINNED) {
+    const response = await fetch(path, { cache: "no-store" }).catch(() => null)
+    if (!response?.ok || response.redirected) {
+      if (EMERGENCY_PAGES.includes(path)) continue
+      throw new Error("Offline page unavailable")
+    }
 
     await pages.put(path, response.clone())
     const html = await response.text()
-    const files = new Set([...html.matchAll(/(?:src|href)="(\/_next\/static\/[^"?]+)"/g)].map((match) => match[1]))
-    await Promise.all([...files].map((file) => assets.add(file).catch(() => {})))
+    const files = [...html.matchAll(/(?:src|href)="(\/_next\/static\/[^"]+)"/g)].map(match => match[1])
+    await Promise.all([...files, "/icons/logo-512.png"].map(async path => {
+      const file = path.replaceAll("&amp;", "&")
+      if (saved.has(file)) return
+      saved.add(file)
+      await assets.add(file).catch(() => saved.delete(file))
+    }))
   }
 }
 
@@ -158,7 +171,11 @@ async function trim(name) {
   const cache = await caches.open(name)
   const keys = await cache.keys()
   const extra = keys.length - LIMITS[name]
-  for (const key of keys.slice(0, Math.max(0, extra))) await cache.delete(key)
+  const removable = name === PAGES ? keys.filter(key => {
+    const url = new URL(key.url)
+    return !PINNED.has(url.pathname + url.search)
+  }) : keys
+  for (const key of removable.slice(0, Math.max(0, extra))) await cache.delete(key)
 }
 
 function delay(ms) {

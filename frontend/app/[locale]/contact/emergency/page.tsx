@@ -9,12 +9,13 @@ import {
   type LucideIcon,
 } from "lucide-react"
 
-import { PageHero } from "@/components/site/page-hero"
-import { Section } from "@/components/site/section"
-import contact, { emergencyNumbers } from "@/content/contact"
-import { getDictionary } from "@/lib/i18n"
-import { formatNumber } from "@/lib/i18n/format"
-import { crumbs, pageLocale, pageMetadata } from "@/lib/i18n/page"
+import Link from "next/link"
+import { EmergencyDirectory } from "@/components/site/emergency-directory"
+import { Container, Section } from "@/components/site/section"
+import contact, { districtPolice, emergencyNumbers, emergencySources } from "@/content/contact"
+import { localizePath } from "@/lib/i18n"
+import { displayPhone, formatNumber } from "@/lib/i18n/format"
+import { pageLocale, pageMetadata } from "@/lib/i18n/page"
 
 type PageProps = { params: Promise<{ locale: string }> }
 
@@ -36,41 +37,31 @@ const ICONS: Record<(typeof emergencyNumbers)[number]["key"], LucideIcon> = {
 export default async function EmergencyPage({ params }: PageProps) {
   const locale = await pageLocale(params)
   const t = contact[locale]
-  const dict = getDictionary(locale)
-  // The number is dialled as written, but shown in the page's own digits.
-  const shown = (number: string) => formatNumber(locale, Number(number), { useGrouping: false })
-
   return (
     <>
-      <PageHero
-        crumbs={crumbs(locale, [
-          [t.contact.title, "/contact"],
-          [t.emergency.title, "/contact/emergency"],
-        ])}
-        breadcrumbLabel={dict.header.breadcrumb}
-        title={t.emergency.title}
-        lead={t.emergency.lead}
-      />
-
-      <Section className="pt-12 sm:pt-16" labelledBy="national-title">
+      <Container className="pt-8">
+        <h1 className="font-display text-3xl font-semibold sm:text-5xl">{t.emergency.title}</h1>
+        <p className="mt-3 max-w-2xl">{t.emergency.lead}</p>
+      </Container>
+      <Section className="py-6 sm:py-8" labelledBy="national-title">
         <h2 id="national-title" className="font-display text-2xl font-semibold sm:text-3xl">
           {t.emergency.nationalTitle}
         </h2>
-        <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {emergencyNumbers.map(({ key, number }) => {
             const Icon = ICONS[key]
             return (
               <li key={key}>
                 <a
                   href={`tel:${number}`}
-                  className="group flex items-center gap-5 rounded-xl border border-border p-5 transition hover:border-red-300 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                  className="group flex items-center gap-3 rounded-sm border border-border px-4 py-2 transition hover:border-red-300 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
                 >
-                  <span className="inline-flex size-14 shrink-0 items-center justify-center rounded-2xl bg-red-50 text-red-700 group-hover:bg-red-100">
+                  <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-700 group-hover:bg-red-100">
                     <Icon aria-hidden="true" className="size-6" />
                   </span>
                   <span className="flex-1">
                     <span className="block text-muted-foreground">{t.emergency.numbers[key]}</span>
-                    <span className="block font-display text-4xl leading-tight font-bold tracking-tight">{shown(number)}</span>
+                    <span className="block font-display text-3xl leading-tight font-bold tracking-tight">{displayPhone(locale, number)}</span>
                     <span className="sr-only">. {t.emergency.call}</span>
                   </span>
                   <Phone aria-hidden="true" className="size-5 text-red-700 opacity-60 group-hover:opacity-100" />
@@ -79,36 +70,31 @@ export default async function EmergencyPage({ params }: PageProps) {
             )
           })}
         </ul>
-        <p className="mt-6 text-sm text-muted-foreground">{t.emergency.sources}</p>
+        <a href={"tel:" + districtPolice} className="mt-4 flex flex-wrap items-center justify-between gap-2 border-y border-border py-4 text-lg font-semibold">
+          {t.emergency.district}
+          <span className="inline-flex items-center gap-2 text-brand">
+            <Phone className="size-5" aria-hidden="true" />
+            {displayPhone(locale, districtPolice.slice(0, 3) + "-" + districtPolice.slice(3))}
+          </span>
+        </a>
+        <p className="mt-4 flex flex-wrap gap-x-3 text-sm text-muted-foreground">
+          {t.emergency.sources}
+          {emergencySources.map(source => <a className="underline" key={source.url} href={source.url}>{source.label}</a>)}
+        </p>
       </Section>
 
       <Section tone="mist" labelledBy="local-title">
         <div className="grid gap-12 lg:grid-cols-2 lg:gap-16">
-          <div >
+          <div>
             <h2 id="local-title" className="font-display text-2xl font-semibold">
               {t.emergency.localTitle}
             </h2>
-            {t.emergency.local.length > 0 ? (
-              <ul className="mt-6 divide-y divide-border rounded-2xl bg-background px-6 ring-1 ring-border">
-                {t.emergency.local.map((person) => (
-                  <li key={person.phone} className="flex items-center justify-between gap-4 py-4">
-                    <span>
-                      <span className="block font-semibold">{person.name}</span>
-                      <span className="text-sm text-muted-foreground">{person.role}</span>
-                    </span>
-                    <a href={`tel:${person.phone.replace(/[^\d+]/g, "")}`} className="font-medium text-brand hover:underline">
-                      {person.phone}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-4 rounded-2xl bg-background p-6 leading-relaxed text-muted-foreground ring-1 ring-border">
-                {t.emergency.localPending}
-              </p>
-            )}
+            <EmergencyDirectory locale={locale} />
+            <Link href={localizePath(locale, "/contact/feedback")} className="mt-5 inline-block text-brand underline">
+              {locale === "ne" ? "गलत नम्बर सच्याउन खबर गर्नुहोस्" : "Report an incorrect number"}
+            </Link>
           </div>
-          <div >
+          <div>
             <h2 className="font-display text-2xl font-semibold">{t.emergency.tipsTitle}</h2>
             <ol className="mt-6 flex flex-col gap-4">
               {t.emergency.tips.map((tip, index) => (

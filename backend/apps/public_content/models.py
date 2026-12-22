@@ -1030,3 +1030,53 @@ class TransportService(models.Model):
             raise ValidationError(
                 {"phone": "Enter the approved number or clear consent."}
             )
+
+
+class EmergencyContact(models.Model):
+    """Local listings are separate from the permanent national helplines."""
+
+    class Service(models.TextChoices):
+        HEALTH = "health", "Health post or hospital"
+        AMBULANCE = "ambulance", "Ambulance"
+        RESCUE = "rescue", "Rescue or disaster response"
+        POLICE = "police", "Police"
+        WARD = "ward", "Ward office"
+        COMMUNITY = "community", "Community contact"
+
+    service = models.CharField(max_length=12, choices=Service)
+    name_ne = models.CharField("Public name (Nepali)", max_length=120)
+    name_en = models.CharField("Public name (English)", max_length=120, blank=True)
+    details_ne = models.CharField("Area and hours (Nepali)", max_length=180)
+    details_en = models.CharField(
+        "Area and hours (English)", max_length=180, blank=True
+    )
+    phone = models.CharField(
+        max_length=16,
+        validators=[
+            RegexValidator(
+                r"^\+?[0-9]{7,15}\Z", "Use digits with an optional leading +."
+            )
+        ],
+    )
+    verified_on = models.DateField(
+        help_text="Confirm again after 90 days, including this date."
+    )
+    permission_confirmed = models.BooleanField(default=False)
+    published = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ("service", "name_ne", "pk")
+
+    def __str__(self):
+        return self.name_ne
+
+    def clean(self):
+        super().clean()
+        if self.verified_on and self.verified_on > nepal_today():
+            raise ValidationError(
+                {"verified_on": "Verification cannot be in the future."}
+            )
+        if self.published and not self.permission_confirmed:
+            raise ValidationError(
+                {"permission_confirmed": "Confirm permission before publishing."}
+            )

@@ -5,10 +5,12 @@ Routes for the public website's content: public reads and staff admin.
 from django.urls import path
 
 from apps.public_content.api import admin_views, people, views
+from apps.public_content.emergency import EmergencyDirectoryView
 from apps.public_content.today import TodayView
 from apps.public_content.transport import TransportView
 
 public_urlpatterns = [
+    path("emergency/", EmergencyDirectoryView.as_view(), name="emergency"),
     path("transport/", TransportView.as_view(), name="transport"),
     path("today/", TodayView.as_view(), name="today"),
     path("posts/", views.PostListAPIView.as_view(), name="post-list"),
