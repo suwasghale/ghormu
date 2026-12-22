@@ -5,7 +5,7 @@ Public, read-only content for the website.
     GET /api/v1/content/posts/<slug>/
     GET /api/v1/content/events/?when=upcoming|past
     GET /api/v1/content/projects/?stage=planned|ongoing|completed
-    GET /api/v1/content/archive/?kind=photo|document|map|satellite&decade=1990
+    GET /api/v1/content/archive/?kind=photo|video|audio|...&decade=1990
     GET /api/v1/content/archive/<slug>/
     GET /api/v1/content/places/?category=school|sacred|...
 

@@ -37,9 +37,27 @@ class ArchiveKindChoices(models.TextChoices):
     """
 
     PHOTO = "photo", "Photo"
+    VIDEO = "video", "Song or dance video"
+    AUDIO = "audio", "Sound recording"
     DOCUMENT = "document", "Document"
     MAP = "map", "Map"
     SATELLITE = "satellite", "Satellite image"
+
+
+class ArchiveThemeChoices(models.TextChoices):
+    """
+    What an item is about, whatever form it takes: a wedding can be a
+    photograph, a film or somebody's voice.
+    """
+
+    SYABRU = "syabru", "Syabru dance"
+    DANCE = "dance", "Other dance"
+    SONG = "song", "Song or music"
+    STORY = "story", "Story or memory"
+    FESTIVAL = "festival", "Festival"
+    RITE = "rite", "Rite of passage"
+    DAILY_LIFE = "daily_life", "Daily life"
+    PLACE = "place", "Place or building"
 
 
 class MapPlaceCategoryChoices(models.TextChoices):

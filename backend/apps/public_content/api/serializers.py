@@ -25,6 +25,7 @@ from apps.public_content.models import (
     Project,
     TeamDepartment,
     TeamMembership,
+    youtube_id,
 )
 from core.api.admin_serializers import AdminModelSerializer, PublishableAdminSerializer
 from core.api.fields import LocalizedField
@@ -109,6 +110,8 @@ class ArchiveItemSerializer(serializers.ModelSerializer):
     description = LocalizedField()
     date_label = LocalizedField()
     place = LocalizedField()
+    # The id, not the address: the player builds its own privacy-enhanced one.
+    video_id = serializers.SerializerMethodField()
 
     class Meta:
         model = ArchiveItem
@@ -123,7 +126,13 @@ class ArchiveItemSerializer(serializers.ModelSerializer):
             "place",
             "credit",
             "image_url",
+            "theme",
+            "video_id",
+            "file_url",
         )
+
+    def get_video_id(self, item) -> str:
+        return youtube_id(item.video_url) if item.video_url else ""
 
 
 class ArchiveItemDetailSerializer(ArchiveItemSerializer):

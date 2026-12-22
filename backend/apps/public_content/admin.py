@@ -39,7 +39,7 @@ class ProjectAdmin(admin.ModelAdmin):
 @admin.register(ArchiveItem)
 class ArchiveItemAdmin(admin.ModelAdmin):
     list_display = ("title_ne", "kind", "year", "consent_confirmed", "status")
-    list_filter = ("kind", "status", "consent_confirmed")
+    list_filter = ("kind", "theme", "status", "consent_confirmed")
     search_fields = ("title_ne", "title_en", "credit")
 
 

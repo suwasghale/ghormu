@@ -76,11 +76,11 @@ class _ArchiveConfig:
     model = ArchiveItem
     serializer_class = ArchiveItemAdminSerializer
     search_fields = ("title_ne", "title_en", "credit", "place_ne", "place_en")
-    filter_fields = ("kind", "status", "consent_confirmed")
+    filter_fields = ("kind", "theme", "status", "consent_confirmed")
     ordering_fields = ("year", "created_at")
     default_ordering = ("-created_at",)
     revalidate_tag = "archive"
-    revalidate_extra_paths = ("/", "/about/archive")
+    revalidate_extra_paths = ("/", "/about/archive", "/about/songs")
 
 
 class _MapPlaceConfig:

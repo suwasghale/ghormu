@@ -15,7 +15,9 @@ model shares one upload path.
 
 from __future__ import annotations
 
+import re
 import uuid
+from urllib.parse import parse_qs, urlsplit
 
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
@@ -24,6 +26,7 @@ from django.utils.text import slugify
 
 from apps.public_content.choices import (
     ArchiveKindChoices,
+    ArchiveThemeChoices,
     CreditRoleChoices,
     EventCategoryChoices,
     MapPlaceCategoryChoices,
@@ -41,7 +44,7 @@ RESERVED_POST_SLUGS = frozenset({"announcements", "development"})
 
 def validate_media_url(value: str) -> None:
     """
-    An uploaded image's address: absolute https, or the site's own
+    An uploaded file's address: absolute https, or the site's own
     ``/api/media/`` path that development uploads come back as.
     """
 
@@ -51,7 +54,32 @@ def validate_media_url(value: str) -> None:
     if value.startswith(("https://", "http://", "/api/media/")):
         return
 
-    raise ValidationError("Enter an https:// address or an uploaded image path.")
+    raise ValidationError("Enter an https:// address or upload a file.")
+
+
+_YOUTUBE_ID = re.compile(r"[A-Za-z0-9_-]{11}")
+
+
+def youtube_id(url: str) -> str:
+    """
+    The video id in any address YouTube hands out (a watch page, a share
+    link, a Short or an embed), or ``""`` when it is not a YouTube video.
+    """
+
+    parts = urlsplit(url.strip())
+    host = (parts.hostname or "").removeprefix("www.").removeprefix("m.")
+    segments = [segment for segment in parts.path.split("/") if segment]
+    candidate = ""
+
+    if host == "youtu.be" and segments:
+        candidate = segments[0]
+    elif host in ("youtube.com", "music.youtube.com", "youtube-nocookie.com"):
+        if segments[:1] == ["watch"]:
+            candidate = parse_qs(parts.query).get("v", [""])[0]
+        elif len(segments) > 1 and segments[0] in ("shorts", "embed", "live"):
+            candidate = segments[1]
+
+    return candidate if _YOUTUBE_ID.fullmatch(candidate) else ""
 
 
 def media_url_field(verbose_name: str = "Image") -> models.CharField:
@@ -140,12 +168,8 @@ class Post(ContentModel):
 
     image_url = media_url_field()
 
-    attachment_url = models.URLField(
-        max_length=500,
-        blank=True,
-        help_text="A PDF or document to download, such as meeting minutes.",
-        verbose_name="Attachment",
-    )
+    #: A PDF to download, such as meeting minutes.
+    attachment_url = media_url_field("Attachment")
 
     is_pinned = models.BooleanField(
         default=False,
@@ -338,7 +362,10 @@ class Project(ContentModel):
 
 class ArchiveItem(ContentModel):
     """
-    One photograph, document, map or satellite view.
+    One photograph, film, sound recording, document, map or satellite view.
+
+    A film stays on YouTube, where whoever made it published it; the item
+    holds its address. Recordings and documents are uploaded files.
 
     A date is often only approximately known, so it is stored twice: a
     ``year`` to sort and group by decade, and a free-text label to show
@@ -354,6 +381,14 @@ class ArchiveItem(ContentModel):
         default=ArchiveKindChoices.PHOTO,
         db_index=True,
         verbose_name="Kind",
+    )
+
+    theme = models.CharField(
+        max_length=20,
+        choices=ArchiveThemeChoices.choices,
+        blank=True,
+        help_text="What it is about. Sorts songs and dances on the songs page.",
+        verbose_name="About",
     )
 
     slug = models.SlugField(
@@ -413,6 +448,15 @@ class ArchiveItem(ContentModel):
 
     image_url = media_url_field()
 
+    video_url = models.URLField(
+        max_length=300,
+        blank=True,
+        help_text="The film's YouTube address.",
+        verbose_name="YouTube link",
+    )
+
+    file_url = media_url_field("Recording or PDF")
+
     consent_confirmed = models.BooleanField(
         default=False,
         help_text="The owner, and anyone recognisable in it, agreed to publication.",
@@ -438,6 +482,17 @@ class ArchiveItem(ContentModel):
 
         if self.status == "published" and not self.consent_confirmed:
             errors["consent_confirmed"] = "Confirm permission before publishing."
+
+        if self.video_url and not youtube_id(self.video_url):
+            errors["video_url"] = "Paste the address of one YouTube video."
+
+        # A draft may still be waiting for its film or its recording.
+        if self.status == "published":
+            if self.kind == ArchiveKindChoices.VIDEO and not self.video_url:
+                errors["video_url"] = "Add the YouTube link before publishing."
+
+            if self.kind == ArchiveKindChoices.AUDIO and not self.file_url:
+                errors["file_url"] = "Upload the recording before publishing."
 
         if self.kind == ArchiveKindChoices.SATELLITE and not self.credit:
             errors["credit"] = "Satellite images must carry their credit line."

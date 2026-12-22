@@ -1,7 +1,8 @@
 """
-Image uploads for the admin.
+Uploads for the admin.
 
-    POST /api/v1/admin/media/     multipart: file
+    POST /api/v1/admin/media/         multipart: file (an image)
+    POST /api/v1/admin/media/files/   multipart: file (a PDF or a recording)
 
 Returns the stored URL. The admin form then writes that URL into the
 row's ``image_url`` column, which every content model already has
@@ -40,11 +41,16 @@ from rest_framework.parsers import FormParser, MultiPartParser
 
 from core.api.admin import AdminAPIView
 from core.api.responses import SuccessResponse
+from core.storage.files import SNIFF_BYTES, InvalidFile, detect_extension
 from core.storage.images import InvalidImage, process_image
 
 #: Largest upload accepted, before decoding. Anything above this is
 #: refused on Content-Length rather than buffered into memory first.
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
+
+#: PDFs and recordings are stored as they are, so they may be larger. Just
+#: under nginx's 20 MB request limit, so this answer arrives, not a bare 413.
+MAX_FILE_BYTES = 19 * 1024 * 1024  # 19 MB
 
 #: Editorial images are bounded, not cropped: a landscape gallery photo
 #: forced into a square loses most of the frame. 2000px on the long edge
@@ -69,20 +75,62 @@ class MediaUploadSerializer(serializers.Serializer):
             megabytes = MAX_UPLOAD_BYTES // (1024 * 1024)
 
             raise serializers.ValidationError(
-                f"L'image ne doit pas dépasser {megabytes} Mo.",
+                f"The image must not exceed {megabytes} MB.",
             )
 
         return value
 
 
-class AdminMediaUploadAPIView(AdminAPIView):
+class FileUploadSerializer(serializers.Serializer):
+    file = serializers.FileField()
+
+    def validate_file(self, value):
+        if value.size > MAX_FILE_BYTES:
+            megabytes = MAX_FILE_BYTES // (1024 * 1024)
+
+            raise serializers.ValidationError(
+                f"The file must not exceed {megabytes} MB."
+            )
+
+        return value
+
+
+class _UploadAPIView(AdminAPIView):
+    parser_classes = (MultiPartParser, FormParser)
+
+    @staticmethod
+    def _object_name(extension: str) -> str:
+        """
+        ``uploads/2026/08/<uuid>.<extension>``.
+
+        Dated folders keep the bucket listable by hand; the UUID makes
+        collisions impossible without consulting storage first.
+        """
+
+        today = datetime.now(UTC)
+
+        return posixpath.join(
+            "uploads",
+            f"{today:%Y}",
+            f"{today:%m}",
+            f"{uuid.uuid4().hex}.{extension}",
+        )
+
+    def _absolute(self, url: str) -> str:
+        # R2 hands back an absolute URL already; local media is a path,
+        # and the admin runs on a different origin.
+        if url.startswith("http"):
+            return url
+
+        return self.request.build_absolute_uri(url)
+
+
+class AdminMediaUploadAPIView(_UploadAPIView):
     """
     Accept one image and return where it was stored.
     """
 
     serializer_class = MediaUploadSerializer
-
-    parser_classes = (MultiPartParser, FormParser)
 
     @extend_schema(
         summary="Upload an image",
@@ -108,10 +156,10 @@ class AdminMediaUploadAPIView(AdminAPIView):
             # form can render next to the input.
             raise serializers.ValidationError({"file": [str(error)]}) from error
 
-        stored = default_storage.save(self._object_name(), processed)
+        stored = default_storage.save(self._object_name("webp"), processed)
 
         return SuccessResponse.created(
-            message="Image téléversée.",
+            message="Image uploaded.",
             data={
                 "url": self._absolute(default_storage.url(stored)),
                 "name": stored,
@@ -119,30 +167,38 @@ class AdminMediaUploadAPIView(AdminAPIView):
             },
         )
 
-    # ------------------------------------------------------------------
 
-    @staticmethod
-    def _object_name() -> str:
-        """
-        ``uploads/2026/08/<uuid>.webp``.
+class AdminFileUploadAPIView(_UploadAPIView):
+    """
+    Accept one PDF or sound recording and return where it was stored.
+    """
 
-        Dated folders keep the bucket listable by hand; the UUID makes
-        collisions impossible without consulting storage first.
-        """
+    serializer_class = FileUploadSerializer
 
-        today = datetime.now(UTC)
+    @extend_schema(
+        summary="Upload a document or recording",
+        request=FileUploadSerializer,
+        responses={201: None},
+    )
+    def post(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
 
-        return posixpath.join(
-            "uploads",
-            f"{today:%Y}",
-            f"{today:%m}",
-            f"{uuid.uuid4().hex}.webp",
+        upload = serializer.validated_data["file"]
+
+        try:
+            extension = detect_extension(upload.read(SNIFF_BYTES))
+        except InvalidFile as error:
+            raise serializers.ValidationError({"file": [str(error)]}) from error
+
+        upload.seek(0)
+        stored = default_storage.save(self._object_name(extension), upload)
+
+        return SuccessResponse.created(
+            message="File uploaded.",
+            data={
+                "url": self._absolute(default_storage.url(stored)),
+                "name": stored,
+                "size": upload.size,
+            },
         )
-
-    def _absolute(self, url: str) -> str:
-        # R2 hands back an absolute URL already; local media is a path,
-        # and the admin runs on a different origin.
-        if url.startswith("http"):
-            return url
-
-        return self.request.build_absolute_uri(url)
