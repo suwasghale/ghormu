@@ -173,7 +173,7 @@ function Form({ locale, strings, defaultTopic = "general", privacyHref, about }:
 
       <div>
         <label htmlFor="message" className="text-sm font-medium">
-          {strings.message} <span aria-hidden="true" className="text-earth">*</span>
+          {strings.message} <span aria-hidden="true" className="text-laliguras">*</span>
         </label>
         <textarea
           id="message"
@@ -235,7 +235,7 @@ function Input({
   return (
     <div>
       <label htmlFor={id} className="text-sm font-medium">
-        {label} {required && <span aria-hidden="true" className="text-earth">*</span>}
+        {label} {required && <span aria-hidden="true" className="text-laliguras">*</span>}
       </label>
       <input
         id={id}

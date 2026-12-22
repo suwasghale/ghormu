@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { NextRequest } from 'next/server'
 
-import { footerColumns, linkedPages, mainNav, placeholderPages, publishedPages } from '@/config/navigation'
+import { footerColumns, linkedPages, mainNav, navSection, placeholderPages, publishedPages } from '@/config/navigation'
 import { KNOWN_ROOTS, proxy } from '@/proxy'
 import { defaultLocale, isLocale, localizePath, otherLocale, stripLocale } from './config'
 import en from './dictionaries/en'
@@ -53,7 +53,17 @@ describe('dictionaries', () => {
 
 describe('navigation', () => {
   it('keeps the navbar to six items', () => {
-    expect(mainNav.map(item => item.key)).toEqual(['home', 'about', 'explore', 'community', 'updates', 'contact'])
+    expect(mainNav.map(item => item.key)).toEqual(['about', 'heritage', 'explore', 'community', 'updates', 'contact'])
+  })
+
+  it('knows which menu a page belongs to, whatever its address starts with', () => {
+    expect(navSection('/about')).toBe('about')
+    expect(navSection('/about/team')).toBe('about')
+    expect(navSection('/about/songs')).toBe('heritage')
+    expect(navSection('/about/archive/old-letter')).toBe('heritage')
+    expect(navSection('/explore/gallery')).toBe('heritage')
+    expect(navSection('/explore/map')).toBe('explore')
+    expect(navSection('/')).toBeUndefined()
   })
 
   it('keeps legal and utility pages out of the navbar', () => {

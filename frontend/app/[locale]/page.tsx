@@ -5,6 +5,7 @@ import { ArrowRight, CalendarDays, MapPin, CloudSun, Megaphone, Music, Phone, Sc
 
 import { EventCard } from "@/components/site/event-card"
 import { JsonLd } from "@/components/site/json-ld"
+import { FlagLine } from "@/components/site/flag-line"
 import { VillageAlbum } from "@/components/site/village-album"
 import { PhotoImage } from "@/components/site/photo"
 import { PostCard } from "@/components/site/post-card"
@@ -14,10 +15,10 @@ import { directionsUrl, ghormu } from "@/config/place"
 import { site } from "@/config/site"
 import community from "@/content/community"
 import home from "@/content/home"
-import { photos, type PhotoName } from "@/content/photos"
+import { galleryOrder, photos, type PhotoName } from "@/content/photos"
 import tourism from "@/content/tourism"
-import { videos, videoText } from "@/content/videos"
-import { listEvents, listPosts } from "@/lib/api/content"
+import { videoText, withArchiveVideos } from "@/content/videos"
+import { listArchive, listEvents, listPosts, type ArchiveKind } from "@/lib/api/content"
 import { getDictionary, isLocale, localizePath, locales } from "@/lib/i18n"
 import { alternatesFor } from "@/lib/i18n/metadata"
 import { shareCard, shareMetadata } from "@/lib/i18n/page"
@@ -48,7 +49,7 @@ const INDEX_ICONS: Record<string, LucideIcon> = {
   "/updates": Megaphone,
   "/community/events": CalendarDays,
   "/about/history": ScrollText,
-  "#songs": Music,
+  "/about/songs": Music,
   "/explore/travel-guide": CloudSun,
   "/contact/emergency": Phone,
 }
@@ -56,7 +57,7 @@ const INDEX_ICONS: Record<string, LucideIcon> = {
 /** "A day in Ghormu", in order. */
 const DAY: PhotoName[] = ["doko", "terraceWork", "football", "sharedMeal"]
 
-const headingClass = "font-display text-4xl leading-tight font-semibold text-balance sm:text-5xl"
+const headingClass = "font-display text-3xl leading-tight font-semibold text-balance sm:text-[2.75rem]"
 
 export default async function HomePage({ params }: PageProps) {
   const { locale } = await params
@@ -66,9 +67,18 @@ export default async function HomePage({ params }: PageProps) {
   const dict = getDictionary(locale)
   const href = (path: string) => localizePath(locale, path)
   const bestSeasons = tourism[locale].seasons.filter((season) => season.best)
-  const [{ items: posts }, { items: events }] = await Promise.all([listPosts(locale, "news"), listEvents(locale, "upcoming")])
+  const [{ items: posts }, { items: events }, { items: kept }] = await Promise.all([
+    listPosts(locale, "news"),
+    listEvents(locale, "upcoming"),
+    listArchive(locale),
+  ])
   const latestPosts = posts.slice(0, 3)
   const nextEvents = events.slice(0, 2)
+  const videos = withArchiveVideos(kept)
+
+  const c = t.collection
+  const keptOf = (kind: ArchiveKind) => kept.filter((item) => item.kind === kind).length
+  const count = (key: keyof typeof c.counts, n: number) => (n > 0 ? c.counts[key].replace("{n}", formatNumber(locale, n)) : c.none)
 
   return (
     <>
@@ -112,20 +122,19 @@ export default async function HomePage({ params }: PageProps) {
         }}
       />
 
-      <section aria-labelledby="hero-title" className="mx-auto grid max-w-[100rem] items-center lg:grid-cols-[42fr_58fr]">
-        <div className="px-5 py-10 sm:px-10 sm:py-14 lg:pr-10 lg:pl-[max(3rem,calc((100vw-77rem)/2))] min-[1600px]:pl-44">
-          <Link href={href("/explore/map")} className="inline-flex items-center gap-2 font-medium text-earth hover:underline">
+      <section aria-labelledby="hero-title" className="grid items-stretch lg:grid-cols-[42fr_58fr]">
+        <div className="flex flex-col items-start justify-center px-4 py-10 sm:px-8 sm:py-14 lg:pr-12 lg:pl-[max(2rem,calc((100vw-76rem)/2))]">
+          <Link href={href("/explore/map")} className="inline-flex items-center gap-2 font-medium text-laliguras underline-offset-4 hover:underline">
             <MapPin aria-hidden="true" className="size-[1.1rem]" />
             {t.hero.kicker}
           </Link>
-          <h1 id="hero-title" className="village-name mt-4 font-display text-[clamp(4.6rem,8.2vw,8rem)] leading-[1.15] font-semibold text-brand">
+          <h1 id="hero-title" className="village-name mt-4 font-display text-[clamp(5rem,9.5vw,9.5rem)] leading-[1.1] font-semibold text-brand">
             {t.hero.title}
           </h1>
-          <p className="mt-4 max-w-[24rem] text-lg leading-relaxed text-foreground/85 sm:text-xl">{t.hero.lead}</p>
+          <p className="mt-3 max-w-[27rem] text-lg leading-relaxed text-foreground/85 sm:text-xl">{t.hero.lead}</p>
           <div className="mt-7 flex flex-wrap items-center gap-x-7 gap-y-4">
             <Link href={href("/about/history")} className={buttonStyles.primary}>
               {t.hero.secondary}
-              <ArrowRight aria-hidden="true" className="size-4" />
             </Link>
             <Link href={href("/explore/gallery")} className="font-semibold text-brand underline decoration-brand/45 underline-offset-6 hover:decoration-brand">
               {t.hero.primary}
@@ -135,15 +144,17 @@ export default async function HomePage({ params }: PageProps) {
         <VillageAlbum locale={locale} />
       </section>
 
-      <nav id="index" aria-label={t.index.title} className="border-y border-border bg-snow">
-        <ul className="mx-auto grid max-w-7xl grid-cols-2 px-4 py-3 sm:grid-cols-3 lg:grid-cols-6 lg:py-5">
+      <nav id="index" aria-label={t.index.title} className="border-b border-border bg-snow">
+        <ul className="mx-auto grid max-w-7xl grid-cols-2 gap-x-2 px-2 py-3 sm:grid-cols-3 sm:px-6 lg:flex lg:justify-between lg:py-4">
           {t.index.items.map((item) => {
             const Icon = INDEX_ICONS[item.href] ?? ArrowRight
             return (
-              <li key={item.href} className="lg:border-r lg:last:border-0">
-                <Link href={item.href.startsWith("#") ? item.href : href(item.href)}
-                  className="flex min-h-12 items-center gap-2 px-2 py-2 text-[0.96rem] font-medium underline-offset-4 hover:underline sm:justify-center lg:gap-3 lg:text-base">
-                  <Icon aria-hidden="true" strokeWidth={1.65} className={cn("size-5 shrink-0", item.href === "/contact/emergency" ? "text-earth" : "text-brand")} />
+              <li key={item.href}>
+                <Link
+                  href={href(item.href)}
+                  className="flex min-h-12 items-center gap-2.5 rounded-md px-2 py-2 font-medium transition-colors hover:bg-brand-muted focus-visible:outline-2 focus-visible:outline-brand"
+                >
+                  <Icon aria-hidden="true" strokeWidth={1.65} className={cn("size-5 shrink-0", item.href === "/contact/emergency" ? "text-laliguras" : "text-brand")} />
                   {item.title}
                 </Link>
               </li>
@@ -151,6 +162,36 @@ export default async function HomePage({ params }: PageProps) {
           })}
         </ul>
       </nav>
+
+      {/* ── What the village keeps: the page's one flourish ──── */}
+      <Section tone="mist" labelledBy="collection-title" className="pb-10 sm:pb-12">
+        <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
+          <div className="max-w-2xl">
+            <h2 id="collection-title" className={headingClass}>
+              {c.title}
+            </h2>
+            <p className="mt-4 text-lg leading-relaxed text-foreground/80">{c.lead}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-7 gap-y-3">
+            <ArrowLink href={href("/about/archive")}>{c.all}</ArrowLink>
+            <Link href={`${href("/contact")}?topic=archive`} className={buttonStyles.secondary}>
+              {c.add}
+            </Link>
+          </div>
+        </div>
+        <div className="mt-10 sm:mt-14">
+          <FlagLine
+            label={c.title}
+            flags={{
+              songs: { href: href("/about/songs"), name: c.flags.songs, note: count("songs", videos.length) },
+              photos: { href: href("/explore/gallery"), name: c.flags.photos, note: count("photos", galleryOrder.length + keptOf("photo")) },
+              voices: { href: `${href("/about/archive")}#audio`, name: c.flags.voices, note: count("voices", keptOf("audio")) },
+              papers: { href: `${href("/about/archive")}#document`, name: c.flags.papers, note: count("papers", keptOf("document")) },
+              maps: { href: href("/explore/map"), name: c.flags.maps, note: c.maps },
+            }}
+          />
+        </div>
+      </Section>
 
       {/* ── Latest: only once there is something to show ──────── */}
       {(latestPosts.length > 0 || nextEvents.length > 0) && (
@@ -163,7 +204,7 @@ export default async function HomePage({ params }: PageProps) {
               {t.latest.link}
             </ArrowLink>
           </div>
-          <div className={cn("mt-10 grid gap-12", nextEvents.length > 0 && latestPosts.length > 0 && "lg:grid-cols-[2fr_1fr]")}>
+          <div className={cn("mt-8 grid gap-12", nextEvents.length > 0 && latestPosts.length > 0 && "lg:grid-cols-[2fr_1fr]")}>
             {latestPosts.length > 0 && (
               <div className="grid gap-x-8 gap-y-12 sm:grid-cols-2">
                 {latestPosts.slice(0, nextEvents.length > 0 ? 2 : 3).map((post) => (
@@ -173,7 +214,7 @@ export default async function HomePage({ params }: PageProps) {
             )}
             {nextEvents.length > 0 && (
               <div>
-                <h3 className="text-xl font-semibold">{t.latest.events}</h3>
+                <h3 className="font-display text-xl font-semibold">{t.latest.events}</h3>
                 <div className="mt-5 flex flex-col gap-4">
                   {nextEvents.map((event) => (
                     <EventCard key={event.id} event={event} locale={locale} categoryLabel={community[locale].events.categories[event.category]} compact />
@@ -188,7 +229,7 @@ export default async function HomePage({ params }: PageProps) {
         </Section>
       )}
 
-      <Section className="py-14 sm:py-20" labelledBy="day-title">
+      <Section labelledBy="day-title" className={latestPosts.length > 0 || nextEvents.length > 0 ? "border-t border-border" : undefined}>
         <div className="grid gap-4 lg:grid-cols-[2fr_3fr] lg:gap-14">
           <h2 id="day-title" className={headingClass}>
             {t.day.title}
@@ -204,7 +245,7 @@ export default async function HomePage({ params }: PageProps) {
           {t.day.moments.map((moment, index) => (
             <li key={moment.label}>
               <figure>
-                <div className="relative aspect-[4/5] overflow-hidden lg:aspect-[5/6] bg-muted">
+                <div className="relative aspect-[4/5] overflow-hidden rounded-lg bg-muted">
                   <PhotoImage photo={photos[DAY[index]]} locale={locale} fill sizes="(min-width: 1024px) 25vw, 50vw" />
                 </div>
                 <figcaption className="mt-3">
@@ -222,7 +263,7 @@ export default async function HomePage({ params }: PageProps) {
         </div>
       </Section>
 
-      <section id="songs" aria-labelledby="songs-title" className="scroll-mt-[4.5rem] bg-ink py-20 text-ink-foreground sm:py-28">
+      <section id="songs" aria-labelledby="songs-title" className="scroll-mt-20 bg-ink py-14 text-ink-foreground sm:py-20">
         <Container>
           <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
             <div className="max-w-2xl">
@@ -231,7 +272,7 @@ export default async function HomePage({ params }: PageProps) {
               </h2>
               <p className="mt-4 text-lg leading-relaxed text-ink-foreground/80">{t.songs.lead}</p>
             </div>
-            <ArrowLink href={`${href("/about/culture")}#songs-and-dances`} tone="ink" className="shrink-0">
+            <ArrowLink href={href("/about/songs")} tone="ink" className="shrink-0">
               {t.songs.link}
             </ArrowLink>
           </div>
@@ -260,26 +301,21 @@ export default async function HomePage({ params }: PageProps) {
               </Link>
               <ArrowLink href={href("/about/archive")}>{t.history.archive}</ArrowLink>
             </div>
-            <div className="relative mt-12 hidden aspect-[3/2] overflow-hidden lg:block">
-              <PhotoImage photo={photos.grandmother} locale={locale} fill sizes="(min-width: 1024px) 45vw, 100vw" />
+            <div className="relative mt-10 aspect-[3/2] overflow-hidden rounded-lg">
+              <PhotoImage photo={photos.grandmother} locale={locale} fill sizes="(min-width: 1024px) 50vw, 100vw" className="object-top" />
             </div>
           </div>
 
-          <div className="border-t-2 border-brand pt-6 lg:self-start">
-            <h3 className="flex items-center gap-3 text-xl font-semibold sm:text-2xl">
-              {t.history.askTitle}
-            </h3>
-            <ol className="mt-6 flex flex-col gap-4">
-              {t.history.questions.map((question, index) => (
-                <li key={question} className="flex gap-3 text-lg leading-snug">
-                  <span aria-hidden="true" className="mt-0.5 flex size-7 shrink-0 items-center justify-center text-sm font-semibold text-earth">
-                    {formatNumber(locale, index + 1)}
-                  </span>
+          <div className="rounded-lg bg-brand-muted p-6 sm:p-9 lg:self-start">
+            <h3 className="font-display text-2xl leading-snug font-semibold">{t.history.askTitle}</h3>
+            <ul className="mt-4 divide-y divide-brand/20">
+              {t.history.questions.map((question) => (
+                <li key={question} className="py-3.5 text-lg leading-snug">
                   {question}
                 </li>
               ))}
-            </ol>
-            <p className="mt-6 leading-relaxed text-muted-foreground">{t.history.askNote}</p>
+            </ul>
+            <p className="mt-4 leading-relaxed text-foreground/75">{t.history.askNote}</p>
             <Link href={`${href("/contact")}?topic=archive`} className={cn(buttonStyles.secondary, "mt-6")}>
               {t.history.send}
             </Link>
@@ -288,14 +324,14 @@ export default async function HomePage({ params }: PageProps) {
       </Section>
 
       {/* ── Visiting, and helping ────────────────────────────── */}
-      <Section labelledBy="visit-title">
-        <div className="grid gap-6 md:grid-cols-2">
-          <article className="flex flex-col overflow-hidden border-t border-border pt-6">
-            <div className="relative aspect-[16/9]">
+      <Section labelledBy="visit-title" className="border-t border-border">
+        <div className="grid gap-x-8 gap-y-14 md:grid-cols-2">
+          <article className="flex flex-col">
+            <div className="relative aspect-[16/9] overflow-hidden rounded-lg">
               <PhotoImage photo={photos.trail} locale={locale} fill sizes="(min-width: 768px) 50vw, 100vw" />
             </div>
             <div className="flex flex-1 flex-col pt-6">
-              <h2 id="visit-title" className="text-2xl font-bold sm:text-3xl">
+              <h2 id="visit-title" className="font-display text-2xl font-semibold sm:text-3xl">
                 {t.visit.title}
               </h2>
               <p className="mt-3 text-lg leading-relaxed text-foreground/80">{t.visit.body}</p>
@@ -305,21 +341,20 @@ export default async function HomePage({ params }: PageProps) {
               <div className="mt-auto pt-6">
                 <Link href={href("/explore/travel-guide")} className={buttonStyles.secondary}>
                   {t.visit.cta}
-                  <ArrowRight aria-hidden="true" className="size-4" />
                 </Link>
               </div>
             </div>
           </article>
 
-          <article className="flex flex-col overflow-hidden border-t border-border pt-6">
-            <div className="relative aspect-[16/9]">
+          <article className="flex flex-col">
+            <div className="relative aspect-[16/9] overflow-hidden rounded-lg">
               <PhotoImage photo={photos.smiles} locale={locale} fill sizes="(min-width: 768px) 50vw, 100vw" />
             </div>
             <div className="flex flex-1 flex-col pt-6">
-              <h2 className="text-2xl font-bold sm:text-3xl">{t.support.title}</h2>
+              <h2 className="font-display text-2xl font-semibold sm:text-3xl">{t.support.title}</h2>
               <p className="mt-3 text-lg leading-relaxed text-foreground/80">{t.support.body}</p>
               <div className="mt-auto flex flex-wrap items-center gap-x-6 gap-y-4 pt-6">
-                <Link href={href("/support")} className={cn(buttonStyles.primary, "bg-earth hover:brightness-110 focus-visible:outline-earth")}>
+                <Link href={href("/support")} className={buttonStyles.primary}>
                   {t.support.primary}
                 </Link>
                 <ArrowLink href={href("/updates/development")}>{t.support.secondary}</ArrowLink>

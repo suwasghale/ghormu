@@ -2,7 +2,7 @@ import Link from "next/link"
 
 import { PageHero } from "@/components/site/page-hero"
 import { Section } from "@/components/site/section"
-import { footerColumns, mainNav, type NavLink } from "@/config/navigation"
+import { footerColumns, homeLink, mainNav, type NavLink } from "@/config/navigation"
 import legal from "@/content/legal"
 import { getDictionary, localizePath, type Locale } from "@/lib/i18n"
 import { crumbs, pageLocale, pageMetadata } from "@/lib/i18n/page"
@@ -31,7 +31,7 @@ export default async function SitemapPage({ params }: PageProps) {
 
   const groups = [
     ...mainNav.map((item) => ({ title: dict.nav[item.key], links: item.children ?? [item] })),
-    { title: t.other, links: footerOnly },
+    { title: t.other, links: [homeLink, ...footerOnly] },
   ]
 
   return (

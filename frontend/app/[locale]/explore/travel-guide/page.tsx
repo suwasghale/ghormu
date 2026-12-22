@@ -80,7 +80,7 @@ export default async function TravelGuidePage({ params }: PageProps) {
       <Section labelledBy="location-title" className="pt-0 sm:pt-0">
         <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
           <div className="relative isolate overflow-hidden rounded-xl bg-brand-muted p-8 sm:p-10">
-            <MapPin aria-hidden="true" className="size-8 text-earth" />
+            <MapPin aria-hidden="true" className="size-8 text-laliguras" />
             <h2 id="location-title" className="mt-5 font-display text-2xl font-semibold sm:text-3xl">
               {t.location.title}
             </h2>

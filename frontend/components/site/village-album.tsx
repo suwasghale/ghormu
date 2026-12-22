@@ -18,7 +18,7 @@ export function VillageAlbum({ locale }: { locale: Locale }) {
 
   return (
     <figure className="relative isolate overflow-hidden bg-ink text-white">
-      <div className="relative aspect-[4/3] sm:aspect-[16/10] lg:aspect-auto lg:h-[clamp(28rem,39vw,41rem)]">
+      <div className="relative aspect-[4/3] sm:aspect-[16/10] lg:aspect-auto lg:h-[clamp(30rem,calc(100svh-11rem),46rem)]">
         <PhotoImage key={current.src} photo={current} locale={locale} fill priority={index === 0}
           sizes="(min-width: 1024px) 60vw, 100vw" credit="none" />
       </div>

@@ -6,7 +6,7 @@ import { useState } from "react"
 import { NavigationMenu } from "@base-ui/react/navigation-menu"
 import { ChevronDown, Heart, Menu, X } from "lucide-react"
 
-import { mainNav, type NavItem, type NavLink } from "@/config/navigation"
+import { homeLink, mainNav, navSection, type NavLink } from "@/config/navigation"
 import type { Dictionary } from "@/lib/i18n"
 import { localizePath, stripLocale, type Locale } from "@/lib/i18n/config"
 import { cn } from "@/lib/utils"
@@ -31,17 +31,10 @@ function isCurrent(path: string, link: NavLink): boolean {
   return link.localized !== false && path === link.href
 }
 
-/** Whether the current page sits anywhere inside a top-level item. */
-function isWithin(path: string, item: NavItem): boolean {
-  if (item.href === "/") return path === "/"
-
-  return path === item.href || path.startsWith(`${item.href}/`)
-}
-
 const triggerClass = cn(
-  "inline-flex h-10 items-center gap-1 rounded-sm px-3 text-base font-medium text-foreground/80 transition-colors outline-none select-none",
+  "inline-flex h-10 items-center gap-1 rounded-md px-3 text-[1.0625rem] font-medium text-foreground/80 transition-colors outline-none select-none",
   "hover:bg-brand-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
-  "data-popup-open:bg-brand-muted data-popup-open:text-foreground data-[current=true]:text-brand data-[current=true]:underline data-[current=true]:underline-offset-8",
+  "data-popup-open:bg-brand-muted data-popup-open:text-foreground data-[current=true]:font-semibold data-[current=true]:text-brand",
 )
 
 const menuLinkClass =
@@ -51,6 +44,7 @@ export function SiteHeader({ locale, siteName, nav, ui }: SiteHeaderProps) {
   const path = stripLocale(usePathname())
   const [menuOpen, setMenuOpen] = useState(false)
   const closeMenu = () => setMenuOpen(false)
+  const section = navSection(path)
 
   const support = localizePath(locale, "/support")
 
@@ -67,7 +61,7 @@ export function SiteHeader({ locale, siteName, nav, ui }: SiteHeaderProps) {
           className="flex items-center gap-2.5 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
         >
           <LogoMark size={54} className="bg-transparent shadow-none ring-0" />
-          <span className="font-display text-2xl font-semibold text-brand">{siteName}</span>
+          <span className="pt-1 font-display text-[1.7rem] leading-none font-semibold text-brand">{siteName}</span>
         </Link>
 
         {/* Desktop */}
@@ -76,7 +70,7 @@ export function SiteHeader({ locale, siteName, nav, ui }: SiteHeaderProps) {
             {mainNav.map((item) =>
               item.children ? (
                 <NavigationMenu.Item key={item.key}>
-                  <NavigationMenu.Trigger className={triggerClass} data-current={isWithin(path, item)}>
+                  <NavigationMenu.Trigger className={triggerClass} data-current={item.key === section}>
                     {nav[item.key]}
                     <NavigationMenu.Icon className="transition-transform duration-200 data-popup-open:rotate-180">
                       <ChevronDown aria-hidden="true" className="size-4 opacity-70" />
@@ -136,7 +130,7 @@ export function SiteHeader({ locale, siteName, nav, ui }: SiteHeaderProps) {
           <Link
             href={support}
             aria-current={path === "/support" ? "page" : undefined}
-            className="hidden h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-sm bg-brand px-4 text-sm font-semibold text-white shadow-sm transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-earth sm:inline-flex"
+            className="hidden h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-md bg-brand px-4 text-sm font-semibold text-white transition hover:bg-brand/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-laliguras sm:inline-flex"
           >
             <Heart aria-hidden="true" className="size-4" />
             {ui.support}
@@ -144,7 +138,7 @@ export function SiteHeader({ locale, siteName, nav, ui }: SiteHeaderProps) {
 
           <button
             type="button"
-            className="inline-flex size-10 items-center justify-center rounded-sm border border-border transition-colors hover:border-brand hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand min-[1120px]:hidden"
+            className="inline-flex size-10 items-center justify-center rounded-md border border-border transition-colors hover:border-brand hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand min-[1120px]:hidden"
             aria-expanded={menuOpen}
             aria-controls="mobile-menu"
             aria-label={menuOpen ? ui.closeMenu : ui.openMenu}
@@ -165,15 +159,25 @@ export function SiteHeader({ locale, siteName, nav, ui }: SiteHeaderProps) {
             if (event.key === "Escape") closeMenu()
           }}
         >
-          <ul className="mx-auto flex max-w-6xl flex-col gap-1 px-4 py-4 sm:px-6">
+          <ul className="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-4 sm:px-8">
+            <li>
+              <Link
+                href={hrefFor(locale, homeLink)}
+                aria-current={path === "/" ? "page" : undefined}
+                onClick={closeMenu}
+                className="flex min-h-12 items-center rounded-md px-3 text-base font-medium hover:bg-brand-muted aria-[current=page]:text-brand"
+              >
+                {nav.home}
+              </Link>
+            </li>
             {mainNav.map((item) =>
               item.children ? (
                 <li key={item.key}>
-                  <details className="group rounded-sm" open={isWithin(path, item)}>
+                  <details className="group rounded-md" open={item.key === section}>
                     <summary
                       className={cn(
-                        "flex min-h-12 cursor-pointer list-none items-center justify-between rounded-sm px-3 text-base font-medium hover:bg-brand-muted [&::-webkit-details-marker]:hidden",
-                        isWithin(path, item) && "text-brand",
+                        "flex min-h-12 cursor-pointer list-none items-center justify-between rounded-md px-3 text-base font-medium hover:bg-brand-muted [&::-webkit-details-marker]:hidden",
+                        item.key === section && "text-brand",
                       )}
                     >
                       {nav[item.key]}
@@ -201,7 +205,7 @@ export function SiteHeader({ locale, siteName, nav, ui }: SiteHeaderProps) {
                     href={hrefFor(locale, item)}
                     aria-current={isCurrent(path, item) ? "page" : undefined}
                     onClick={closeMenu}
-                    className="flex min-h-12 items-center rounded-sm px-3 text-base font-medium hover:bg-brand-muted aria-[current=page]:text-brand"
+                    className="flex min-h-12 items-center rounded-md px-3 text-base font-medium hover:bg-brand-muted aria-[current=page]:text-brand"
                   >
                     {nav[item.key]}
                   </Link>
@@ -212,7 +216,7 @@ export function SiteHeader({ locale, siteName, nav, ui }: SiteHeaderProps) {
               <Link
                 href={support}
                 onClick={closeMenu}
-                className="inline-flex h-11 items-center gap-2 rounded-sm bg-brand px-5 font-semibold text-white"
+                className="inline-flex h-11 items-center gap-2 rounded-md bg-brand px-5 font-semibold text-white"
               >
                 <Heart aria-hidden="true" className="size-4" />
                 {ui.support}

@@ -13,7 +13,7 @@ const tones = {
 export type Tone = keyof typeof tones
 
 export function Container({ className, children }: { className?: string; children: React.ReactNode }) {
-  return <div className={cn("mx-auto w-full max-w-6xl px-4 sm:px-6", className)}>{children}</div>
+  return <div className={cn("mx-auto w-full max-w-7xl px-4 sm:px-8", className)}>{children}</div>
 }
 
 /** A full-width band of the page. `id` doubles as an in-page anchor. */
@@ -32,7 +32,7 @@ export function Section({
   labelledBy?: string
 }) {
   return (
-    <section id={id} aria-labelledby={labelledBy} className={cn("relative scroll-mt-20 py-20 sm:py-28", tones[tone], className)}>
+    <section id={id} aria-labelledby={labelledBy} className={cn("relative scroll-mt-20 py-14 sm:py-20", tones[tone], className)}>
       <Container>{children}</Container>
     </section>
   )
@@ -44,7 +44,7 @@ export function Eyebrow({ children, tone = "default", className }: { children: R
     <p
       className={cn(
         "flex items-center gap-3 text-sm font-semibold tracking-wide",
-        tone === "ink" ? "text-earth-bright" : "text-brand",
+        tone === "ink" ? "text-marigold" : "text-brand",
         className,
       )}
     >
@@ -75,12 +75,12 @@ export function SectionHeader({
 
   return (
     <div className={cn("max-w-2xl", align === "center" && "mx-auto text-center", className)}>
-      {eyebrow && <Eyebrow tone={tone} className={align === "center" ? "justify-center" : undefined}>{eyebrow}</Eyebrow>}
-      <h2 id={id} className="mt-3 font-display text-3xl leading-tight font-semibold tracking-tight text-balance sm:text-4xl">
+      {eyebrow && <Eyebrow tone={tone} className={cn("mb-3", align === "center" && "justify-center")}>{eyebrow}</Eyebrow>}
+      <h2 id={id} className="font-display text-3xl leading-tight font-semibold tracking-tight text-balance sm:text-4xl">
         {title}
       </h2>
       {lead && (
-        <p className={cn("mt-5 text-lg leading-relaxed", onInk ? "text-ink-foreground/75" : "text-muted-foreground")}>
+        <p className={cn("mt-4 text-lg leading-relaxed", onInk ? "text-ink-foreground/75" : "text-muted-foreground")}>
           {lead}
         </p>
       )}
@@ -105,7 +105,7 @@ export function ArrowLink({
       href={href}
       className={cn(
         "group inline-flex items-center gap-2 rounded-full font-semibold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4",
-        tone === "ink" ? "text-earth-bright focus-visible:outline-earth-bright" : "text-brand focus-visible:outline-brand",
+        tone === "ink" ? "text-marigold focus-visible:outline-marigold" : "text-brand focus-visible:outline-brand",
         className,
       )}
     >
@@ -116,14 +116,14 @@ export function ArrowLink({
 }
 
 const buttonBase =
-  "inline-flex h-12 items-center justify-center gap-3 rounded-sm px-5 font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2"
+  "inline-flex h-12 items-center justify-center gap-3 rounded-md px-5 font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2"
 
 export const buttonStyles = {
-  primary: cn(buttonBase, "bg-brand text-brand-foreground hover:opacity-90 focus-visible:outline-brand"),
-  secondary: cn(buttonBase, "border border-border bg-background hover:border-brand hover:text-brand focus-visible:outline-brand"),
-  onInk: cn(buttonBase, "bg-earth-bright text-ink hover:opacity-90 focus-visible:outline-earth-bright"),
+  primary: cn(buttonBase, "bg-brand text-brand-foreground hover:bg-brand/90 focus-visible:outline-brand"),
+  secondary: cn(buttonBase, "border border-brand/30 bg-snow text-brand hover:border-brand hover:text-brand focus-visible:outline-brand"),
+  onInk: cn(buttonBase, "bg-marigold text-ink hover:opacity-90 focus-visible:outline-marigold"),
   ghostOnInk: cn(
     buttonBase,
-    "border border-ink-foreground/30 text-ink-foreground hover:border-earth-bright hover:text-earth-bright focus-visible:outline-earth-bright",
+    "border border-ink-foreground/30 text-ink-foreground hover:border-marigold hover:text-marigold focus-visible:outline-marigold",
   ),
 } as const

@@ -133,7 +133,7 @@ export default async function TourismPage({ params }: PageProps) {
             <ul className="mt-6 flex flex-col gap-3.5">
               {t.safety.map((item) => (
                 <li key={item} className="flex items-start gap-3 leading-relaxed text-ink-foreground/85">
-                  <span aria-hidden="true" className="mt-2.5 size-1.5 shrink-0 rounded-full bg-earth-bright" />
+                  <span aria-hidden="true" className="mt-2.5 size-1.5 shrink-0 rounded-full bg-marigold" />
                   {item}
                 </li>
               ))}

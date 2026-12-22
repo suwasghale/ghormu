@@ -21,19 +21,35 @@ export type NavLink = {
 
 export type NavItem = NavLink & { children?: NavLink[] }
 
+export const homeLink: NavLink = { key: "home", href: "/" }
+
+/**
+ * Home is not among the six: the logo leads there, and the phone menu, which
+ * covers the logo's neighbours, lists it separately.
+ */
 export const mainNav: NavItem[] = [
-  { key: "home", href: "/" },
   {
     key: "about",
     href: "/about",
     children: [
       { key: "aboutGhormu", href: "/about" },
-      { key: "history", href: "/about/history" },
+      { key: "surnames", href: "/community/surnames" },
       { key: "vision", href: "/about/vision" },
-      { key: "culture", href: "/about/culture" },
-      { key: "archive", href: "/about/archive" },
       { key: "team", href: "/about/team" },
       { key: "contributors", href: "/about/contributors" },
+    ],
+  },
+  {
+    // What the village keeps. The pages keep the addresses they were first
+    // shared under, so they do not all sit below one folder.
+    key: "heritage",
+    href: "/about/culture",
+    children: [
+      { key: "culture", href: "/about/culture" },
+      { key: "songs", href: "/about/songs" },
+      { key: "gallery", href: "/explore/gallery" },
+      { key: "archive", href: "/about/archive" },
+      { key: "history", href: "/about/history" },
     ],
   },
   {
@@ -43,7 +59,6 @@ export const mainNav: NavItem[] = [
       { key: "tourism", href: "/explore" },
       { key: "attractions", href: "/explore/attractions" },
       { key: "map", href: "/explore/map" },
-      { key: "gallery", href: "/explore/gallery" },
       { key: "experiences", href: "/explore/experiences" },
       { key: "travelGuide", href: "/explore/travel-guide" },
     ],
@@ -53,7 +68,6 @@ export const mainNav: NavItem[] = [
     href: "/community",
     children: [
       { key: "communityOverview", href: "/community" },
-      { key: "surnames", href: "/community/surnames" },
       { key: "events", href: "/community/events" },
       { key: "portal", href: "/portal", localized: false },
     ],
@@ -78,6 +92,18 @@ export const mainNav: NavItem[] = [
   },
 ]
 
+/**
+ * Which top-level item a page belongs to: the one owning the longest address
+ * that is, or leads to, this page. `/about/archive/a-letter` is part of
+ * Culture although it starts like About.
+ */
+export function navSection(path: string): NavKey | undefined {
+  return mainNav
+    .flatMap((item) => [item, ...(item.children ?? [])].map((link) => ({ key: item.key, link })))
+    .filter(({ link }) => link.localized !== false && (path === link.href || path.startsWith(`${link.href}/`)))
+    .sort((a, b) => b.link.href.length - a.link.href.length)[0]?.key
+}
+
 export type FooterColumn = {
   key: "discover" | "community" | "help"
   links: NavLink[]
@@ -89,11 +115,11 @@ export const footerColumns: FooterColumn[] = [
     links: [
       { key: "aboutGhormu", href: "/about" },
       { key: "history", href: "/about/history" },
-      { key: "culture", href: "/about/culture" },
+      { key: "songs", href: "/about/songs" },
+      { key: "gallery", href: "/explore/gallery" },
+      { key: "archive", href: "/about/archive" },
       { key: "team", href: "/about/team" },
       { key: "contributors", href: "/about/contributors" },
-      { key: "tourism", href: "/explore" },
-      { key: "gallery", href: "/explore/gallery" },
     ],
   },
   {
@@ -102,6 +128,7 @@ export const footerColumns: FooterColumn[] = [
       { key: "communityOverview", href: "/community" },
       { key: "events", href: "/community/events" },
       { key: "news", href: "/updates" },
+      { key: "tourism", href: "/explore" },
       { key: "portal", href: "/portal", localized: false },
       { key: "support", href: "/support" },
     ],
@@ -130,6 +157,7 @@ export const publishedPages = [
   "/about/history",
   "/about/vision",
   "/about/culture",
+  "/about/songs",
   "/about/archive",
   "/about/team",
   "/about/contributors",

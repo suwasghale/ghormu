@@ -13,6 +13,7 @@ import { defaultLocale, isLocale, localizePath, type Locale } from "@/lib/i18n/c
 /** Where to go next: the pages most visitors are looking for. */
 const NEXT_STEPS = [
   ["/about", "aboutGhormu"],
+  ["/about/songs", "songs"],
   ["/explore/gallery", "gallery"],
   ["/explore/map", "map"],
   ["/contact", "contactUs"],

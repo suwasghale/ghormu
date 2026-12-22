@@ -133,8 +133,8 @@ export default async function ContributorPage({ params }: PageProps) {
                 <ol className="mt-6 flex flex-col gap-4 border-l-2 border-brand/20 pl-6">
                   {contributions.map((item, index) => (
                     <li key={`${item.title}-${index}`} className="relative">
-                      <span aria-hidden="true" className="absolute top-2 -left-[1.95rem] size-3 rounded-full bg-earth ring-4 ring-background" />
-                      <p className="text-sm font-semibold text-earth">
+                      <span aria-hidden="true" className="absolute top-2 -left-[1.95rem] size-3 rounded-full bg-laliguras ring-4 ring-background" />
+                      <p className="text-sm font-semibold text-laliguras">
                         {[item.date_label || (item.year ? formatNumber(locale, item.year, { useGrouping: false }) : ""), item.category.name].filter(Boolean).join(" · ")}
                       </p>
                       <h3 className="mt-1 text-lg leading-snug font-semibold">{item.title}</h3>

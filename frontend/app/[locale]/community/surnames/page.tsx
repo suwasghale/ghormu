@@ -50,7 +50,7 @@ export default async function SurnamesPage({ params }: PageProps) {
                   {clan.latin}
                 </p>
                 <p className={cn("mt-5 flex items-center gap-2 text-sm font-medium", clan.first ? "text-ink-foreground/85" : "text-muted-foreground")}>
-                  <span aria-hidden="true" className={cn("size-2 rounded-full", clan.first ? "bg-earth ring-4 ring-earth/20" : "bg-muted-foreground/40")} />
+                  <span aria-hidden="true" className={cn("size-2 rounded-full", clan.first ? "bg-laliguras ring-4 ring-laliguras/20" : "bg-muted-foreground/40")} />
                   {clan.first ? t.surnames.statusFirst : t.surnames.statusNext}
                 </p>
               </div>

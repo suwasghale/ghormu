@@ -98,8 +98,8 @@ export function WeatherPanel({
       <div className="flex flex-col p-8 sm:p-10">
         <Eyebrow tone="ink">
           <span className="relative mr-1 flex size-2">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-earth-bright opacity-60" />
-            <span className="relative inline-flex size-2 rounded-full bg-earth-bright" />
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-marigold opacity-60" />
+            <span className="relative inline-flex size-2 rounded-full bg-marigold" />
           </span>
           {t.eyebrow}
         </Eyebrow>
@@ -108,7 +108,7 @@ export function WeatherPanel({
         </h2>
 
         <div className="mt-8 flex items-center gap-6">
-          <CurrentIcon aria-hidden="true" className="size-16 shrink-0 text-earth-bright sm:size-20" strokeWidth={1.4} />
+          <CurrentIcon aria-hidden="true" className="size-16 shrink-0 text-marigold sm:size-20" strokeWidth={1.4} />
           <div>
             <p className="font-display text-6xl leading-none font-semibold sm:text-7xl">{degrees(current.temperature)}</p>
             <p className="mt-2 text-lg text-ink-foreground/80">{t.conditions[condition]}</p>
@@ -139,7 +139,7 @@ export function WeatherPanel({
               href="https://open-meteo.com/"
               target="_blank"
               rel="noopener noreferrer"
-              className="underline underline-offset-2 hover:text-earth-bright"
+              className="underline underline-offset-2 hover:text-marigold"
             >
               Open-Meteo.com
             </a>
@@ -159,7 +159,7 @@ export function WeatherPanel({
                 <span className="font-medium">
                   {index === 0 ? t.today : formatDay(locale, day.date, { weekday: "short" })}
                 </span>
-                <Icon aria-label={t.conditions[dayCondition]} role="img" className="size-5 text-earth-bright" />
+                <Icon aria-label={t.conditions[dayCondition]} role="img" className="size-5 text-marigold" />
                 <span
                   className={cn("text-sm", (day.rainChance ?? 0) >= 40 ? "text-sky-300" : "text-ink-foreground/70")}
                   title={t.rainChance}
@@ -175,7 +175,7 @@ export function WeatherPanel({
                   <span className="w-7 text-right text-ink-foreground/55 sm:w-8">{degrees(day.min)}</span>
                   <span aria-hidden="true" className="relative h-1.5 flex-1 rounded-full bg-ink-foreground/10">
                     <span
-                      className="absolute inset-y-0 rounded-full bg-gradient-to-r from-brand to-earth"
+                      className="absolute inset-y-0 rounded-full bg-gradient-to-r from-brand to-laliguras"
                       style={{ left: `${((day.min - weekMin) / span) * 100}%`, width: `${((day.max - day.min) / span) * 100}%` }}
                     />
                   </span>

@@ -48,7 +48,7 @@ export default async function AccessibilityPage({ params }: PageProps) {
           <ul className="mt-6 flex flex-col gap-3.5">
             {t.accessibility.limits.map((item) => (
               <li key={item} className="flex items-start gap-3 text-lg leading-relaxed text-muted-foreground">
-                <Info aria-hidden="true" className="mt-1.5 size-5 shrink-0 text-earth" />
+                <Info aria-hidden="true" className="mt-1.5 size-5 shrink-0 text-laliguras" />
                 {item}
               </li>
             ))}

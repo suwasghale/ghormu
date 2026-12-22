@@ -34,7 +34,7 @@ export default async function AboutPage({ params }: PageProps) {
 
       <Section>
         <div className="grid gap-14 lg:grid-cols-[1fr_20rem] lg:gap-20">
-          <div className="flex flex-col gap-12">
+          <div className="flex max-w-3xl flex-col gap-12">
             {t.story.map((part, index) => (
               <article key={part.title}  aria-labelledby={`story-${index}`}>
                 <h2 id={`story-${index}`} className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">
@@ -74,7 +74,7 @@ export default async function AboutPage({ params }: PageProps) {
             <li key={item.href} >
               <Link
                 href={localizePath(locale, item.href)}
-                className="group flex h-full items-start justify-between gap-4 rounded-2xl border border-border bg-background p-6 transition hover:border-brand/40 hover:shadow-lg hover:shadow-brand/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                className="group flex h-full items-start justify-between gap-4 rounded-lg border border-border bg-snow p-6 transition-colors hover:border-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
               >
                 <span>
                   <span className="block font-display text-xl font-semibold">{item.title}</span>

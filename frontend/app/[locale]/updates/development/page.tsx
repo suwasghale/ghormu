@@ -28,7 +28,7 @@ export async function generateMetadata({ params }: PageProps) {
 const STAGE_ORDER: Project["stage"][] = ["ongoing", "planned", "completed"]
 
 const STAGE_STYLES: Record<Project["stage"], string> = {
-  ongoing: "bg-earth/10 text-earth",
+  ongoing: "bg-laliguras/10 text-laliguras",
   planned: "bg-sky-100 text-sky-800",
   completed: "bg-emerald-100 text-emerald-800",
 }
@@ -126,7 +126,7 @@ function ProjectCard({ project, locale, t }: { project: Project; locale: Locale;
               aria-valuemax={100}
               className="mt-2 h-2 overflow-hidden rounded-full bg-muted"
             >
-              <div className="h-full rounded-full bg-gradient-to-r from-brand to-earth" style={{ width: `${project.progress}%` }} />
+              <div className="h-full rounded-full bg-gradient-to-r from-brand to-laliguras" style={{ width: `${project.progress}%` }} />
             </div>
           </div>
         )}

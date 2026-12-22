@@ -47,7 +47,7 @@ export default function GlobalNotFound() {
               ] as const
             ).map(([locale, dict, Heading, button]) => (
               <section key={locale} lang={locale}>
-                <p className="text-sm font-semibold tracking-wide text-earth">{dict.notFound.code}</p>
+                <p className="text-sm font-semibold tracking-wide text-laliguras">{dict.notFound.code}</p>
                 <Heading className="mt-3 font-display text-3xl leading-tight font-semibold tracking-tight text-balance">{dict.notFound.title}</Heading>
                 <p className="mt-4 leading-relaxed text-muted-foreground">{dict.notFound.body}</p>
                 <Link href={`/${locale}`} className={`${button} mt-7`}>

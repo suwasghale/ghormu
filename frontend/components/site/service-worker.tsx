@@ -40,7 +40,7 @@ export function OfflineNotice({ message }: { message: string }) {
     <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex justify-center px-4">
       {offline && (
         <p className="flex items-center gap-2 rounded-full bg-ink px-4 py-2.5 text-sm text-ink-foreground shadow-lg ring-1 ring-ink-foreground/25">
-          <WifiOff aria-hidden="true" className="size-4 shrink-0 text-earth-bright" />
+          <WifiOff aria-hidden="true" className="size-4 shrink-0 text-marigold" />
           {message}
         </p>
       )}

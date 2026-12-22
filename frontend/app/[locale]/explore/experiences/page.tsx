@@ -82,7 +82,7 @@ export default async function ExperiencesPage({ params }: PageProps) {
             )}
           </div>
           <div className="rounded-xl bg-background p-8 ring-1 ring-border">
-            <HeartHandshake aria-hidden="true" className="size-7 text-earth" />
+            <HeartHandshake aria-hidden="true" className="size-7 text-laliguras" />
             <h2 className="mt-4 font-display text-2xl font-semibold">{t.experiences.respectTitle}</h2>
             <p className="mt-3 leading-relaxed text-muted-foreground">{t.experiences.respectBody}</p>
             <ArrowLink href={localizePath(locale, "/explore")} className="mt-6">

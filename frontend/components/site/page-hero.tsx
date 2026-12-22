@@ -43,16 +43,16 @@ export function PageHero({
   const onPhoto = Boolean(photo)
 
   return (
-    <header className={cn("relative isolate overflow-hidden", onPhoto ? "bg-ink text-ink-foreground" : "border-b border-border bg-snow")}>
+    <header className={cn("relative isolate overflow-hidden", onPhoto ? "bg-ink text-ink-foreground" : "bg-mist")}>
       {photo ? (
         <>
           <PhotoImage photo={photo.photo} locale={photo.locale} fill priority sizes="100vw" credit="none" className="-z-20" />
-          <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-ink/85 via-ink/55 to-ink/20" />
-          <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-t from-ink/60 via-transparent to-ink/30" />
+          {/* Darkest where the words are, so most of the photograph stays clear. */}
+          <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-t from-ink/90 via-ink/55 to-ink/35 sm:bg-gradient-to-tr sm:from-ink/95 sm:via-ink/50 sm:to-ink/10" />
         </>
       ) : null}
 
-      <Container className={cn("relative pt-10 sm:pt-14", onPhoto ? "pb-24 sm:pb-36" : "pb-16 sm:pb-24")}>
+      <Container className={cn("relative pt-7 sm:pt-9", onPhoto ? "pb-16 sm:pb-24" : "pb-10 sm:pb-14")}>
         <nav aria-label={breadcrumbLabel}>
           <ol className={cn("flex flex-wrap items-center gap-1 text-sm", onPhoto ? "text-ink-foreground/70" : "text-muted-foreground")}>
             {crumbs.map((crumb, index) => {
@@ -77,12 +77,12 @@ export function PageHero({
           </ol>
         </nav>
 
-        <div className={cn("max-w-3xl", onPhoto ? "mt-14 sm:mt-20" : "mt-10")}>
+        <div className={cn("max-w-3xl", onPhoto ? "mt-20 sm:mt-36" : "mt-7")}>
           {meta && <p className={cn("text-sm", onPhoto ? "text-ink-foreground/75" : "text-muted-foreground")}>{meta}</p>}
-          <h1 className="mt-2 font-display text-4xl leading-tight font-semibold tracking-tight text-balance sm:text-6xl">
+          <h1 className="mt-2 font-display text-4xl leading-tight font-semibold tracking-tight text-balance sm:text-[3.5rem]">
             {title}
           </h1>
-          <p className={cn("mt-6 text-lg leading-relaxed sm:text-xl", onPhoto ? "text-ink-foreground/85" : "text-muted-foreground")}>
+          <p className={cn("mt-4 text-lg leading-relaxed sm:text-xl", onPhoto ? "text-ink-foreground/85" : "text-muted-foreground")}>
             {lead}
           </p>
         </div>

@@ -52,7 +52,7 @@ export function LanguageSwitcher({
         onNavigate?.()
       }}
       className={cn(
-        "inline-flex h-10 items-center gap-2 rounded-full border border-border px-3.5 text-sm font-medium transition-colors hover:border-brand hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
+        "inline-flex h-10 items-center gap-2 rounded-md border border-border px-3.5 text-sm font-medium transition-colors hover:border-brand hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
         className,
       )}
     >

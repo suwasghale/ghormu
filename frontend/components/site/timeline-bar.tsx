@@ -104,7 +104,7 @@ export function TimelineBar({
         aria-label={running ? strings.pause : strings.play}
         className={cn(
           "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2",
-          ink ? "bg-ink-foreground text-ink focus-visible:outline-earth-bright" : "bg-foreground text-background focus-visible:outline-brand",
+          ink ? "bg-ink-foreground text-ink focus-visible:outline-marigold" : "bg-foreground text-background focus-visible:outline-brand",
         )}
       >
         {running ? <Pause aria-hidden="true" className="size-5 fill-current" /> : <Play aria-hidden="true" className="size-5 translate-x-px fill-current" />}
@@ -127,7 +127,7 @@ export function TimelineBar({
                   onClick={() => choose(i)}
                   className={cn(
                     "group flex w-full min-w-11 cursor-pointer flex-col items-center gap-1.5 rounded-lg px-1 pt-1.5 pb-1 focus-visible:outline-2",
-                    ink ? "focus-visible:outline-earth-bright" : "focus-visible:outline-brand",
+                    ink ? "focus-visible:outline-marigold" : "focus-visible:outline-brand",
                   )}
                 >
                   <span
@@ -136,9 +136,9 @@ export function TimelineBar({
                       "relative rounded-full transition-all",
                       on
                         ? ink
-                          ? "size-4 bg-earth-bright ring-4 ring-earth-bright/25"
+                          ? "size-4 bg-marigold ring-4 ring-marigold/25"
                           : "size-4 bg-brand ring-4 ring-brand/20"
-                        : cn("mt-0.5 size-2.5", ink ? "bg-ink-foreground/50 group-hover:bg-earth-bright" : "bg-muted-foreground/60 group-hover:bg-brand"),
+                        : cn("mt-0.5 size-2.5", ink ? "bg-ink-foreground/50 group-hover:bg-marigold" : "bg-muted-foreground/60 group-hover:bg-brand"),
                     )}
                   />
                   <span
@@ -187,7 +187,7 @@ function StepButton({
       className={cn(
         "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors disabled:cursor-default disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2",
         ink
-          ? "border-ink-foreground/25 hover:border-earth-bright hover:text-earth-bright disabled:hover:border-ink-foreground/25 disabled:hover:text-current focus-visible:outline-earth-bright"
+          ? "border-ink-foreground/25 hover:border-marigold hover:text-marigold disabled:hover:border-ink-foreground/25 disabled:hover:text-current focus-visible:outline-marigold"
           : "border-border hover:border-brand hover:text-brand disabled:hover:border-border disabled:hover:text-current focus-visible:outline-brand",
       )}
     >

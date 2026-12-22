@@ -21,10 +21,10 @@ export function PhotoStack({ className }: { className?: string }) {
           style={{ left: frame.left, top: frame.top, rotate: `${frame.rotate}deg` }}
         >
           <svg viewBox="0 0 160 120" className="block w-full">
-            <rect width="160" height="120" style={{ fill: `color-mix(in oklch, var(--earth) ${frame.tone}%, var(--snow))` }} />
-            <circle cx="120" cy="34" r="11" style={{ fill: "color-mix(in oklch, var(--earth) 18%, var(--snow))" }} />
-            <path d={frame.ridge} style={{ fill: `color-mix(in oklch, var(--earth) ${frame.tone + 26}%, var(--ink) 18%)` }} />
-            <path d="M0 98 Q40 84 80 94 T160 88 V120 H0Z" style={{ fill: "color-mix(in oklch, var(--earth) 50%, var(--ink))" }} />
+            <rect width="160" height="120" style={{ fill: `color-mix(in oklch, var(--laliguras) ${frame.tone}%, var(--snow))` }} />
+            <circle cx="120" cy="34" r="11" style={{ fill: "color-mix(in oklch, var(--laliguras) 18%, var(--snow))" }} />
+            <path d={frame.ridge} style={{ fill: `color-mix(in oklch, var(--laliguras) ${frame.tone + 26}%, var(--ink) 18%)` }} />
+            <path d="M0 98 Q40 84 80 94 T160 88 V120 H0Z" style={{ fill: "color-mix(in oklch, var(--laliguras) 50%, var(--ink))" }} />
           </svg>
         </div>
       ))}

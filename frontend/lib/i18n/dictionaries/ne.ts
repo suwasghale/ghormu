@@ -29,8 +29,10 @@ const ne = {
     aboutGhormu: "घोर्मुको परिचय",
     history: "इतिहास",
     vision: "हाम्रो दृष्टि",
-    culture: "संस्कृति र सम्पदा",
-    archive: "डिजिटल अभिलेख",
+    heritage: "संस्कृति",
+    culture: "रीतिथिति र चाडपर्व",
+    songs: "गीत र नाच",
+    archive: "गाउँको सँगालो",
     team: "हाम्रो टोली",
     contributors: "हाम्रा योगदानकर्ता",
 

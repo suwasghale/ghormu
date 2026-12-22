@@ -45,7 +45,7 @@ export default async function SupportPage({ params }: PageProps) {
       />
 
       {/* Why */}
-      <Section labelledBy="why-title" className="py-24 sm:py-32">
+      <Section labelledBy="why-title" className="py-16 sm:py-24">
         <div className="grid items-center gap-12 lg:grid-cols-[6fr_5fr] lg:gap-20">
           <div className="max-w-xl">
             <h2 id="why-title" className={headingClass}>
@@ -81,7 +81,7 @@ export default async function SupportPage({ params }: PageProps) {
           <ul className="mt-10 grid gap-4 md:grid-cols-2">
             {needs.map((project) => (
               <li key={project.id} className="rounded-2xl bg-background p-6 ring-1 ring-border sm:p-8">
-                <p className="text-sm font-semibold text-earth">{updates[locale].development.stages[project.stage]}</p>
+                <p className="text-sm font-semibold text-laliguras">{updates[locale].development.stages[project.stage]}</p>
                 <h3 className="mt-2 font-display text-xl font-semibold text-balance">{project.title}</h3>
                 {project.summary && <p className="mt-2 line-clamp-3 leading-relaxed text-muted-foreground">{project.summary}</p>}
                 <div className="mt-5 flex flex-wrap gap-x-8 gap-y-2 text-sm">
@@ -109,7 +109,7 @@ export default async function SupportPage({ params }: PageProps) {
       </Section>
 
       {/* Ways to help */}
-      <Section labelledBy="ways-title" className="py-24 sm:py-32">
+      <Section labelledBy="ways-title" className="py-16 sm:py-24">
         <h2 id="ways-title" className={`${headingClass} `}>
           {t.ways.title}
         </h2>
@@ -129,13 +129,13 @@ export default async function SupportPage({ params }: PageProps) {
 
       {/* Promise and form */}
       <section aria-labelledby="form-title" className="bg-ink py-24 text-ink-foreground sm:py-32">
-        <div className="mx-auto grid max-w-6xl gap-14 px-4 sm:px-6 lg:grid-cols-[5fr_6fr] lg:gap-20">
+        <div className="mx-auto grid max-w-7xl gap-14 px-4 sm:px-8 lg:grid-cols-[5fr_6fr] lg:gap-20">
           <div >
             <h2 className={headingClass}>{t.promises.title}</h2>
             <ul className="mt-8 flex flex-col gap-5">
               {t.promises.items.map((promise) => (
                 <li key={promise} className="flex items-start gap-4 text-lg leading-relaxed text-ink-foreground/85">
-                  <Check aria-hidden="true" className="mt-1.5 size-5 shrink-0 text-earth" />
+                  <Check aria-hidden="true" className="mt-1.5 size-5 shrink-0 text-laliguras" />
                   {promise}
                 </li>
               ))}

@@ -40,7 +40,7 @@ export default async function AttractionsPage({ params }: PageProps) {
           <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {t.attractions.places.map((place) => (
               <li key={place.name} className="rounded-xl border border-border p-6">
-                <Mountain aria-hidden="true" className="size-6 text-earth" />
+                <Mountain aria-hidden="true" className="size-6 text-laliguras" />
                 <p className="mt-4 text-sm font-semibold text-brand">{place.kind}</p>
                 <h2 className="mt-1 font-display text-xl font-semibold">{place.name}</h2>
                 <p className="mt-2 leading-relaxed text-muted-foreground">{place.body}</p>

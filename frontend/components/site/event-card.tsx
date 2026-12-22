@@ -31,8 +31,8 @@ export function EventCard({
       <div
         aria-hidden="true"
         className={cn(
-          "flex shrink-0 flex-col items-center justify-center overflow-hidden rounded-2xl text-center",
-          compact ? "w-14 bg-muted py-2" : "w-20 bg-brand text-brand-foreground",
+          "flex shrink-0 flex-col items-center justify-center overflow-hidden rounded-lg text-center",
+          compact ? "w-14 bg-brand-muted py-2" : "w-20 bg-brand text-brand-foreground",
         )}
       >
         <span className={cn("text-xs font-semibold", compact ? "text-muted-foreground" : "text-brand-foreground/80")}>
@@ -45,7 +45,8 @@ export function EventCard({
       </div>
       <div className="min-w-0 flex-1">
         <p className="text-sm text-muted-foreground">
-          <span className="font-semibold text-earth">{categoryLabel}</span> · <time dateTime={event.starts_on}>{eventDates(locale, event)}</time>
+          <span className="mr-3 font-semibold text-laliguras">{categoryLabel}</span>
+          <time dateTime={event.starts_on}>{eventDates(locale, event)}</time>
         </p>
         <h3 className={cn("mt-1 font-display font-semibold text-balance", compact ? "text-lg" : "text-xl")}>{event.title}</h3>
         {event.location && (

@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { ArrowRight, Heart } from "lucide-react"
+import { Heart } from "lucide-react"
 
 import { footerColumns, type NavLink } from "@/config/navigation"
 import type { Dictionary } from "@/lib/i18n"
@@ -25,20 +25,19 @@ function formatYear(locale: Locale, year: number): string {
 export function SiteFooter({ locale, dict }: { locale: Locale; dict: Dictionary }) {
   return (
     <footer className="bg-ink text-ink-foreground">
-      <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="flex flex-col gap-8 border-b border-ink-foreground/10 py-14 sm:py-20 lg:flex-row lg:items-end lg:justify-between">
+      <div className="mx-auto max-w-7xl px-4 sm:px-8">
+        <div className="flex flex-col gap-8 border-b border-ink-foreground/10 py-12 sm:py-16 lg:flex-row lg:items-end lg:justify-between">
           <p className="max-w-xl font-display text-2xl leading-snug font-semibold text-balance sm:text-3xl">{dict.footer.closing}</p>
           <div className="flex shrink-0 flex-wrap gap-3">
             <Link
               href={localizePath(locale, "/contact")}
-              className="inline-flex h-12 items-center gap-2 rounded-sm border border-ink-foreground/30 px-6 font-semibold transition-colors hover:border-earth-bright hover:text-earth-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-earth-bright"
+              className="inline-flex h-12 items-center gap-2 rounded-md border border-ink-foreground/30 px-6 font-semibold transition-colors hover:border-marigold hover:text-marigold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marigold"
             >
               {dict.nav.contactUs}
-              <ArrowRight aria-hidden="true" className="size-4" />
             </Link>
             <Link
               href={localizePath(locale, "/support")}
-              className="inline-flex h-12 items-center gap-2 rounded-sm bg-earth px-6 font-semibold text-white transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-earth-bright"
+              className="inline-flex h-12 items-center gap-2 rounded-md bg-marigold px-6 font-semibold text-ink transition hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marigold"
             >
               <Heart aria-hidden="true" className="size-4" />
               {dict.header.support}
@@ -51,17 +50,17 @@ export function SiteFooter({ locale, dict }: { locale: Locale; dict: Dictionary 
             <Link
               href={localizePath(locale, "/")}
               aria-label={dict.header.homeLink}
-              className="inline-flex items-center gap-2.5 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-earth-bright"
+              className="inline-flex items-center gap-2.5 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-marigold"
             >
               <LogoMark size={56} />
-              {locale !== "ne" && <span className="font-display text-xl font-bold">{dict.site.name}</span>}
+              <span className="font-display text-xl font-bold">{dict.site.name}</span>
             </Link>
             <p className="mt-4 text-[0.95rem] leading-relaxed text-ink-foreground/65">{dict.site.tagline}</p>
           </div>
 
           {footerColumns.map((column) => (
             <nav key={column.key} aria-labelledby={`footer-${column.key}`}>
-              <h2 id={`footer-${column.key}`} className="text-sm font-semibold text-ink-foreground">
+              <h2 id={`footer-${column.key}`} className="text-base font-semibold text-ink-foreground">
                 {dict.footer[column.key]}
               </h2>
               <ul className="mt-4 flex flex-col gap-2.5">
@@ -69,7 +68,7 @@ export function SiteFooter({ locale, dict }: { locale: Locale; dict: Dictionary 
                   <li key={link.key}>
                     <Link
                       href={hrefFor(locale, link)}
-                      className="text-[0.95rem] text-ink-foreground/65 transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-earth-bright"
+                      className="text-[0.95rem] text-ink-foreground/65 transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marigold"
                     >
                       {dict.nav[link.key]}
                     </Link>
@@ -85,7 +84,7 @@ export function SiteFooter({ locale, dict }: { locale: Locale; dict: Dictionary 
           <LanguageSwitcher
             locale={locale}
             label={dict.header.switchLanguage}
-            className="border-ink-foreground/20 text-ink-foreground hover:border-earth-bright hover:text-earth-bright focus-visible:outline-earth-bright"
+            className="border-ink-foreground/20 text-ink-foreground hover:border-marigold hover:text-marigold focus-visible:outline-marigold"
           />
         </div>
       </div>

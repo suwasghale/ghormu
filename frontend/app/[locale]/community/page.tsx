@@ -68,7 +68,7 @@ export default async function CommunityPage({ params }: PageProps) {
 
       {/* The portal */}
       <section aria-labelledby="portal-title" className="relative isolate overflow-hidden bg-ink text-ink-foreground">
-        <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6 sm:py-28">
+        <div className="mx-auto max-w-7xl px-4 py-14 sm:px-8 sm:py-20">
           <SectionHeader id="portal-title" tone="ink" title={t.overview.portalTitle} lead={t.overview.portalLead} />
           <ul className="mt-12 grid gap-px overflow-hidden rounded-xl bg-ink-foreground/10 sm:grid-cols-2 lg:grid-cols-4">
             {t.overview.features.map((feature) => (

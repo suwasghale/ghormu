@@ -38,7 +38,7 @@ export default async function HistoryPage({ params }: PageProps) {
       <PageHero
         photo={{ photo: photos.ploughing, locale }}
         crumbs={crumbs(locale, [
-          [dict.nav.about, "/about"],
+          [dict.nav.heritage, "/about/culture"],
           [t.history.title, "/about/history"],
         ])}
         breadcrumbLabel={dict.header.breadcrumb}
@@ -64,8 +64,8 @@ export default async function HistoryPage({ params }: PageProps) {
             <ol className="mt-8 border-l-2 border-brand/20">
               {t.history.timeline.map((entry) => (
                 <li key={entry.title} className="relative pb-10 pl-8 last:pb-0">
-                  <span aria-hidden="true" className="absolute top-1.5 -left-[7px] size-3 rounded-full bg-earth ring-4 ring-background" />
-                  <p className="text-sm font-semibold text-earth">{entry.when}</p>
+                  <span aria-hidden="true" className="absolute top-1.5 -left-[7px] size-3 rounded-full bg-laliguras ring-4 ring-background" />
+                  <p className="text-sm font-semibold text-laliguras">{entry.when}</p>
                   <h3 className="mt-1 font-display text-xl font-semibold">{entry.title}</h3>
                   <p className="mt-2 leading-relaxed text-muted-foreground">{entry.body}</p>
                 </li>
@@ -111,7 +111,7 @@ export default async function HistoryPage({ params }: PageProps) {
                   <div className="aspect-[4/3] overflow-hidden rounded-2xl">
                     <ContentImage src={item.image_url} alt={item.title} className="h-full w-full transition duration-700 group-hover:scale-[1.03]" />
                   </div>
-                  <p className="mt-3 text-sm text-earth">{itemDate(locale, item)}</p>
+                  <p className="mt-3 text-sm text-laliguras">{itemDate(locale, item)}</p>
                   <p className="font-display text-lg font-semibold group-hover:text-brand">{item.title}</p>
                 </Link>
               </li>

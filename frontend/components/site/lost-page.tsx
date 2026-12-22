@@ -45,7 +45,7 @@ export function LostPage({
         </div>
 
         <div>
-          <p className="text-sm font-semibold tracking-wide text-earth">{code}</p>
+          <p className="text-sm font-semibold tracking-wide text-laliguras">{code}</p>
           <h1 className="mt-3 font-display text-4xl leading-tight font-semibold tracking-tight text-balance sm:text-5xl">{title}</h1>
           <p className="mt-5 max-w-lg text-lg leading-relaxed text-muted-foreground">{body}</p>
           {children}
