@@ -42,6 +42,7 @@ const ne = {
     map: "३D नक्सा",
     gallery: "तस्बिर संग्रह",
     experiences: "स्थानीय अनुभव",
+    transport: "बस र जिप",
     travelGuide: "यात्रा निर्देशिका",
 
     community: "समुदाय",

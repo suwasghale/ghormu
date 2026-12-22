@@ -67,14 +67,13 @@ export default bilingual({
     route: {
       title: "कसरी पुग्ने",
       steps: [] as { title: string; body: string }[],
-      pending: "बस, जीप, भाडा र बाटोको विस्तृत विवरण छिट्टै थपिनेछ। अहिलेलाई यात्रा अघि हामीलाई वा स्थानीयलाई सम्पर्क गरेर ताजा जानकारी लिनुहोस्।",
+      schedule: "घोर्मु जाने र फर्कने गाडीको समय, भाडा र चढ्ने ठाउँ हेर्नुहोस्।",
       tipsTitle: "बाटोमा ध्यान दिनुपर्ने कुरा",
       tips: [
         "बिहानै यात्रा सुरु गर्नुहोस्; पहाडी बाटोमा अनुमानभन्दा बढी समय लाग्न सक्छ।",
         "वर्षायाममा पहिरोले बाटो अवरुद्ध हुन सक्छ; हिँड्नुअघि अवस्था बुझ्नुहोस्।",
         "सवारी साधन र फर्किने व्यवस्था पहिल्यै मिलाउनुहोस्।",
       ],
-      contact: "हामीलाई सम्पर्क गर्नुहोस्",
     },
 
     pack: {
@@ -182,14 +181,13 @@ export default bilingual({
     route: {
       title: "Getting there",
       steps: [] as { title: string; body: string }[],
-      pending: "Details on buses, jeeps, fares and the route will be added soon. Until then, contact us or locals before you travel for current information.",
+      schedule: "Check departure times, fares and boarding points for both directions.",
       tipsTitle: "Things to keep in mind on the way",
       tips: [
         "Start early; hill roads can take longer than expected.",
         "Landslides can block roads in the monsoon; check conditions before you leave.",
         "Arrange your transport and return trip in advance.",
       ],
-      contact: "Contact us",
     },
 
     pack: {

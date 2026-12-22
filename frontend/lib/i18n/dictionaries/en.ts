@@ -38,6 +38,7 @@ const en: Dictionary = {
     map: "3D map",
     gallery: "Photographs",
     experiences: "Local experiences",
+    transport: "Buses and jeeps",
     travelGuide: "Travel guide",
 
     community: "Community",

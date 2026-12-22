@@ -118,15 +118,12 @@ export default async function TravelGuidePage({ params }: PageProps) {
                   </li>
                 ))}
               </ol>
-            ) : (
-              <div className="mt-8 rounded-2xl bg-background p-6 ring-1 ring-border">
-                <p className="leading-relaxed text-muted-foreground">{t.route.pending}</p>
-                <Link href={localizePath(locale, "/contact")} className="mt-4 inline-flex items-center gap-2 font-semibold text-brand hover:underline">
-                  {t.route.contact}
-                  <ArrowUpRight aria-hidden="true" className="size-4" />
-                </Link>
-              </div>
-            )}
+            ) : null}
+            <p className="mt-5 leading-relaxed text-muted-foreground">{t.route.schedule}</p>
+            <Link href={localizePath(locale, "/explore/transport")} className="mt-4 inline-flex items-center gap-2 font-semibold text-brand hover:underline">
+              {dict.nav.transport}
+              <ArrowUpRight aria-hidden="true" className="size-4" />
+            </Link>
           </div>
           <div className="lg:pt-16">
             <h3 className="font-display text-xl font-semibold">{t.route.tipsTitle}</h3>

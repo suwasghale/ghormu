@@ -33,6 +33,7 @@ export default async function TodayPage({ params }: Props) {
         <VillageReports locale={locale} />
         <aside className="flex flex-col items-start gap-5 border-t border-border pt-5 font-medium text-brand underline underline-offset-4">
           <Link href={localizePath(locale, "/contact/emergency")}>{nav.emergency}</Link>
+          <Link href={localizePath(locale, "/explore/transport")}>{nav.transport}</Link>
           <Link href={localizePath(locale, "/explore/travel-guide")}>{nav.travelGuide}</Link>
           <Link href={localizePath(locale, "/updates/announcements")}>{nav.announcements}</Link>
           <Link href={localizePath(locale, "/contact/feedback")}>{nav.feedback}</Link>

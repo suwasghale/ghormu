@@ -16,6 +16,7 @@ from apps.public_content.models import (
     MapPlace,
     Post,
     Project,
+    TransportService,
     VillageUpdate,
 )
 
@@ -96,3 +97,64 @@ class VillageUpdateAdmin(admin.ModelAdmin):
         if hasattr(response, "render"):
             response.render()
         return response
+
+
+class TransportForm(forms.ModelForm):
+    weekdays = forms.MultipleChoiceField(
+        choices=[
+            (str(i), name)
+            for i, name in enumerate(("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"))
+        ],
+        widget=forms.CheckboxSelectMultiple,
+    )
+
+    class Meta:
+        model = TransportService
+        fields = (
+            "operator",
+            "vehicle",
+            "direction",
+            "stop_ne",
+            "stop_en",
+            "pickup_ne",
+            "pickup_en",
+            "departure",
+            "weekdays",
+            "fare_npr",
+            "phone",
+            "phone_consent",
+            "verified_on",
+            "published",
+        )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.initial["weekdays"] = list(self.instance.weekdays)
+        if self.instance.pk:
+            # A replacement contact or operator needs a fresh confirmation.
+            self.initial["phone_consent"] = False
+            self.fields[
+                "phone_consent"
+            ].help_text = (
+                "Confirm permission again on every save to keep this number public."
+            )
+
+    def clean_weekdays(self):
+        return "".join(sorted(set(self.cleaned_data["weekdays"])))
+
+
+@admin.register(TransportService)
+class TransportServiceAdmin(admin.ModelAdmin):
+    form = TransportForm
+    list_display = (
+        "operator",
+        "direction",
+        "stop_ne",
+        "vehicle",
+        "departure",
+        "fare_npr",
+        "verified_on",
+        "published",
+    )
+    list_filter = ("direction", "vehicle", "published")
+    search_fields = ("operator", "stop_ne", "stop_en")

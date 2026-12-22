@@ -19,6 +19,12 @@ Open `/ne/today` or `/en/today`. In `/django-admin/`, staff with Village update 
 
 The homepage and travel guide show road and transport reports. The full page adds water, electricity, mobile signal and the weather forecast. Visible pages refresh every two minutes. When offline, the site withholds live reports until it reconnects.
 
+## Buses and jeeps
+
+Open /ne/explore/transport or /en/explore/transport. In Django admin, add one Transport service per departure and direction. Enter the other endpoint, boarding point, operating days and operator. Use Nepal time and the one-way fare per seat in NPR. Leave the time or fare blank if unconfirmed. Keep private numbers out of public text. Confirm permission again on each save to display a phone number.
+
+Tick Published only after checking with the operator. Listings expire after 30 Nepal calendar days including the verification date. Clear Published to withdraw one sooner. For temporary disruptions, also post a transport report in Ghormu Today.
+
 ## Start here
 
 Install Docker Desktop with Linux containers and Python 3.14, then run from this directory:

@@ -6,8 +6,10 @@ from django.urls import path
 
 from apps.public_content.api import admin_views, people, views
 from apps.public_content.today import TodayView
+from apps.public_content.transport import TransportView
 
 public_urlpatterns = [
+    path("transport/", TransportView.as_view(), name="transport"),
     path("today/", TodayView.as_view(), name="today"),
     path("posts/", views.PostListAPIView.as_view(), name="post-list"),
     path("posts/<slug:slug>/", views.PostDetailAPIView.as_view(), name="post-detail"),

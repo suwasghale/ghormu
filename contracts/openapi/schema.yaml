@@ -2755,6 +2755,22 @@ paths:
               schema:
                 $ref: '#/components/schemas/TodayResponse'
           description: ''
+  /api/v1/content/transport/:
+    get:
+      operationId: content_transport_retrieve
+      description: Published bus and jeep schedules verified in the last 30 Nepal
+        calendar days.
+      tags:
+      - content
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransportResponse'
+          description: ''
 components:
   schemas:
     Address:
@@ -6459,6 +6475,106 @@ components:
         * `water` - Water
         * `power` - Electricity
         * `network` - Mobile network
+    DirectionEnum:
+      enum:
+      - to
+      - from
+      type: string
+      description: |-
+        * `to` - To Ghormu
+        * `from` - From Ghormu
+    TransportDirectory:
+      type: object
+      properties:
+        services:
+          type: array
+          items:
+            $ref: '#/components/schemas/TransportService'
+      required:
+      - services
+    TransportResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/TransportDirectory'
+      required:
+      - data
+      - message
+      - success
+    TransportService:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        vehicle:
+          $ref: '#/components/schemas/VehicleEnum'
+        direction:
+          $ref: '#/components/schemas/DirectionEnum'
+        operator:
+          type: string
+          maxLength: 100
+        stop_ne:
+          type: string
+          title: Other endpoint (Nepali)
+          maxLength: 120
+        stop_en:
+          type: string
+          title: Other endpoint (English)
+          maxLength: 120
+        pickup_ne:
+          type: string
+          title: Boarding point (Nepali)
+          maxLength: 160
+        pickup_en:
+          type: string
+          title: Boarding point (English)
+          maxLength: 160
+        departure:
+          type: string
+          format: time
+          nullable: true
+          description: Nepal time. Leave blank for flexible departures.
+        weekdays:
+          type: string
+          pattern: ^[0-6]+$
+          maxLength: 7
+        fare_npr:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+          description: One-way fare per seat in NPR. Leave blank if unknown.
+        verified_on:
+          type: string
+          format: date
+          description: Date confirmed with the operator. Published for 30 days including
+            this day.
+        phone:
+          type: string
+          readOnly: true
+      required:
+      - direction
+      - id
+      - operator
+      - phone
+      - pickup_ne
+      - stop_ne
+      - vehicle
+      - verified_on
+    VehicleEnum:
+      enum:
+      - bus
+      - jeep
+      type: string
+      description: |-
+        * `bus` - Bus
+        * `jeep` - Jeep
   securitySchemes:
     jwtAuth:
       type: http

@@ -19,10 +19,12 @@ import re
 import uuid
 from datetime import timedelta
 from urllib.parse import parse_qs, urlsplit
+from zoneinfo import ZoneInfo
 
 from django.core.exceptions import ValidationError
-from django.core.validators import MaxValueValidator, MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
+from django.utils import timezone
 from django.utils.text import slugify
 
 from apps.public_content.choices import (
@@ -952,3 +954,79 @@ class VillageUpdate(models.Model):
     @property
     def expires_at(self):
         return self.checked_at + timedelta(hours=self.valid_hours)
+
+
+def nepal_today():
+    return timezone.localdate(timezone=ZoneInfo("Asia/Kathmandu"))
+
+
+class TransportService(models.Model):
+    """One recurring departure in one direction. Times are Nepal wall time."""
+
+    class Direction(models.TextChoices):
+        TO = "to", "To Ghormu"
+        FROM = "from", "From Ghormu"
+
+    class Vehicle(models.TextChoices):
+        BUS = "bus", "Bus"
+        JEEP = "jeep", "Jeep"
+
+    operator = models.CharField(max_length=100)
+    vehicle = models.CharField(max_length=5, choices=Vehicle)
+    direction = models.CharField(max_length=4, choices=Direction)
+    stop_ne = models.CharField("Other endpoint (Nepali)", max_length=120)
+    stop_en = models.CharField("Other endpoint (English)", max_length=120, blank=True)
+    pickup_ne = models.CharField("Boarding point (Nepali)", max_length=160)
+    pickup_en = models.CharField("Boarding point (English)", max_length=160, blank=True)
+    departure = models.TimeField(
+        blank=True,
+        null=True,
+        help_text="Nepal time. Leave blank for flexible departures.",
+    )
+    weekdays = models.CharField(
+        max_length=7, default="0123456", validators=[RegexValidator(r"^[0-6]+\Z")]
+    )
+    fare_npr = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text="One-way fare per seat in NPR. Leave blank if unknown.",
+    )
+    phone = models.CharField(
+        blank=True,
+        max_length=16,
+        validators=[
+            RegexValidator(
+                r"^\+?[0-9]{7,15}\Z", "Use digits with an optional leading +."
+            )
+        ],
+    )
+    phone_consent = models.BooleanField(
+        default=False, help_text="Operator authorizes publication of this number."
+    )
+    verified_on = models.DateField(
+        help_text=(
+            "Date confirmed with the operator. "
+            "Published for 30 days including this day."
+        )
+    )
+    published = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = (
+            "direction",
+            models.F("departure").asc(nulls_last=True),
+            "operator",
+            "pk",
+        )
+
+    def __str__(self):
+        return f"{self.operator} · {self.get_direction_display()} · {self.stop_ne}"
+
+    def clean(self):
+        super().clean()
+        if self.verified_on and self.verified_on > nepal_today():
+            raise ValidationError({"verified_on": "Choose today or an earlier date."})
+        if self.phone_consent and not self.phone:
+            raise ValidationError(
+                {"phone": "Enter the approved number or clear consent."}
+            )
