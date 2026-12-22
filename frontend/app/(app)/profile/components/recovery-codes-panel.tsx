@@ -81,7 +81,7 @@ export default function RecoveryCodesPanel({
         <button
           type="button"
           onClick={handleCopy}
-          className="inline-flex items-center gap-2 rounded-xl border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:border-black hover:text-black"
+          className="inline-flex items-center gap-2 rounded-xl border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:border-brand hover:text-brand"
         >
           {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
           {copied ? "Copied" : "Copy"}
@@ -90,7 +90,7 @@ export default function RecoveryCodesPanel({
         <button
           type="button"
           onClick={handleDownload}
-          className="inline-flex items-center gap-2 rounded-xl border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:border-black hover:text-black"
+          className="inline-flex items-center gap-2 rounded-xl border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:border-brand hover:text-brand"
         >
           <Download className="h-4 w-4" />
           Download
@@ -102,7 +102,7 @@ export default function RecoveryCodesPanel({
           type="checkbox"
           checked={saved}
           onChange={(event) => setSaved(event.target.checked)}
-          className="h-4 w-4 rounded border-gray-300 accent-black"
+          className="h-4 w-4 rounded border-gray-300 accent-brand"
         />
         I have saved my recovery codes
       </label>
@@ -112,7 +112,7 @@ export default function RecoveryCodesPanel({
           type="button"
           disabled={!saved}
           onClick={onDone}
-          className="rounded-xl bg-black px-6 py-3 font-medium text-white transition hover:bg-gray-900 disabled:cursor-not-allowed disabled:opacity-60"
+          className="rounded-xl bg-brand px-6 py-3 font-medium text-white transition hover:bg-ink disabled:cursor-not-allowed disabled:opacity-60"
         >
           Done
         </button>

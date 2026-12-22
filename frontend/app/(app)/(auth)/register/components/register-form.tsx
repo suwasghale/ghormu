@@ -1,392 +1,97 @@
 "use client"
 
-// ============================================================================
-// Register Form
-// ============================================================================
-
 import { useState } from "react"
-import Link from "next/link"
-import { useRouter } from "next/navigation"
+import { Loader2 } from "lucide-react"
 
+import { AuthHeading, AuthSwitch, FormAlert, inputClass, labelClass, primaryClass } from "@/components/auth/auth-ui"
+import { CheckEmail } from "@/components/auth/check-email"
 import SocialSignIn from "@/components/auth/social-sign-in"
-import { site } from "@/config/site"
 import { register } from "@/lib/api/auth/register"
-import { ApiError } from "@/lib/api/client"
-
-import { PasswordField } from "./password-field"
-import { PasswordStrength } from "./password-strength"
-import { PasswordRules } from "./password-rules"
-import { FormAlert } from "./form-alert"
+import { apiErrorMessage } from "@/lib/api/errors"
 
 import { usePasswordStrength } from "../hooks/use-password-strength"
+import { PasswordField } from "./password-field"
+import { PasswordRules } from "./password-rules"
 
-interface RegisterFormData {
-  first_name: string
-  last_name: string
-  email: string
-  password: string
-  password_confirm: string
-}
-
-const INITIAL_FORM: RegisterFormData = {
-  first_name: "",
-  last_name: "",
-  email: "",
-  password: "",
-  password_confirm: "",
-}
+const EMPTY = { first_name: "", last_name: "", email: "", password: "", password_confirm: "" }
 
 export function RegisterForm() {
-  const router = useRouter()
+  const [form, setForm] = useState(EMPTY)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState("")
+  const [created, setCreated] = useState(false)
 
-  // ============================================================
-  // State
-  // ============================================================
+  const { requirements, mismatch, canSubmit } = usePasswordStrength(form.password, form.password_confirm)
 
-  const [form, setForm] =
-    useState<RegisterFormData>(INITIAL_FORM)
-
-  const [loading, setLoading] =
-    useState(false)
-
-  const [error, setError] =
-    useState("")
-
-  const [success, setSuccess] =
-    useState("")
-
-  // ============================================================
-  // Password Hook
-  // ============================================================
-
-  const {
-    strength,
-    requirements,
-    canSubmit,
-  } = usePasswordStrength(form.password, form.password_confirm)
-
-  // ============================================================
-  // Derived Values
-  // ============================================================
-
-  const passwordsMatch =
-    form.password_confirm.length > 0 &&
-    form.password ===
-      form.password_confirm
-
-  const showMismatch =
-    form.password_confirm.length > 0 &&
-    !passwordsMatch
-
-  const showStrength =
-    form.password.length > 0
-
-  const formCanSubmit =
-    canSubmit && passwordsMatch
-
-  // ============================================================
-  // Handlers
-  // ============================================================
-
-  function updateField(
-    key: keyof RegisterFormData,
-    value: string,
-  ) {
-    setForm((previous) => ({
-      ...previous,
-      [key]: value,
-    }))
-
-    if (error) {
-      setError("")
-    }
+  function update(key: keyof typeof EMPTY, value: string) {
+    setForm((previous) => ({ ...previous, [key]: value }))
+    setError("")
   }
 
-  async function handleSubmit(
-    event: React.FormEvent<HTMLFormElement>,
-  ) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (loading) return
 
     setError("")
-    setSuccess("")
-
-    if (!passwordsMatch) {
-      setError("Passwords do not match.")
-      return
-    }
-
     setLoading(true)
 
     try {
-      const response =
-        await register(form)
-
-      setSuccess(response.message)
-
-      setTimeout(() => {
-        router.replace("/login")
-      }, 2000)
-    } catch (error) {
-      if (error instanceof ApiError) {
-        setError(
-          (error.data as {
-            message?: string
-          })?.message ??
-            "Registration failed.",
-        )
-      } else {
-        setError(
-          "Registration failed.",
-        )
-      }
+      await register(form)
+      // Passwords do not need to stay in memory once the account exists.
+      setForm({ ...EMPTY, email: form.email })
+      setCreated(true)
+    } catch (caught) {
+      setError(apiErrorMessage(caught, "The account could not be created. Check your connection and try again."))
     } finally {
       setLoading(false)
     }
   }
 
-  // ============================================================
-  // JSX
-  // ============================================================
+  if (created) return <CheckEmail email={form.email} />
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="w-full max-w-lg space-y-6 rounded-2xl border border-gray-200 bg-white p-8 shadow-lg"
-    >
-      {/* ====================================================== */}
-      {/* Header */}
-      {/* ====================================================== */}
-
-      <div className="space-y-2 text-center">
-        <h1 className="text-3xl font-bold">
-          Create Account
-        </h1>
-
-        <p className="text-sm text-gray-500">
-          Join {site.name} today
-        </p>
-      </div>
+    <form onSubmit={handleSubmit} aria-busy={loading} className="space-y-6">
+      <AuthHeading title="खाता खोल्नुहोस्">Create your Ghormu account.</AuthHeading>
 
       <SocialSignIn dividerLabel="or sign up with email" />
 
-      {/* ====================================================== */}
-      {/* Alerts */}
-      {/* ====================================================== */}
-
-      <FormAlert
-        variant="error"
-        message={error}
-      />
-
-      <FormAlert
-        variant="success"
-        message={success}
-      />
-
-      {/* ====================================================== */}
-      {/* Name */}
-      {/* ====================================================== */}
-
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid gap-6 sm:grid-cols-2 sm:gap-4">
         <div>
-          <label
-            htmlFor="first_name"
-            className="mb-2 block text-sm font-medium text-gray-700"
-          >
-            First Name
+          <label htmlFor="first_name" className={labelClass}>
+            First name
           </label>
-
-          <input
-            id="first_name"
-            type="text"
-            autoComplete="given-name"
-            required
-            value={form.first_name}
-            onChange={(event) =>
-              updateField(
-                "first_name",
-                event.target.value,
-              )
-            }
-            className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none transition focus:border-black focus:ring-2 focus:ring-black/10"
-          />
+          <input id="first_name" type="text" autoComplete="given-name" required value={form.first_name} onChange={(event) => update("first_name", event.target.value)} className={inputClass} />
         </div>
-
         <div>
-          <label
-            htmlFor="last_name"
-            className="mb-2 block text-sm font-medium text-gray-700"
-          >
-            Last Name
+          <label htmlFor="last_name" className={labelClass}>
+            Last name
           </label>
-
-          <input
-            id="last_name"
-            type="text"
-            autoComplete="family-name"
-            required
-            value={form.last_name}
-            onChange={(event) =>
-              updateField(
-                "last_name",
-                event.target.value,
-              )
-            }
-            className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none transition focus:border-black focus:ring-2 focus:ring-black/10"
-          />
+          <input id="last_name" type="text" autoComplete="family-name" required value={form.last_name} onChange={(event) => update("last_name", event.target.value)} className={inputClass} />
         </div>
       </div>
-
-      {/* ====================================================== */}
-      {/* Email */}
-      {/* ====================================================== */}
 
       <div>
-        <label
-          htmlFor="email"
-          className="mb-2 block text-sm font-medium text-gray-700"
-        >
+        <label htmlFor="email" className={labelClass}>
           Email
         </label>
-
-        <input
-          id="email"
-          type="email"
-          autoComplete="email"
-          required
-          value={form.email}
-          onChange={(event) =>
-            updateField(
-              "email",
-              event.target.value,
-            )
-          }
-          className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none transition focus:border-black focus:ring-2 focus:ring-black/10"
-        />
+        <input id="email" type="email" autoComplete="email" required value={form.email} onChange={(event) => update("email", event.target.value)} className={inputClass} />
       </div>
 
-            {/* ====================================================== */}
-      {/* Password */}
-      {/* ====================================================== */}
+      <div className="space-y-3">
+        <PasswordField id="password" label="Password" value={form.password} onChange={(value) => update("password", value)} required />
+        <PasswordRules requirements={requirements} />
+      </div>
 
-      <PasswordField
-        id="password"
-        label="Password"
-        value={form.password}
-        onChange={(value) =>
-          updateField("password", value)
-        }
-        autoComplete="new-password"
-        required
-      />
+      <PasswordField id="password_confirm" label="Password again" value={form.password_confirm} onChange={(value) => update("password_confirm", value)} required error={mismatch} />
 
-      {/* ====================================================== */}
-      {/* Password Strength */}
-      {/* ====================================================== */}
+      <FormAlert variant="error" message={error} />
 
-      <PasswordStrength
-        strength={strength}
-        visible={showStrength}
-      />
-
-      {/* ====================================================== */}
-      {/* Password Rules */}
-      {/* ====================================================== */}
-
-      <PasswordRules
-        requirements={requirements}
-        visible={showStrength}
-      />
-
-      {/* ====================================================== */}
-      {/* Confirm Password */}
-      {/* ====================================================== */}
-
-      <PasswordField
-        id="password_confirm"
-        label="Confirm Password"
-        value={form.password_confirm}
-        onChange={(value) =>
-          updateField(
-            "password_confirm",
-            value,
-          )
-        }
-        autoComplete="new-password"
-        required
-        error={showMismatch}
-      />
-
-      {/* ====================================================== */}
-      {/* Password Match Alert */}
-      {/* ====================================================== */}
-
-      {showMismatch && (
-        <FormAlert
-          variant="warning"
-          message="Passwords do not match."
-        />
-      )}
-
-      {passwordsMatch && (
-        <FormAlert
-          variant="success"
-          message="Passwords match."
-        />
-      )}
-
-      {/* ====================================================== */}
-      {/* Submit */}
-      {/* ====================================================== */}
-
-      <button
-        type="submit"
-        disabled={
-          loading || !formCanSubmit
-        }
-        className="
-          w-full
-          rounded-lg
-          bg-black
-          py-3
-
-          font-medium
-          text-white
-
-          transition-colors
-
-          hover:bg-gray-900
-
-          disabled:cursor-not-allowed
-          disabled:opacity-50
-        "
-      >
-        {loading
-          ? "Creating account..."
-          : "Create Account"}
+      <button type="submit" disabled={loading || !canSubmit} className={primaryClass}>
+        {loading && <Loader2 aria-hidden="true" className="size-4 animate-spin" />}
+        {loading ? "Creating account..." : "Create account"}
       </button>
 
-      {/* ====================================================== */}
-      {/* Footer */}
-      {/* ====================================================== */}
-
-      <p className="text-center text-sm text-gray-600">
-        Already have an account?{" "}
-
-        <Link
-          href="/login"
-          className="
-            font-semibold
-            text-black
-
-            transition-colors
-
-            hover:underline
-          "
-        >
-          Sign In
-        </Link>
-      </p>
+      <AuthSwitch question="Already have an account?" href="/login" label="Sign in" />
     </form>
   )
 }

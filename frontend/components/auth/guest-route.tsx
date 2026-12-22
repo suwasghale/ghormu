@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation"
 
 import { useAuthStore } from "@/store/auth-store"
 
-import FullScreenLoader from "@/components/common/full-screen-loader"
 import { getDefaultRedirect } from "@/lib/auth/redirect"
 
 type GuestRouteProps = {
@@ -39,15 +38,8 @@ export default function GuestRoute({
     router,
   ])
 
-  if (isLoading) {
-    return (
-      <FullScreenLoader
-        title="Checking authentication"
-        description="Please wait while we verify your session."
-      />
-    )
-  }
-
+  // The form shows at once, without waiting for the session check: almost
+  // everyone here is signed out, and the few who are not are sent on.
   if (isAuthenticated) {
     return null
   }

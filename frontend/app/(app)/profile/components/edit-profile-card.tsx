@@ -14,7 +14,7 @@ export default function EditProfileCard() {
 
   if (isLoading) {
     return (
-      <section className="rounded-3xl border border-gray-200 bg-white p-8 shadow-sm">
+      <section className="rounded-2xl border border-gray-200 bg-white p-8 shadow-sm">
         <p className="text-sm text-gray-500">
           Loading profile...
         </p>
@@ -24,7 +24,7 @@ export default function EditProfileCard() {
 
   if (isError) {
     return (
-      <section className="rounded-3xl border border-red-200 bg-red-50 p-8 shadow-sm">
+      <section className="rounded-2xl border border-red-200 bg-red-50 p-8 shadow-sm">
         <p className="text-sm text-red-600">
           {error instanceof Error
             ? error.message
@@ -37,7 +37,7 @@ export default function EditProfileCard() {
   if (!user) return null
 
   return (
-    <section className="rounded-3xl border border-gray-200 bg-white p-8 shadow-sm">
+    <section className="rounded-2xl border border-gray-200 bg-white p-8 shadow-sm">
       <div className="mb-8">
         <h2 className="text-xl font-bold">
           Edit Profile

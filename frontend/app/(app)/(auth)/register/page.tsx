@@ -1,13 +1,15 @@
-import { RegisterForm } from "./components/register-form"
+import type { Metadata } from "next"
+
 import GuestRoute from "@/components/auth/guest-route"
 
-export default function RegisterPage() {
+import { RegisterForm } from "./components/register-form"
+
+export const metadata: Metadata = { title: "Create an account" }
+
+export default function Page() {
   return (
     <GuestRoute>
-      <main className="flex min-h-screen items-center justify-center bg-gray-50 px-6 py-12">
-        <RegisterForm />
-      </main>
+      <RegisterForm />
     </GuestRoute>
-
   )
 }

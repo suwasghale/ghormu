@@ -172,13 +172,14 @@ export default function ProfileForm({
                 </FormLabel>
 
                 <Select
+                    items={GENDERS}
                     value={field.value}
                     onValueChange={field.onChange}
                 >
 
                     <FormControl>
 
-                    <SelectTrigger>
+                    <SelectTrigger className="w-full">
 
                         <SelectValue placeholder="Select gender" />
 
@@ -320,7 +321,7 @@ export default function ProfileForm({
             </CardTitle>
 
             <CardDescription className="text-sm text-muted-foreground">
-              Tell others a little about yourself.
+              A few words about you.
             </CardDescription>
 
           </CardHeader>
@@ -339,7 +340,7 @@ export default function ProfileForm({
 
                   <Textarea
                     rows={6}
-                    placeholder="Tell visitors a little about yourself"
+                    placeholder="Where you live now, your family, what you do"
                     className="resize-none"
                     {...field}
                   />
@@ -347,7 +348,7 @@ export default function ProfileForm({
                 </FormControl>
 
                 <FormDescription>
-                  This introduction will be displayed on your public profile.
+                  Kept with your account. It is not shown on the site.
                 </FormDescription>
 
                 <FormMessage />
@@ -372,7 +373,7 @@ export default function ProfileForm({
             </CardTitle>
 
             <CardDescription className="text-sm text-muted-foreground">
-              Customize your language and timezone.
+              The language and time you prefer.
             </CardDescription>
 
           </CardHeader>
@@ -392,13 +393,14 @@ export default function ProfileForm({
                   </FormLabel>
 
                   <Select
+                    items={LANGUAGES}
                     value={field.value}
                     onValueChange={field.onChange}
                   >
 
                     <FormControl>
 
-                      <SelectTrigger>
+                      <SelectTrigger className="w-full">
 
                         <SelectValue placeholder="Select language" />
 
@@ -440,13 +442,14 @@ export default function ProfileForm({
                   </FormLabel>
 
                   <Select
+                    items={TIMEZONES}
                     value={field.value}
                     onValueChange={field.onChange}
                   >
 
                     <FormControl>
 
-                      <SelectTrigger>
+                      <SelectTrigger className="w-full">
 
                         <SelectValue placeholder="Select timezone" />
 

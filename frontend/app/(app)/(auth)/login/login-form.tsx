@@ -7,14 +7,12 @@ import { Eye, EyeOff, Loader2 } from "lucide-react";
 import GuestRoute from "@/components/auth/guest-route";
 import MfaChallengeForm, { type MfaChallenge } from "@/components/auth/mfa-challenge-form";
 import SocialSignIn from "@/components/auth/social-sign-in";
+import { AuthHeading, AuthSwitch, FormAlert, inputClass, labelClass, primaryClass } from "@/components/auth/auth-ui";
 import { login } from "@/lib/api/auth/login";
 import { ApiError } from "@/lib/api/client";
 import { postLoginPath } from "@/lib/auth/redirect";
 import { useAuthStore } from "@/store/auth-store";
 import type { LoginResponse } from "@/types/auth";
-
-const inputClass =
-  "h-12 w-full rounded-xl border border-neutral-400 bg-white px-4 text-gray-900 outline-none transition placeholder:text-neutral-500 hover:border-neutral-600 focus:border-brand focus:ring-4 focus:ring-brand/15";
 
 export default function LoginForm() {
   const router = useRouter();
@@ -69,18 +67,15 @@ export default function LoginForm() {
   return (
     <GuestRoute>
       {challenge ? (
-        <MfaChallengeForm challenge={challenge} onAuthenticated={complete} onRestart={restart} variant="plain" />
+        <MfaChallengeForm challenge={challenge} onAuthenticated={complete} onRestart={restart} />
       ) : (
         <form onSubmit={handleSubmit} aria-busy={loading} className="space-y-6">
-          <div className="space-y-1.5">
-            <h1 className="text-4xl font-bold tracking-tight text-gray-950">स्वागत छ</h1>
-            <p className="text-lg text-gray-700">Welcome back. Sign in to your account.</p>
-          </div>
+          <AuthHeading title="स्वागत छ">Welcome back. Sign in to your account.</AuthHeading>
 
           <SocialSignIn />
 
           <div>
-            <label htmlFor="login-email" className="mb-2 block text-sm font-semibold text-gray-800">
+            <label htmlFor="login-email" className={labelClass}>
               Email
             </label>
             <input
@@ -126,27 +121,18 @@ export default function LoginForm() {
             </div>
           </div>
 
-          {error && (
-            <div id="login-error" role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-              {error}
-            </div>
-          )}
+          <FormAlert id="login-error" variant="error" message={error} />
 
           <button
             type="submit"
             disabled={loading}
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand font-semibold text-brand-foreground shadow-sm transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-60"
+            className={primaryClass}
           >
             {loading && <Loader2 aria-hidden="true" className="size-4 animate-spin" />}
             {loading ? "Signing in..." : "Sign In"}
           </button>
 
-          <p className="text-center text-gray-700">
-            Don&apos;t have an account?{" "}
-            <Link href="/register" className="font-semibold text-brand hover:underline">
-              Create one
-            </Link>
-          </p>
+          <AuthSwitch question="No account yet?" href="/register" label="Create one" />
         </form>
       )}
     </GuestRoute>

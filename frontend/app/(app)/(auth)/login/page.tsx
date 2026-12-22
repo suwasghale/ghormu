@@ -1,20 +1,11 @@
-import type { Metadata } from "next";
+import type { Metadata } from "next"
 
-import { AuthShell } from "@/components/auth/auth-shell";
+import LoginForm from "./login-form"
 
-import LoginForm from "./login-form";
+export const metadata: Metadata = { title: "Sign in" }
 
-// A sign-in page is not something to find through a search engine, and it
-// should not appear in search results.
-export const metadata: Metadata = {
-  title: "Sign in",
-  robots: { index: false, follow: true },
-};
-
-export default function LoginPage() {
+export default function Page() {
   return (
-    <AuthShell>
-      <LoginForm />
-    </AuthShell>
-  );
+    <LoginForm />
+  )
 }

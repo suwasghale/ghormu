@@ -1,16 +1,15 @@
-// ============================================================================
-// Forgot Password Page
-// ============================================================================
+import type { Metadata } from "next"
 
 import GuestRoute from "@/components/auth/guest-route"
+
 import { ForgotPasswordForm } from "./components/forgot-password-form"
 
-export default function ForgotPasswordPage() {
+export const metadata: Metadata = { title: "Forgot your password" }
+
+export default function Page() {
   return (
     <GuestRoute>
-      <main className="flex min-h-screen items-center justify-center bg-gray-50 px-6 py-12">
-        <ForgotPasswordForm />
-      </main>
+      <ForgotPasswordForm />
     </GuestRoute>
   )
 }

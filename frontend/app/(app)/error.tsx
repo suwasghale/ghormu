@@ -24,11 +24,7 @@ export default function Error({
           <AlertCircle aria-hidden="true" size={28} className="text-red-600" />
         </div>
 
-        <p className="mb-3 text-xs font-bold uppercase tracking-[0.16em] text-red-700">
-          Unexpected error
-        </p>
-
-        <h1 className="mb-3 text-3xl font-bold tracking-tight text-gray-950">
+        <h1 className="mb-3 font-display text-3xl font-bold text-gray-950">
           Something went wrong
         </h1>
 
@@ -47,14 +43,14 @@ export default function Error({
           <button
             type="button"
             onClick={reset}
-            className="rounded-xl bg-black px-6 py-3 text-sm font-medium text-white transition hover:bg-gray-900"
+            className="rounded-xl bg-brand px-6 py-3 text-sm font-medium text-white transition hover:bg-ink"
           >
             Try again
           </button>
 
           <Link
             href="/"
-            className="rounded-xl border border-gray-300 px-6 py-3 text-sm font-medium text-gray-700 transition hover:border-black hover:text-black"
+            className="rounded-xl border border-gray-300 px-6 py-3 text-sm font-medium text-gray-700 transition hover:border-brand hover:text-brand"
           >
             Back to home
           </Link>

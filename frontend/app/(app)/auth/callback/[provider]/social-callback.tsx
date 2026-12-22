@@ -5,6 +5,8 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { Loader2 } from "lucide-react"
 
+import { AuthShell } from "@/components/auth/auth-shell"
+import { AuthHeading, FormAlert, primaryClass } from "@/components/auth/auth-ui"
 import MfaChallengeForm, {
   type MfaChallenge,
 } from "@/components/auth/mfa-challenge-form"
@@ -100,7 +102,7 @@ export default function SocialCallback(props: SocialCallbackProps) {
   }, [status.kind, provider, code, state])
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-gray-50 px-6">
+    <AuthShell>
       {status.kind === "working" && (
         <div
           role="status"
@@ -126,23 +128,19 @@ export default function SocialCallback(props: SocialCallbackProps) {
       )}
 
       {status.kind === "failed" && (
-        <div className="w-full max-w-md space-y-6 rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-lg">
-          <h1 className="text-2xl font-bold tracking-tight text-gray-950">
-            Could not sign you in
-          </h1>
+        <div className="space-y-6">
+          <AuthHeading title="साइन इन भएन">We could not sign you in.</AuthHeading>
 
-          <p role="alert" className="text-sm text-gray-600">
-            {status.message}
-          </p>
+          <FormAlert variant="error" message={status.message} />
 
           <Link
             href="/login"
-            className="inline-block w-full rounded-lg bg-black py-3 font-medium text-white hover:bg-gray-900"
+            className={primaryClass}
           >
             Back to sign in
           </Link>
         </div>
       )}
-    </main>
+    </AuthShell>
   )
 }

@@ -124,7 +124,7 @@ export default function DeleteAccountDialog({
         aria-describedby="delete-account-body"
         onSubmit={handleSubmit}
         onClick={(event) => event.stopPropagation()}
-        className="w-full max-w-md space-y-6 rounded-3xl bg-white p-8 shadow-xl"
+        className="w-full max-w-md space-y-6 rounded-2xl bg-white p-8 shadow-xl"
       >
         <div className="flex gap-4">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-red-100 text-red-600">
@@ -205,7 +205,7 @@ export default function DeleteAccountDialog({
             type="button"
             disabled={busy}
             onClick={handleClose}
-            className="rounded-xl border border-gray-300 px-5 py-3 text-sm font-medium text-gray-700 transition hover:border-black hover:text-black disabled:opacity-60"
+            className="rounded-xl border border-gray-300 px-5 py-3 text-sm font-medium text-gray-700 transition hover:border-brand hover:text-brand disabled:opacity-60"
           >
             Cancel
           </button>

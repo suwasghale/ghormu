@@ -1,77 +1,58 @@
-"use client"
+import { BadgeCheck, LayoutDashboard, LogOut } from "lucide-react"
+import Link from "next/link"
 
-import {
-  BadgeCheck,
-  Mail,
-  Shield,
-  UserCircle2,
-} from "lucide-react"
-
+import { LogoMark } from "@/components/site/logo-mark"
 import type { User } from "@/types/auth"
 
-type ProfileHeaderProps = {
-  user: User
-}
-
-export default function ProfileHeader({
-  user,
-}: ProfileHeaderProps) {
-  const fullName = `${user.first_name} ${user.last_name}`.trim()
+export default function ProfileHeader({ user, onLogout }: { user: User; onLogout: () => void }) {
+  const name = `${user.first_name} ${user.last_name}`.trim()
 
   return (
-    <section className="overflow-hidden rounded-3xl border border-gray-200 bg-white shadow-sm">
-      <div className="h-32 bg-linear-to-r from-black via-gray-900 to-gray-800" />
+    <header className="space-y-8">
+      <div className="flex items-center justify-between gap-4">
+        <Link href="/" aria-label="घोर्मु (Ghormu), home page" className="inline-flex items-center gap-3 rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand">
+          <LogoMark size={44} />
+          <span lang="ne" className="font-display text-xl leading-normal font-bold text-gray-950">
+            घोर्मु
+          </span>
+        </Link>
 
-      <div className="relative px-8 pb-8">
-        <div className="-mt-14 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-          <div className="flex items-end gap-6">
-            <div className="flex h-28 w-28 items-center justify-center rounded-full border-4 border-white bg-gray-100 shadow-lg">
-              <UserCircle2 className="h-20 w-20 text-gray-400" />
-            </div>
-
-            <div className="pb-2">
-              <h1 className="text-3xl font-bold tracking-tight text-gray-900">
-                {fullName || "Unnamed User"}
-              </h1>
-
-              <div className="mt-2 flex flex-wrap items-center gap-4 text-sm text-gray-500">
-                <div className="flex items-center gap-2">
-                  <Mail className="h-4 w-4" />
-                  {user.email}
-                </div>
-
-                {user.is_verified ? (
-                  <div className="flex items-center gap-2 rounded-full bg-emerald-100 px-3 py-1 text-emerald-700">
-                    <BadgeCheck className="h-4 w-4" />
-                    Verified
-                  </div>
-                ) : (
-                  <div className="rounded-full bg-yellow-100 px-3 py-1 text-yellow-700">
-                    Email not verified
-                  </div>
-                )}
-
-                {user.is_active && (
-                  <div className="flex items-center gap-2 rounded-full bg-blue-100 px-3 py-1 text-blue-700">
-                    <Shield className="h-4 w-4" />
-                    Active Account
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-gray-200 bg-gray-50 px-6 py-4">
-            <p className="text-xs uppercase tracking-wide text-gray-500">
-              Account Type
-            </p>
-
-            <p className="mt-1 text-lg font-semibold text-gray-900">
-              {user.is_staff ? "Administrator" : "Member"}
-            </p>
-          </div>
+        <div className="flex items-center gap-2">
+        {user.is_staff && (
+          <Link href="/admin/dashboard" className="inline-flex h-11 items-center gap-2 rounded-lg bg-brand px-4 text-sm font-semibold text-brand-foreground hover:bg-ink">
+            <LayoutDashboard aria-hidden="true" className="size-4" />
+            Manage the site
+          </Link>
+        )}
+          <button type="button" onClick={onLogout} className="inline-flex h-11 items-center gap-2 rounded-lg border border-gray-400 bg-white px-4 text-sm font-semibold text-gray-900 hover:border-brand hover:text-brand">
+            <LogOut aria-hidden="true" className="size-4" />
+            Sign out
+          </button>
         </div>
       </div>
-    </section>
+
+      <div className="flex flex-wrap items-center gap-5">
+        <span aria-hidden="true" className="flex size-20 shrink-0 items-center justify-center rounded-full bg-brand font-display text-3xl font-bold text-brand-foreground">
+          {(name || user.email).charAt(0).toUpperCase()}
+        </span>
+        <div className="min-w-0">
+          <h1 className="font-display text-3xl font-bold text-gray-950">{name || "Your account"}</h1>
+          <p className="mt-1 break-all text-gray-600">{user.email}</p>
+          {user.is_verified ? (
+            <p className="mt-1 inline-flex items-center gap-1.5 text-sm font-medium text-brand">
+              <BadgeCheck aria-hidden="true" className="size-4" />
+              Email confirmed
+            </p>
+          ) : (
+            <p className="mt-1 text-sm font-medium text-amber-800">
+              Email not confirmed.{" "}
+              <Link href="/resend-verification" className="underline underline-offset-4">
+                Send the email again
+              </Link>
+            </p>
+          )}
+        </div>
+      </div>
+    </header>
   )
 }

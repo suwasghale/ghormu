@@ -1,161 +1,56 @@
 "use client"
 
-// ============================================================================
-// Forgot Password Form
-// ============================================================================
-
 import { useState } from "react"
-import Link from "next/link"
+import { Loader2 } from "lucide-react"
 
+import { AuthHeading, AuthSwitch, FormAlert, inputClass, labelClass, primaryClass } from "@/components/auth/auth-ui"
 import { forgotPassword } from "@/lib/api/auth/forgot-password"
-import { ApiError } from "@/lib/api/client"
-
-import { FormAlert } from "@/app/(app)/(auth)/register/components/form-alert"
+import { apiErrorMessage } from "@/lib/api/errors"
 
 export function ForgotPasswordForm() {
   const [email, setEmail] = useState("")
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState("")
+  const [success, setSuccess] = useState("")
 
-  const [loading, setLoading] =
-    useState(false)
-
-  const [error, setError] =
-    useState("")
-
-  const [success, setSuccess] =
-    useState("")
-
-  async function handleSubmit(
-    event: React.FormEvent<HTMLFormElement>,
-  ) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (loading) return
 
     setError("")
     setSuccess("")
-
     setLoading(true)
 
     try {
-      const response =
-        await forgotPassword({
-          email,
-        })
-
+      const response = await forgotPassword({ email })
       setSuccess(response.message)
-
-      setEmail("")
-    } catch (error) {
-      if (error instanceof ApiError) {
-        setError(
-          (error.data as {
-            message?: string
-          })?.message ??
-            "Unable to send reset email.",
-        )
-      } else {
-        setError(
-          "Unable to send reset email.",
-        )
-      }
+    } catch (caught) {
+      setError(apiErrorMessage(caught, "The email could not be sent. Check your connection and try again."))
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="w-full max-w-md space-y-6 rounded-2xl border border-gray-200 bg-white p-8 shadow-lg"
-    >
-      {/* ====================================== */}
-      {/* Header */}
-      {/* ====================================== */}
-
-      <div className="space-y-2 text-center">
-        <h1 className="text-3xl font-bold">
-          Forgot Password
-        </h1>
-
-        <p className="text-sm text-gray-500">
-          Enter your email address and
-          we will send you a password reset
-          link.
-        </p>
-      </div>
-
-      <FormAlert
-        variant="error"
-        message={error}
-      />
-
-      <FormAlert
-        variant="success"
-        message={success}
-      />
-
-      {/* ====================================== */}
-      {/* Email */}
-      {/* ====================================== */}
+    <form onSubmit={handleSubmit} aria-busy={loading} className="space-y-6">
+      <AuthHeading title="पासवर्ड बिर्सनुभयो?">Enter your email and we will send you a link to choose a new password.</AuthHeading>
 
       <div>
-        <label
-          htmlFor="email"
-          className="mb-2 block text-sm font-medium text-gray-700"
-        >
+        <label htmlFor="email" className={labelClass}>
           Email
         </label>
-
-        <input
-          id="email"
-          type="email"
-          autoComplete="email"
-          required
-          value={email}
-          onChange={(event) =>
-            setEmail(event.target.value)
-          }
-          className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none transition focus:border-black focus:ring-2 focus:ring-black/10"
-        />
+        <input id="email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" className={inputClass} />
       </div>
 
-      {/* ====================================== */}
-      {/* Submit */}
-      {/* ====================================== */}
+      <FormAlert variant="error" message={error} />
+      <FormAlert variant="success" message={success} />
 
-      <button
-        type="submit"
-        disabled={loading}
-        className="
-          w-full
-          rounded-lg
-          bg-black
-          py-3
-          font-medium
-          text-white
-          transition
-          hover:bg-gray-900
-          disabled:cursor-not-allowed
-          disabled:opacity-50
-        "
-      >
-        {loading
-          ? "Sending..."
-          : "Send Reset Link"}
+      <button type="submit" disabled={loading} className={primaryClass}>
+        {loading && <Loader2 aria-hidden="true" className="size-4 animate-spin" />}
+        {loading ? "Sending..." : "Send the link"}
       </button>
 
-      {/* ====================================== */}
-      {/* Footer */}
-      {/* ====================================== */}
-
-      <p className="text-center text-sm text-gray-600">
-        Remember your password?{" "}
-
-        <Link
-          href="/login"
-          className="font-semibold text-black hover:underline"
-        >
-          Back to Login
-        </Link>
-      </p>
+      <AuthSwitch question="Remembered it?" href="/login" label="Sign in" />
     </form>
   )
 }

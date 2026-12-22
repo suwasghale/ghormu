@@ -1,77 +1,16 @@
-// ============================================================================
-// Password Rules Component
-// ============================================================================
+import { Check, Circle } from "lucide-react"
 
-import {
-  CheckCircle2,
-  MinusCircle,
-} from "lucide-react"
-
-interface PasswordRequirement {
-  valid: boolean
-  text: string
-}
-
-interface PasswordRulesProps {
-  requirements: PasswordRequirement[]
-  visible?: boolean
-}
-
-function RequirementItem({
-  valid,
-  text,
-}: PasswordRequirement) {
+/** What a password needs, ticked off while it is typed. */
+export function PasswordRules({ requirements }: { requirements: { valid: boolean; text: string }[] }) {
   return (
-    <div
-      className={`flex items-center gap-2 transition-colors duration-300 ${
-        valid
-          ? "text-green-600"
-          : "text-red-500"
-      }`}
-    >
-      {valid ? (
-        <CheckCircle2
-          size={16}
-          className="shrink-0"
-        />
-      ) : (
-        <MinusCircle
-          size={16}
-          className="shrink-0"
-        />
-      )}
-
-      <span>{text}</span>
-    </div>
-  )
-}
-
-export function PasswordRules({
-  requirements,
-  visible = true,
-}: PasswordRulesProps) {
-  if (!visible) {
-    return null
-  }
-
-  return (
-    <section
-      className="mt-4 space-y-2 rounded-lg border border-gray-200 bg-gray-50 p-4"
-      aria-label="Password requirements"
-    >
-      <h3 className="text-sm font-medium text-gray-700">
-        Password requirements
-      </h3>
-
-      <div className="space-y-2 text-sm">
-        {requirements.map((requirement) => (
-          <RequirementItem
-            key={requirement.text}
-            valid={requirement.valid}
-            text={requirement.text}
-          />
-        ))}
-      </div>
-    </section>
+    <ul aria-label="Your password needs" className="grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-2">
+      {requirements.map(({ valid, text }) => (
+        <li key={text} className={`flex items-center gap-2 ${valid ? "text-brand" : "text-gray-600"}`}>
+          {valid ? <Check aria-hidden="true" className="size-4 shrink-0" /> : <Circle aria-hidden="true" className="size-4 shrink-0 p-0.5" />}
+          {text}
+          <span className="sr-only">{valid ? "(done)" : "(still needed)"}</span>
+        </li>
+      ))}
+    </ul>
   )
 }

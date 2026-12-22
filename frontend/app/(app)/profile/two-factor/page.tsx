@@ -1,12 +1,14 @@
-import ProtectedRoute from "@/components/auth/protected-route"
-import TwoFactorCard from "../components/two-factor-card"
+import type { Metadata } from "next"
 
-export default function TwoFactorPage() {
+import TwoFactorCard from "../components/two-factor-card"
+import { SubPage } from "../components/sub-page"
+
+export const metadata: Metadata = { title: "Two-factor authentication" }
+
+export default function Page() {
   return (
-    <ProtectedRoute>
-      <main className="mx-auto max-w-3xl p-8">
-        <TwoFactorCard />
-      </main>
-    </ProtectedRoute>
+    <SubPage>
+      <TwoFactorCard />
+    </SubPage>
   )
 }

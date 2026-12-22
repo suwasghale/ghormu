@@ -1,17 +1,18 @@
-// ============================================================================
-// Reset Password Page
-// ============================================================================
+import type { Metadata } from "next"
+import { Suspense } from "react"
 
-import { ResetPasswordForm } from "./components/reset-password-form"
 import GuestRoute from "@/components/auth/guest-route"
 
-export default function ResetPasswordPage() {
+import { ResetPasswordForm } from "./components/reset-password-form"
+
+export const metadata: Metadata = { title: "Choose a new password" }
+
+export default function Page() {
   return (
     <GuestRoute>
-      <main className="flex min-h-screen items-center justify-center bg-gray-50 px-6 py-12">
+      <Suspense>
         <ResetPasswordForm />
-      </main>
+      </Suspense>
     </GuestRoute>
-
   )
 }

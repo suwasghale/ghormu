@@ -13,7 +13,6 @@ import { useAuthStore } from "@/store/auth-store"
 
 
 import ProfileHeader from "./components/profile-header"
-import ProfileInfoCard from "./components/profile-info-card"
 import SecurityCard from "./components/security-card"
 import DangerZone from "./components/danger-zone"
 import ActiveSessionsCard from "./components/active-sessions-card"
@@ -53,16 +52,10 @@ export default function ProfilePage() {
   return (
     <ProtectedRoute>
       <main className="min-h-screen bg-gray-50">
-        <div className="mx-auto flex w-full max-w-7xl flex-col gap-8 px-6 py-10 lg:px-8">
-          <ProfileHeader user={user} />
+        <div className="mx-auto flex w-full max-w-4xl flex-col gap-8 px-4 py-8 sm:px-8 sm:py-10">
+          <ProfileHeader user={user} onLogout={handleLogout} />
 
-          <ProfileInfoCard user={user} />
-          
-          <ActiveSessionsCard />
-
-          <TrustedDevicesCard />
-
-            <ProfileForm
+          <ProfileForm
             defaultValues={{
               first_name: user.first_name ?? "",
               last_name: user.last_name ?? "",
@@ -72,15 +65,17 @@ export default function ProfilePage() {
               phone_number: user.profile?.phone_number ?? "",
               biography: user.profile?.biography ?? "",
               preferred_language: user.profile?.preferred_language ?? "ne",
-              timezone: user.profile?.timezone ?? "UTC",
+              timezone: user.profile?.timezone || "Asia/Kathmandu",
             }}
           />
 
           <SecurityCard />
 
-          <DangerZone
-            onLogout={handleLogout}
-          />
+          <ActiveSessionsCard />
+
+          <TrustedDevicesCard />
+
+          <DangerZone />
         </div>
       </main>
     </ProtectedRoute>

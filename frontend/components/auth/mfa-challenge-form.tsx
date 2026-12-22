@@ -13,6 +13,7 @@
 
 import { useState } from "react"
 
+import { AuthHeading, FormAlert, inputClass, labelClass, primaryClass } from "@/components/auth/auth-ui"
 import { verifyMFA } from "@/lib/api/auth/login"
 import { ApiError } from "@/lib/api/client"
 import { ErrorCode, hasErrorCode } from "@/lib/api/errors"
@@ -30,15 +31,7 @@ type MfaChallengeFormProps = {
   /** Abandon the challenge, with the reason to show on the first step. */
   onRestart: (message?: string) => void
   restartLabel?: string
-  /** `card` is its own bordered box; `plain` sits inside a layout that already frames it. */
-  variant?: "card" | "plain"
 }
-
-const inputClass =
-  "w-full rounded-lg border border-gray-300 px-4 py-3 text-gray-900 outline-none focus:border-black focus:ring-2 focus:ring-black/10"
-
-const plainInputClass =
-  "h-12 w-full rounded-xl border border-neutral-400 bg-white px-4 text-gray-900 outline-none transition hover:border-neutral-600 focus:border-brand focus:ring-4 focus:ring-brand/15"
 
 const EXPIRED_MESSAGE = "Your verification session expired. Please sign in again."
 
@@ -47,7 +40,6 @@ export default function MfaChallengeForm({
   onAuthenticated,
   onRestart,
   restartLabel = "Use a different account or restart sign-in",
-  variant = "card",
 }: MfaChallengeFormProps) {
   const [code, setCode] = useState("")
   const [loading, setLoading] = useState(false)
@@ -98,25 +90,16 @@ export default function MfaChallengeForm({
     <form
       onSubmit={handleSubmit}
       aria-busy={loading}
-      className={
-        variant === "plain"
-          ? "space-y-6"
-          : "w-full max-w-md space-y-6 rounded-2xl border border-gray-200 bg-white p-8 shadow-lg"
-      }
+      className="space-y-6"
     >
-      <div className="space-y-2 text-center">
-        <h1 className="text-3xl font-bold tracking-tight text-gray-950">
-          Verify your sign-in
-        </h1>
-        <p className="text-sm text-gray-600">
-          Enter a code from your authenticator app or a recovery code.
-        </p>
-      </div>
+      <AuthHeading title="अर्को एउटा कोड">
+        Enter the code from your authenticator app, or one of your recovery codes.
+      </AuthHeading>
 
       <div>
         <label
           htmlFor="mfa-challenge-code"
-          className="mb-2 block text-sm font-medium text-gray-700"
+          className={labelClass}
         >
           Authentication or recovery code
         </label>
@@ -129,28 +112,16 @@ export default function MfaChallengeForm({
           maxLength={32}
           required
           aria-describedby={error ? "mfa-challenge-error" : undefined}
-          className={variant === "plain" ? plainInputClass : inputClass}
+          className={inputClass}
         />
       </div>
 
-      {error && (
-        <div
-          id="mfa-challenge-error"
-          role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
-        >
-          {error}
-        </div>
-      )}
+      <FormAlert id="mfa-challenge-error" variant="error" message={error} />
 
       <button
         type="submit"
         disabled={loading}
-        className={
-          variant === "plain"
-            ? "h-12 w-full rounded-xl bg-brand font-semibold text-brand-foreground shadow-sm transition hover:brightness-110 disabled:opacity-60"
-            : "w-full rounded-lg bg-black py-3 font-medium text-white hover:bg-gray-900 disabled:opacity-60"
-        }
+        className={primaryClass}
       >
         {loading ? "Verifying..." : "Verify code"}
       </button>

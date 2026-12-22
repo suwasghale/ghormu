@@ -1,12 +1,14 @@
-import ProtectedRoute from "@/components/auth/protected-route"
-import ChangeEmailCard from "../components/change-email-card"
+import type { Metadata } from "next"
 
-export default function ChangePasswordPage() {
+import ChangeEmailCard from "../components/change-email-card"
+import { SubPage } from "../components/sub-page"
+
+export const metadata: Metadata = { title: "Change email" }
+
+export default function Page() {
   return (
-    <ProtectedRoute>
-      <main className="mx-auto max-w-3xl p-8">
-        <ChangeEmailCard/>
-      </main>
-    </ProtectedRoute>
+    <SubPage>
+      <ChangeEmailCard />
+    </SubPage>
   )
 }

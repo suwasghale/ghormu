@@ -2,6 +2,8 @@
 
 import * as React from "react"
 
+import { cn } from "@/lib/utils"
+
 import {
   Controller,
   FormProvider,
@@ -58,7 +60,7 @@ export function FormItem({
   return (
     <FormItemContext.Provider value={{ id }}>
       <div
-        className={className}
+        className={cn("space-y-2", className)}
         {...props}
       />
     </FormItemContext.Provider>
@@ -118,28 +120,19 @@ export function FormLabel({
   )
 }
 
-export function FormControl({
-  ...props
-}: React.ComponentProps<"div">) {
-  const {
-    formItemId,
-    formDescriptionId,
-    formMessageId,
-    error,
-  } = useFormField()
+/**
+ * Gives its one child, the input itself, the id its label points at and the
+ * text that describes it. A wrapper element in between would take the id and
+ * leave the input without a name.
+ */
+export function FormControl({ children }: { children: React.ReactElement<React.AriaAttributes & { id?: string }> }) {
+  const { formItemId, formDescriptionId, formMessageId, error } = useFormField()
 
-  return (
-    <div
-      id={formItemId}
-      aria-describedby={
-        error
-          ? `${formDescriptionId} ${formMessageId}`
-          : formDescriptionId
-      }
-      aria-invalid={!!error}
-      {...props}
-    />
-  )
+  return React.cloneElement(children, {
+    id: formItemId,
+    "aria-describedby": error ? `${formDescriptionId} ${formMessageId}` : formDescriptionId,
+    "aria-invalid": error ? true : undefined,
+  })
 }
 
 export function FormDescription({

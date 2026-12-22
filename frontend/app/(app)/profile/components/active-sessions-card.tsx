@@ -19,7 +19,7 @@ export default function ActiveSessionsCard() {
   const error = isError ? "Unable to load active sessions." : ""
 
   return (
-    <section className="rounded-3xl border border-gray-200 bg-white p-8 shadow-sm">
+    <section className="rounded-2xl border border-gray-200 bg-white p-8 shadow-sm">
 
       {/* Header */}
 

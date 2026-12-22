@@ -1,2 +1,14 @@
+import type { Metadata } from "next"
+
 import ActiveSessionsCard from "../components/active-sessions-card"
-export default function Page() { return <main className="mx-auto max-w-4xl p-8"><ActiveSessionsCard /></main> }
+import { SubPage } from "../components/sub-page"
+
+export const metadata: Metadata = { title: "Signed-in devices" }
+
+export default function Page() {
+  return (
+    <SubPage>
+      <ActiveSessionsCard />
+    </SubPage>
+  )
+}

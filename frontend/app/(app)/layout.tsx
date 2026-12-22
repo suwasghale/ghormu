@@ -26,6 +26,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      data-site="app"
       className={`${fontVariables} h-full antialiased`}
     >
       <body>

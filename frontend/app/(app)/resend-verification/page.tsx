@@ -1,13 +1,14 @@
+import type { Metadata } from "next"
 import { Suspense } from "react"
 
 import { ResendVerificationForm } from "./components/resend-verification-form"
 
-export default function ResendVerificationPage() {
+export const metadata: Metadata = { title: "Send the confirmation email again" }
+
+export default function Page() {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-gray-50 px-6">
-      <Suspense fallback={<p>Loading...</p>}>
-        <ResendVerificationForm />
-      </Suspense>
-    </main>
+    <Suspense>
+      <ResendVerificationForm />
+    </Suspense>
   )
 }

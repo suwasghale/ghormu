@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { FileQuestion } from 'lucide-react'
 
 export const metadata: Metadata = {
-  title: 'Page not found — 404',
+  title: 'Page not found',
 }
 
 export default function NotFound() {
@@ -14,11 +14,7 @@ export default function NotFound() {
           <FileQuestion aria-hidden="true" size={28} className="text-gray-700" />
         </div>
 
-        <p className="mb-3 text-xs font-bold uppercase tracking-[0.16em] text-gray-500">
-          Error 404
-        </p>
-
-        <h1 className="mb-3 text-3xl font-bold tracking-tight text-gray-950">
+        <h1 className="mb-3 font-display text-3xl font-bold text-gray-950">
           Page not found
         </h1>
 
@@ -29,14 +25,14 @@ export default function NotFound() {
         <div className="flex flex-wrap justify-center gap-3">
           <Link
             href="/"
-            className="rounded-xl bg-black px-6 py-3 text-sm font-medium text-white transition hover:bg-gray-900"
+            className="rounded-xl bg-brand px-6 py-3 text-sm font-medium text-white transition hover:bg-ink"
           >
             Back to home
           </Link>
 
           <Link
             href="/login"
-            className="rounded-xl border border-gray-300 px-6 py-3 text-sm font-medium text-gray-700 transition hover:border-black hover:text-black"
+            className="rounded-xl border border-gray-300 px-6 py-3 text-sm font-medium text-gray-700 transition hover:border-brand hover:text-brand"
           >
             Sign in
           </Link>

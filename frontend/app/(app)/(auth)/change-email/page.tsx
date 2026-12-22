@@ -1,17 +1,14 @@
+import type { Metadata } from "next"
 import { Suspense } from "react"
 
 import { VerifyEmailCard } from "./components/verify-email-card"
 
+export const metadata: Metadata = { title: "Confirm your new email" }
 
-export default function VerifyEmailPage() {
+export default function Page() {
   return (
-    <>
-      <main className="flex min-h-screen items-center justify-center bg-gray-50 px-6">
-        <Suspense fallback={<p>Verifying...</p>}>
-          <VerifyEmailCard />
-        </Suspense>
-      </main>
-    </>
-
+    <Suspense>
+      <VerifyEmailCard />
+    </Suspense>
   )
 }

@@ -1,138 +1,60 @@
 "use client"
 
 import { useState } from "react"
+import { Loader2 } from "lucide-react"
 
-import {
-  Mail,
-  Send,
-} from "lucide-react"
-
+import { FormAlert, inputClass, labelClass, primaryClass } from "@/components/auth/auth-ui"
 import { changeEmailRequest } from "@/lib/api/auth/change-email-request"
 import { apiErrorMessage } from "@/lib/api/errors"
 
 export default function ChangeEmailCard() {
   const [email, setEmail] = useState("")
-
   const [loading, setLoading] = useState(false)
-
   const [success, setSuccess] = useState("")
   const [error, setError] = useState("")
 
-  async function handleSubmit(
-    event: React.FormEvent<HTMLFormElement>,
-  ) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (loading) return
 
     setSuccess("")
     setError("")
-
     setLoading(true)
 
     try {
-      const response = await changeEmailRequest({
-        new_email: email,
-      })
-
+      const response = await changeEmailRequest({ new_email: email })
       setSuccess(response.message)
-
       setEmail("")
-    } catch (err) {
-      setError(apiErrorMessage(err, "Unable to send verification email."))
+    } catch (caught) {
+      setError(apiErrorMessage(caught, "The email could not be sent. Check your connection and try again."))
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <section className="rounded-3xl border border-gray-200 bg-white p-8 shadow-sm">
+    <section className="rounded-lg border border-gray-200 bg-white p-6 sm:p-8">
+      <h1 className="font-display text-3xl font-bold text-gray-950">Change email</h1>
+      <p className="mt-2 text-gray-700">
+        We send a link to the new address. Until you open it, you keep signing in with the old one.
+      </p>
 
-      <div className="mb-8 flex items-center gap-3">
-
-        <div className="rounded-xl bg-gray-100 p-3">
-          <Mail className="h-6 w-6" />
-        </div>
-
+      <form onSubmit={handleSubmit} aria-busy={loading} className="mt-6 space-y-6">
         <div>
-          <h2 className="text-xl font-semibold">
-            Change Email
-          </h2>
-
-          <p className="text-sm text-gray-500">
-            Update the email address associated with your account.
-          </p>
-        </div>
-
-      </div>
-
-      <div className="mb-6 rounded-2xl border border-blue-200 bg-blue-50 p-4">
-
-        <h3 className="font-medium text-blue-900">
-          Verification required
-        </h3>
-
-        <p className="mt-2 text-sm leading-6 text-blue-700">
-          We will send a verification email to your new email address.
-          Your current email will remain active until the new address
-          is verified.
-        </p>
-
-      </div>
-
-      <form
-        onSubmit={handleSubmit}
-        className="space-y-6"
-      >
-
-        <div className="space-y-2">
-
-          <label className="text-sm font-medium text-gray-700">
-            New Email Address
+          <label htmlFor="new_email" className={labelClass}>
+            New email
           </label>
-
-          <input
-            type="email"
-            autoComplete="email"
-            required
-            value={email}
-            onChange={(e) =>
-              setEmail(e.target.value)
-            }
-            placeholder="name@example.com"
-            className="w-full rounded-xl border border-gray-300 px-4 py-3 outline-none transition focus:border-black focus:ring-2 focus:ring-black/10"
-          />
-
+          <input id="new_email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" className={inputClass} />
         </div>
 
-        {error && (
-          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-            {error}
-          </div>
-        )}
+        <FormAlert variant="error" message={error} />
+        <FormAlert variant="success" message={success} />
 
-        {success && (
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
-            {success}
-          </div>
-        )}
-
-        <div className="flex justify-end">
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="inline-flex items-center gap-2 rounded-xl bg-black px-6 py-3 font-medium text-white transition hover:bg-gray-900 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            <Send className="h-4 w-4" />
-
-            {loading
-              ? "Sending..."
-              : "Send Verification"}
-          </button>
-
-        </div>
-
+        <button type="submit" disabled={loading} className={primaryClass}>
+          {loading && <Loader2 aria-hidden="true" className="size-4 animate-spin" />}
+          {loading ? "Sending..." : "Send the link"}
+        </button>
       </form>
-
     </section>
   )
 }

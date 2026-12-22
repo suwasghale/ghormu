@@ -35,11 +35,11 @@ function SecurityAction({
         "flex items-center justify-between rounded-2xl border border-gray-200 p-5 transition-all",
         disabled
           ? "cursor-not-allowed bg-gray-50 opacity-70"
-          : "hover:border-black hover:bg-gray-50",
+          : "hover:border-brand hover:bg-gray-50",
       ].join(" ")}
     >
       <div className="flex items-start gap-4">
-        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-black text-white">
+        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand text-white">
           {icon}
         </div>
 
@@ -83,7 +83,7 @@ export default function SecurityCard() {
   const { data: mfa } = useMfaStatus()
 
   return (
-    <section className="rounded-3xl border border-gray-200 bg-white p-8 shadow-sm">
+    <section className="rounded-2xl border border-gray-200 bg-white p-8 shadow-sm">
       <div className="mb-8">
         <h2 className="text-xl font-bold text-gray-900">
           Security

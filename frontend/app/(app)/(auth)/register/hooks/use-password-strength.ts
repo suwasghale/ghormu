@@ -1,91 +1,18 @@
-// ============================================================================
-// Password Strength Hook
-// ============================================================================
-
-import { getPasswordStrength } from "../utils/password-strength"
-
-export function usePasswordStrength(
-  password: string,
-  passwordConfirm: string,
-) {
-  // --------------------------------------------------------------------------
-  // Individual Requirements
-  // --------------------------------------------------------------------------
-
-  const hasLength = password.length >= 8
-  const hasUpper = /[A-Z]/.test(password)
-  const hasLower = /[a-z]/.test(password)
-  const hasNumber = /\d/.test(password)
-  const hasSpecial = /[^A-Za-z0-9]/.test(password)
-
-  // --------------------------------------------------------------------------
-  // Password Matching
-  // --------------------------------------------------------------------------
-
-  const passwordsMatch =
-    passwordConfirm.length > 0 &&
-    password === passwordConfirm
-
-  const showMismatch =
-    passwordConfirm.length > 0 &&
-    password !== passwordConfirm
-
-  // --------------------------------------------------------------------------
-  // Password Strength
-  // --------------------------------------------------------------------------
-
-  const strength = getPasswordStrength(password)
-
-  const showStrength = password.length > 0
-
-  // --------------------------------------------------------------------------
-  // Submit Validation
-  // --------------------------------------------------------------------------
-
-  const canSubmit =
-    passwordsMatch &&
-    hasLength &&
-    hasUpper &&
-    hasLower &&
-    hasNumber &&
-    hasSpecial
-
-  // --------------------------------------------------------------------------
-  // Requirements Array
-  // --------------------------------------------------------------------------
-
+/** The password rules, checked while someone types. The server checks them again. */
+export function usePasswordStrength(password: string, passwordConfirm: string) {
   const requirements = [
-    {
-      valid: hasLength,
-      text: "At least 8 characters",
-    },
-    {
-      valid: hasLower,
-      text: "One lowercase letter",
-    },
-    {
-      valid: hasUpper,
-      text: "One uppercase letter",
-    },
-    {
-      valid: hasNumber,
-      text: "One number",
-    },
-    {
-      valid: hasSpecial,
-      text: "One special character",
-    },
+    { valid: password.length >= 8, text: "At least 8 characters" },
+    { valid: /[a-z]/.test(password), text: "One lowercase letter" },
+    { valid: /[A-Z]/.test(password), text: "One uppercase letter" },
+    { valid: /\d/.test(password), text: "One number" },
+    { valid: /[^A-Za-z0-9]/.test(password), text: "One special character" },
   ]
 
+  const passwordsMatch = passwordConfirm.length > 0 && password === passwordConfirm
+
   return {
-    strength,
-    showStrength,
-
-    passwordsMatch,
-    showMismatch,
-
-    canSubmit,
-
     requirements,
+    mismatch: passwordConfirm.length > 0 && !passwordsMatch ? "The two passwords are different." : undefined,
+    canSubmit: passwordsMatch && requirements.every((requirement) => requirement.valid),
   }
 }

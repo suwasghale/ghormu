@@ -21,13 +21,13 @@ import type { MfaEnrolment } from "@/types/security"
 import RecoveryCodesPanel from "./recovery-codes-panel"
 
 const inputClass =
-  "w-full rounded-xl border border-gray-300 bg-white px-4 py-3 outline-none transition focus:border-black focus:ring-2 focus:ring-black/10 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:opacity-70"
+  "w-full rounded-xl border border-gray-300 bg-white px-4 py-3 outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/15 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:opacity-70"
 
 const primaryButton =
-  "rounded-xl bg-black px-6 py-3 font-medium text-white transition hover:bg-gray-900 disabled:cursor-not-allowed disabled:opacity-60"
+  "rounded-xl bg-brand px-6 py-3 font-medium text-white transition hover:bg-ink disabled:cursor-not-allowed disabled:opacity-60"
 
 const secondaryButton =
-  "rounded-xl border border-gray-300 px-6 py-3 font-medium text-gray-700 transition hover:border-black hover:text-black disabled:cursor-not-allowed disabled:opacity-60"
+  "rounded-xl border border-gray-300 px-6 py-3 font-medium text-gray-700 transition hover:border-brand hover:text-brand disabled:cursor-not-allowed disabled:opacity-60"
 
 /** Below this many unused codes, nudge the person to issue a fresh set. */
 const LOW_RECOVERY_CODES = 3
@@ -174,7 +174,7 @@ export default function TwoFactorCard() {
   const enabled = status?.enabled ?? false
 
   return (
-    <section className="rounded-3xl border border-gray-200 bg-white p-8 shadow-sm">
+    <section className="rounded-2xl border border-gray-200 bg-white p-8 shadow-sm">
       <div className="mb-8 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className="rounded-xl bg-gray-100 p-3">

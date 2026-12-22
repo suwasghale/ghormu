@@ -58,7 +58,9 @@ export function apiErrorMessage(error: unknown, fallback: string): string {
     if (payload?.message) return payload.message
   }
 
-  if (error instanceof Error && error.message) return error.message
+  // A TypeError here is the browser's own "Failed to fetch", which tells
+  // nobody what to do; the caller's fallback does.
+  if (error instanceof Error && !(error instanceof TypeError) && error.message) return error.message
 
   return fallback
 }

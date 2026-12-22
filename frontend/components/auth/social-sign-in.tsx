@@ -99,7 +99,7 @@ export default function SocialSignIn({
           type="button"
           disabled={pending !== null}
           onClick={() => handleClick(provider)}
-          className="flex w-full items-center justify-center gap-3 rounded-lg border border-gray-300 bg-white py-3 font-medium text-gray-900 transition hover:border-black disabled:opacity-60"
+          className="flex w-full items-center justify-center gap-3 rounded-lg border border-gray-400 bg-white h-12 font-semibold text-gray-900 transition hover:border-brand disabled:opacity-60"
         >
           {pending === provider ? (
             <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
@@ -119,7 +119,7 @@ export default function SocialSignIn({
         </div>
       )}
 
-      <div className="flex items-center gap-3 text-xs uppercase tracking-wide text-gray-500">
+      <div className="flex items-center gap-3 text-sm text-gray-600">
         <span className="h-px flex-1 bg-gray-200" />
         {dividerLabel}
         <span className="h-px flex-1 bg-gray-200" />
