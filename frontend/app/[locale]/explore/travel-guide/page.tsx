@@ -20,10 +20,9 @@ import { PageHero } from "@/components/site/page-hero"
 import { buttonStyles, Section, SectionHeader } from "@/components/site/section"
 import { WeatherPanel } from "@/components/site/weather-panel"
 import { directionsUrl, ghormu, openStreetMapUrl } from "@/config/place"
-import { roadNote, roadStatus, type RoadLevel } from "@/content/road-status"
+import { VillageReports } from "@/components/site/village-reports"
 import guide from "@/content/travel-guide"
 import { getDictionary, localizePath } from "@/lib/i18n"
-import { formatDay } from "@/lib/i18n/dates"
 import { formatNumber } from "@/lib/i18n/format"
 import { crumbs, pageLocale, pageMetadata } from "@/lib/i18n/page"
 import { cn } from "@/lib/utils"
@@ -42,12 +41,6 @@ export async function generateMetadata({ params }: PageProps) {
 
 const PACK_ICONS = [Shirt, Umbrella, Footprints, Flashlight, BatteryCharging, Banknote, Pill, GlassWater]
 
-const ROAD_STYLES: Record<RoadLevel, string> = {
-  open: "bg-emerald-100 text-emerald-800 ring-emerald-600/20",
-  caution: "bg-amber-100 text-amber-800 ring-amber-600/20",
-  closed: "bg-red-100 text-red-800 ring-red-600/20",
-  unknown: "bg-muted text-muted-foreground ring-border",
-}
 
 export default async function TravelGuidePage({ params }: PageProps) {
   const locale = await pageLocale(params)
@@ -101,19 +94,7 @@ export default async function TravelGuidePage({ params }: PageProps) {
           </div>
 
           <div className="flex flex-col rounded-xl border border-border p-8 sm:p-10">
-            <h2 className="font-display text-2xl font-semibold">{t.road.title}</h2>
-            <span className={cn("mt-5 inline-flex w-fit items-center gap-2 rounded-full px-3 py-1 text-sm font-semibold ring-1", ROAD_STYLES[roadStatus.level])}>
-              <span aria-hidden="true" className="size-2 rounded-full bg-current" />
-              {t.road.levels[roadStatus.level]}
-            </span>
-            <p className="mt-4 leading-relaxed text-muted-foreground">
-              {roadStatus.level === "unknown" ? t.road.unknownBody : roadNote[locale]}
-            </p>
-            {roadStatus.checked && (
-              <p className="mt-auto pt-6 text-sm text-muted-foreground">
-                {t.road.checked}: {formatDay(locale, roadStatus.checked, { day: "numeric", month: "long", year: "numeric" })}
-              </p>
-            )}
+            <VillageReports locale={locale} travel />
           </div>
         </div>
       </Section>

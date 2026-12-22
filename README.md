@@ -13,6 +13,12 @@ The website of Ghormu, a hill village in Nepal: [ghormu.com](https://ghormu.com)
 
 Photographs are used with their owners' permission and credited wherever they appear.
 
+## Ghormu Today
+
+Open `/ne/today` or `/en/today`. In `/django-admin/`, staff with Village update permissions can add one report per topic and edit that entry for subsequent checks. Enter the actual confirmation time in Nepal, a short Nepali note, optional English translation and validity of 1–24 hours (default 6). Include the route, direction and confirmed departure in transport notes. Use only public information. Tick Published to share, or clear it to withdraw a report.
+
+The homepage and travel guide show road and transport reports. The full page adds water, electricity, mobile signal and the weather forecast. Visible pages refresh every two minutes. When offline, the site withholds live reports until it reconnects.
+
 ## Start here
 
 Install Docker Desktop with Linux containers and Python 3.14, then run from this directory:

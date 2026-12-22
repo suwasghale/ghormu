@@ -77,6 +77,7 @@ export const mainNav: NavItem[] = [
     href: "/updates",
     children: [
       { key: "news", href: "/updates" },
+      { key: "today", href: "/today" },
       { key: "announcements", href: "/updates/announcements" },
       { key: "development", href: "/updates/development" },
     ],
@@ -171,6 +172,7 @@ export const publishedPages = [
   "/community/surnames",
   "/community/events",
   "/updates",
+  "/today",
   "/updates/announcements",
   "/updates/development",
   "/contact",

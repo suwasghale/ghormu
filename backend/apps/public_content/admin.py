@@ -3,9 +3,21 @@ Django admin: a fallback editor at /django-admin/. Day-to-day editing
 happens in the site's own admin at /admin.
 """
 
-from django.contrib import admin
+from zoneinfo import ZoneInfo
 
-from apps.public_content.models import ArchiveItem, Event, MapPlace, Post, Project
+from django import forms
+from django.contrib import admin
+from django.core.exceptions import ValidationError
+from django.utils import timezone
+
+from apps.public_content.models import (
+    ArchiveItem,
+    Event,
+    MapPlace,
+    Post,
+    Project,
+    VillageUpdate,
+)
 
 
 @admin.register(Post)
@@ -48,3 +60,39 @@ class MapPlaceAdmin(admin.ModelAdmin):
     list_display = ("name_ne", "name_en", "category", "latitude", "longitude", "status")
     list_filter = ("category", "status")
     search_fields = ("name_ne", "name_en")
+
+
+class UpdateForm(forms.ModelForm):
+    class Meta:
+        model = VillageUpdate
+        fields = (
+            "topic",
+            "level",
+            "note_ne",
+            "note_en",
+            "checked_at",
+            "valid_hours",
+            "published",
+        )
+
+    def clean_checked_at(self):
+        checked = self.cleaned_data["checked_at"]
+        if checked > timezone.now():
+            raise ValidationError("The confirmation time cannot be in the future.")
+        return checked
+
+
+@admin.register(VillageUpdate)
+class VillageUpdateAdmin(admin.ModelAdmin):
+    form = UpdateForm
+    list_display = ("topic", "level", "published", "checked_at", "expires_at")
+
+    def get_readonly_fields(self, request, obj=None):
+        return ("topic",) if obj else ()
+
+    @timezone.override(ZoneInfo("Asia/Kathmandu"))
+    def changeform_view(self, request, *args, **kwargs):
+        response = super().changeform_view(request, *args, **kwargs)
+        if hasattr(response, "render"):
+            response.render()
+        return response

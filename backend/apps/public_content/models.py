@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import re
 import uuid
+from datetime import timedelta
 from urllib.parse import parse_qs, urlsplit
 
 from django.core.exceptions import ValidationError
@@ -34,6 +35,7 @@ from apps.public_content.choices import (
     PostKindChoices,
     ProjectStageChoices,
     RecognitionChoices,
+    VillageTopic,
 )
 from core.content import plain_text, sanitize_html, strip_html
 from core.models import PublishableModel, TimeStampedModel, UUIDModel
@@ -921,3 +923,32 @@ class ContributionCredit(UUIDModel, TimeStampedModel):
 
     def __str__(self) -> str:
         return f"{self.person} · {self.get_role_display()} · {self.contribution}"
+
+
+class VillageUpdate(models.Model):
+    class Level(models.TextChoices):
+        NORMAL = "normal", "Open / operating"
+        LIMITED = "limited", "Caution / limited"
+        STOPPED = "stopped", "Blocked / unavailable"
+
+    topic = models.CharField(max_length=12, choices=VillageTopic, unique=True)
+    level = models.CharField(max_length=10, choices=Level)
+    note_ne = models.CharField("Public details in Nepali", max_length=320)
+    note_en = models.CharField("Public details in English", max_length=320, blank=True)
+    checked_at = models.DateTimeField(
+        help_text="When confirmed in Nepal local time. Recheck before extending."
+    )
+    valid_hours = models.PositiveSmallIntegerField(
+        default=6, validators=[MinValueValidator(1), MaxValueValidator(24)]
+    )
+    published = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ("topic",)
+
+    def __str__(self):
+        return self.get_topic_display()
+
+    @property
+    def expires_at(self):
+        return self.checked_at + timedelta(hours=self.valid_hours)

@@ -105,3 +105,11 @@ class CreditRoleChoices(models.TextChoices):
     STORYTELLER = "storyteller", "Told the story"
     RESEARCHER = "researcher", "Researcher"
     TRANSLATOR = "translator", "Translator"
+
+
+class VillageTopic(models.TextChoices):
+    ROAD = "road", "Road and trail"
+    TRANSPORT = "transport", "Bus and jeep"
+    WATER = "water", "Water"
+    POWER = "power", "Electricity"
+    NETWORK = "network", "Mobile network"

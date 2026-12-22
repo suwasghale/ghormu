@@ -1,3 +1,4 @@
+import { VillageReports } from "@/components/site/village-reports"
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
@@ -162,6 +163,7 @@ export default async function HomePage({ params }: PageProps) {
           })}
         </ul>
       </nav>
+      <Container className="pt-8"><VillageReports locale={locale} compact /></Container>
 
       {/* ── What the village keeps: the page's one flourish ──── */}
       <Section tone="mist" labelledBy="collection-title" className="pb-10 sm:pb-12">

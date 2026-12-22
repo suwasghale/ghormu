@@ -2740,6 +2740,21 @@ paths:
           description: Avatar deleted successfully.
         '401':
           description: Authentication required.
+  /api/v1/content/today/:
+    get:
+      operationId: content_today_retrieve
+      description: Current public reports only. No staff identities or expired notes.
+      tags:
+      - content
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TodayResponse'
+          description: ''
 components:
   schemas:
     Address:
@@ -6369,6 +6384,81 @@ components:
           description: Indicates whether the user's email address has been verified.
       required:
       - email
+    LevelEnum:
+      enum:
+      - normal
+      - limited
+      - stopped
+      type: string
+      description: |-
+        * `normal` - Open / operating
+        * `limited` - Caution / limited
+        * `stopped` - Blocked / unavailable
+    TodayResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/Today'
+      required:
+      - data
+      - message
+      - success
+    Today:
+      type: object
+      properties:
+        reports:
+          type: array
+          items:
+            $ref: '#/components/schemas/Update'
+      required:
+      - reports
+    Update:
+      type: object
+      properties:
+        topic:
+          $ref: '#/components/schemas/VillageTopicEnum'
+        level:
+          $ref: '#/components/schemas/LevelEnum'
+        note_ne:
+          type: string
+          title: Public details in Nepali
+          maxLength: 320
+        note_en:
+          type: string
+          title: Public details in English
+          maxLength: 320
+        checked_at:
+          type: string
+          format: date-time
+          description: When confirmed in Nepal local time. Recheck before extending.
+        expires_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - checked_at
+      - expires_at
+      - level
+      - note_ne
+      - topic
+    VillageTopicEnum:
+      enum:
+      - road
+      - transport
+      - water
+      - power
+      - network
+      type: string
+      description: |-
+        * `road` - Road and trail
+        * `transport` - Bus and jeep
+        * `water` - Water
+        * `power` - Electricity
+        * `network` - Mobile network
   securitySchemes:
     jwtAuth:
       type: http

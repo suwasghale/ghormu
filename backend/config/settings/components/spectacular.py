@@ -36,6 +36,8 @@ SPECTACULAR_SETTINGS = {
     # fields, which generates two identically-shaped enums with
     # different names. Pin one.
     "ENUM_NAME_OVERRIDES": {
+        "VillageTopicEnum": "apps.public_content.choices.VillageTopic",
+        "TopicEnum": "apps.contact.models.ContactTopicChoices",
         "CountryEnum": "django_countries.countries",
         # Three unrelated "status" choice sets now exist: publication
         # state, sponsorship state and submission triage. Named here so

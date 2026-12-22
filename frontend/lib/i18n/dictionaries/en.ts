@@ -48,6 +48,7 @@ const en: Dictionary = {
 
     updates: "Updates",
     news: "News",
+    today: "Ghormu Today",
     announcements: "Announcements",
     development: "Development projects",
 

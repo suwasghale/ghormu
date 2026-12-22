@@ -38,7 +38,7 @@ Content that changes over time is managed in the admin at `/admin`, not written 
 - **Public reads** come from `/api/v1/content/...` (`posts`, `events`, `projects`, `archive`, `places`) and are fetched on the server by `frontend/lib/api/content.ts`, tagged and cached for five minutes. If the API is down, lists come back empty with `ok: false` and pages say so instead of failing.
 - **Rebuilds on publish.** Every admin write queues `core.tasks.revalidate_frontend_paths`, which posts to the frontend's `/api/revalidate` with `FRONTEND_REVALIDATE_SECRET`. The frontend checks it against `REVALIDATE_SECRET` and rebuilds the tagged pages in both languages. `python scripts/tasks.py bootstrap` writes the same random secret to both env files.
 - **Story and archive item pages** (`/updates/<slug>`, `/about/archive/<slug>`) are not built ahead of time. They render on first visit and stay cached until edited. That is why `app/[locale]/layout.tsx` must not set `dynamicParams = false`: it would turn every newly published address into a 404.
-- **Fixed facts** that rarely change stay in `frontend/content/` files rather than the database: emergency numbers, road status (`road-status.ts`), the travel route, attractions and local hosts. Empty lists are hidden or replaced by an honest "being prepared" note.
+- **Fixed facts** that rarely change stay in `frontend/content/` files rather than the database: emergency numbers, the travel route, attractions and local hosts. Empty lists are hidden or replaced by an honest "being prepared" note.
 
 ## Village map
 

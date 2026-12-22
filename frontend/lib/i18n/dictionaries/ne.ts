@@ -52,6 +52,7 @@ const ne = {
 
     updates: "सूचना",
     news: "समाचार",
+    today: "आजको घोर्मु",
     announcements: "घोषणाहरू",
     development: "विकास आयोजनाहरू",
 
