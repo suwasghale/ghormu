@@ -181,3 +181,27 @@ async function trim(name) {
 function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
+
+
+// Only published village updates are sent to the root worker.
+self.addEventListener("push", event => {
+  if (!event.data) return
+  const message = event.data.json()
+  const ne = message.locale !== "en"
+  const labels = ne
+    ? { road: "सडक र गोरेटो", transport: "बस र जीप", water: "खानेपानी", power: "बिजुली", network: "मोबाइल सञ्जाल" }
+    : { road: "Road and trail", transport: "Bus and jeep", water: "Drinking water", power: "Electricity", network: "Mobile signal" }
+  if (!Object.hasOwn(labels, message.topic)) return
+  const current = Date.parse(message.expires) > Date.now()
+  event.waitUntil(self.registration.showNotification((ne ? "घोर्मु" : "Ghormu") + " · " + labels[message.topic], {
+    body: current ? message.note : ne ? "पछिल्लो अवस्था जाँच्नुहोस्।" : "Check the latest conditions.",
+    lang: ne ? "ne" : "en", icon: "/icons/web-app-manifest-192x192.png",
+    tag: "ghormu-" + message.topic, data: { locale: ne ? "ne" : "en" },
+  }))
+})
+
+self.addEventListener("notificationclick", event => {
+  event.notification.close()
+  const path = event.notification.data?.locale === "en" ? "/en/today" : "/ne/today"
+  event.waitUntil(self.clients.openWindow(path))
+})

@@ -144,7 +144,15 @@ CELERY_WORKER_MAX_MEMORY_PER_CHILD = env.int(
     default=256000,
 )
 
+WEB_PUSH_SECRET = env("WEB_PUSH_SECRET", default="")
+WEB_PUSH_URL = env("WEB_PUSH_URL", default="http://frontend:3000/api/village-push")
+
 CELERY_BEAT_SCHEDULE = {
+    "village-push": {
+        "task": "apps.public_content.tasks.village_push",
+        "schedule": 60.0,
+        "options": {"expires": 55},
+    },
     "cleanup-expired-sessions": {
         "task": "apps.users.tasks.security.cleanup_expired_sessions",
         "schedule": crontab(hour=3, minute=0),

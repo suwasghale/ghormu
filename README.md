@@ -29,6 +29,22 @@ For offline use, choose **Enable offline reporting** on a private phone while co
 
 Deploy migration `public_content.0010_village_issue`. Give trusted staff view and change access to Village issues in Django admin. Check the observation time and confirm the situation independently. Select pending reports to verify or dismiss them. Mark verified reports resolved when appropriate. Review updates are private. To alert residents, publish a separate summary in Village updates without identifying the reporter.
 
+### Phase 3.4 — Optional Web Push
+
+Sign in, open **Ghormu Today → Follow village updates**, select topics and choose **Enable notifications**. Grant permission on the device. Use **Update notification topics** to apply subsequent changes to background delivery. Choose **Turn off notifications** before handing the device to someone else. Signing out alone leaves public notifications enabled. In-page preferences remain independent.
+
+Deploy the code and migration `public_content.0011_village_alerts`. Once the new code is on the Linux server, run the following once from the checkout as the deploy user. Replace the example address with a monitored email for push service operators.
+
+```bash
+python3 scripts/server.py init-push admin@example.org
+```
+
+Redeploy through the normal workflow so the frontend, backend, Celery worker and beat pick up the changed environment. The command requires OpenSSL and writes the VAPID private key, contact and internal relay secret into the ignored production environment. Back up that file privately. Changing the VAPID key requires devices to subscribe again. Without configuration, the site continues to offer in-page updates.
+
+The worker checks current published updates every minute. A new subscription can receive current reports immediately. Failed delivery is retried while the report is current. The relay accepts Google FCM, Mozilla and Apple Web Push endpoints. Only published summary text, topic, locale and expiry are sent. Private issue reports, household data and administrator identities are excluded.
+
+After deployment, check that `/api/village-push` returns a nonempty public key. Subscribe a test device and close the tab. Verify the next genuine published update arrives, opens the correct language page and stops after unsubscribe. Network outages and device settings can delay delivery. Expired reports should never be relied on for travel decisions.
+
 ## Buses and jeeps
 
 Open /ne/explore/transport or /en/explore/transport. In Django admin, add one Transport service per departure and direction. Enter the other endpoint, boarding point, operating days and operator. Use Nepal time and the one-way fare per seat in NPR. Leave the time or fare blank if unconfirmed. Keep private numbers out of public text. Confirm permission again on each save to display a phone number.

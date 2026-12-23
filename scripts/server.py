@@ -26,6 +26,7 @@ import socket
 import stat
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -116,6 +117,34 @@ def set_key(lines: list[str], key: str, value: str) -> None:
     lines.append(f"{key}={value}")
 
 
+PUSH_KEYS = ("WEB_PUSH_SECRET", "WEB_PUSH_PRIVATE_KEY", "WEB_PUSH_CONTACT")
+
+
+def init_push(email: str) -> None:
+    """Add VAPID credentials once, keeping existing deployment settings."""
+    if not re.fullmatch(r"[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", email):
+        sys.exit("Provide a monitored contact email for the push services.")
+    if not TARGET.is_file() or TARGET.is_symlink():
+        sys.exit("Set up the production environment first.")
+    previous = read_environment(TARGET)
+    if any(previous.get(key) for key in PUSH_KEYS):
+        sys.exit("Push settings already exist. No credentials were replaced.")
+    pem = subprocess.check_output(
+        ["openssl", "genpkey", "-algorithm", "EC", "-pkeyopt", "ec_paramgen_curve:P-256"],
+        text=True,
+    ).strip().splitlines()
+    if pem[0] != "-----BEGIN PRIVATE KEY-----" or pem[-1] != "-----END PRIVATE KEY-----":
+        sys.exit("Expected a PKCS8 private key.")
+    lines = TARGET.read_text(encoding="utf-8-sig").splitlines()
+    set_key(lines, "WEB_PUSH_SECRET", secrets.token_urlsafe(48))
+    set_key(lines, "WEB_PUSH_PRIVATE_KEY", "".join(pem[1:-1]))
+    set_key(lines, "WEB_PUSH_CONTACT", "mailto:" + email)
+    with tempfile.NamedTemporaryFile("w", dir=TARGET.parent, encoding="utf-8", delete=False) as tmp:
+        tmp.write("\n".join(lines) + "\n")
+    os.replace(tmp.name, TARGET)
+    print("Push credentials added. Redeploy to activate notifications.")
+
+
 def init_env(force: bool) -> None:
     site = load(SITE_FILE, strict=True)
 
@@ -135,6 +164,10 @@ def init_env(force: bool) -> None:
 
     for key, value in site_values(site).items():
         set_key(lines, key, value)
+
+    for key in PUSH_KEYS:
+        if previous.get(key):
+            set_key(lines, key, previous[key])
 
     for key in GENERATED:
         kept = previous.get(key, "")
@@ -460,6 +493,9 @@ def main() -> None:
     init = sub.add_parser("init-env", help="write backend/.env.production")
     init.add_argument("--force", action="store_true", help="answer again; generated secrets are kept")
 
+    push = sub.add_parser("init-push", help="configure background village notifications once")
+    push.add_argument("email", help="push service contact address")
+
     sub.add_parser("doctor", help="check everything a release needs")
 
     hub = sub.add_parser("github", help="print the GitHub settings to enter")
@@ -473,6 +509,8 @@ def main() -> None:
     try:
         if args.command == "init-env":
             init_env(args.force)
+        elif args.command == "init-push":
+            init_push(args.email)
         elif args.command == "doctor":
             sys.exit(doctor())
         else:

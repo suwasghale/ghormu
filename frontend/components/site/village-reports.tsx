@@ -1,5 +1,6 @@
 "use client"
 
+import { PushControls } from "./push-controls"
 import Link from "next/link"
 import { useEffect, useState } from "react"
 import { formatDate } from "@/lib/i18n/dates"
@@ -176,6 +177,7 @@ function WatchTopics({ locale, state }: { locale: Locale; state: State }) {
             save(next)
           }} />{t[topic]}
         </label>)}</div>
+      <PushControls locale={locale} topics={topics.filter(topic => watch[topic] !== undefined)} />
       {failed && <p>{ne ? "रोजाइ सुरक्षित भएन।" : "Preferences could not be saved."}</p>}
     </details>
     <div aria-live="polite">{unread.length > 0 && <div className="border-l-4 border-brand bg-brand/5 p-3">

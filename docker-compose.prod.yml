@@ -267,6 +267,9 @@ services:
       TRUST_EDGE_PROXY_HEADERS: "1"
       AUTH_COOKIE_PREFIX: ${APP_SLUG:-ghormu}
       # Checked by /api/revalidate; the backend sends the same value.
+      WEB_PUSH_SECRET: ${WEB_PUSH_SECRET:-}
+      WEB_PUSH_PRIVATE_KEY: ${WEB_PUSH_PRIVATE_KEY:-}
+      WEB_PUSH_CONTACT: ${WEB_PUSH_CONTACT:-}
       REVALIDATE_SECRET: ${FRONTEND_REVALIDATE_SECRET:-}
       # Optional: Google's 3D view on /explore/map. Without it the map uses
       # free open data. Restrict the key to the Map Tiles API and this domain.

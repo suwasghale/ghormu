@@ -2900,6 +2900,28 @@ paths:
           description: Avatar deleted successfully.
         '401':
           description: Authentication required.
+  /api/v1/content/alerts/:
+    post:
+      operationId: content_alerts_create
+      tags:
+      - content
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AlertPreferenceRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AlertPreferenceRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AlertPreferenceRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/content/issues/:
     get:
       operationId: content_issues_list
@@ -7115,6 +7137,57 @@ components:
       - owner
       - submission_id
       - topic
+    AlertPreferenceRequest:
+      type: object
+      properties:
+        endpoint:
+          type: string
+          minLength: 1
+          maxLength: 1500
+          pattern: ^https://(?:fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com)/[A-Za-z0-9_:/=-]+$
+        p256dh:
+          type: string
+          minLength: 1
+          pattern: ^[\w-]{87}$
+        auth:
+          type: string
+          minLength: 1
+          pattern: ^[\w-]{22}$
+        locale:
+          $ref: '#/components/schemas/LocaleEnum'
+        topics:
+          type: array
+          items:
+            $ref: '#/components/schemas/TopicsEnum'
+          maxItems: 5
+      required:
+      - auth
+      - endpoint
+      - locale
+      - p256dh
+      - topics
+    LocaleEnum:
+      enum:
+      - ne
+      - en
+      type: string
+      description: |-
+        * `ne` - ne
+        * `en` - en
+    TopicsEnum:
+      enum:
+      - road
+      - transport
+      - water
+      - power
+      - network
+      type: string
+      description: |-
+        * `road` - road
+        * `transport` - transport
+        * `water` - water
+        * `power` - power
+        * `network` - network
     VillageTopicEnum:
       enum:
       - road
