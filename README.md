@@ -57,6 +57,26 @@ Attach a public PDF if available. Remove private details before uploading. A dir
 
 Open **Funding, expenses and reports** under the project. The English page groups by Gregorian calendar year and the Nepali page uses Bikram Sambat where supported. Yearly totals include only published payments and receipts. They exclude cumulative reports. The project budget and dated spending summary remain separately maintained figures, so a partial transaction history cannot overwrite the official summary. Archive a project with financial records to remove it from public view.
 
+### Village project finances (4.3)
+
+Open **Updates → Development** in Nepali or English. The dashboard reads every page of published projects. If a page fails, the count changes during loading or a project appears twice, the page withholds the totals. Refresh to try again.
+
+Each total states how many projects supplied the figure. Reported spending uses each project's dated summary with a source. The net balance compares only projects that have both figures. A missing figure stays unknown and an explicit zero counts. An overall surplus can coexist with individual projects running over budget. Completion counts projects marked completed.
+
+The annual table groups the published transactions by calendar year. It uses Bikram Sambat for Nepali and Gregorian years for English, falling back to Gregorian years for the entire comparison if a date is outside the conversion table. These are calendar years, not fiscal years. A dash means no entries of that type were published. Source totals include funding receipts only.
+
+Select a year to inspect funding sources and export the report. **Download Excel** creates a workbook with summary, sources and individual records. **Print or save PDF** opens the browser print dialog for that year. Dates in the exported record list use YYYY-MM-DD (AD) in both languages. Cumulative reports are included for reference and excluded from payment totals.
+
+### Project timelines (4.4)
+
+Deploy the public content migration `0014_project_updates`. In the staff dashboard, open **News → Project updates**, choose the project and record the observation date. Choose progress, milestone, delay or work resumed. Explain what changed in Nepali and optionally add an English translation. For a delay, describe the cause and enter the expected completion date as understood at the time, if known.
+
+The percentage belongs to the observation. Leave it blank when unknown. Update the project's main stage and progress separately when the current position changes. This allows an editor to add older observations without rolling back the current summary.
+
+For a single picture, use a photo taken on the observation date. For a comparison, add a different earlier photo of the same site with its actual date. Obtain permission before uploading. Media addresses can be accessible independently of publication. Confirm permission in the form before publishing any photos.
+
+Only published entries for published projects appear under **Updates → Development → Project timeline**. The timeline shows the newest observation first. Readers can open each image at full size. Archive a project with existing updates instead of deleting it.
+
 ## Buses and jeeps
 
 Open /ne/explore/transport or /en/explore/transport. In Django admin, add one Transport service per departure and direction. Enter the other endpoint, boarding point, operating days and operator. Use Nepal time and the one-way fare per seat in NPR. Leave the time or fare blank if unconfirmed. Keep private numbers out of public text. Confirm permission again on each save to display a phone number.

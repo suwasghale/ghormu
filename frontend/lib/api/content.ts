@@ -61,6 +61,7 @@ export type Project = {
   title: string
   summary: string
   funding: string
+  timeline?: ProjectUpdate[]
   finances?: ProjectFinance[]
   budget_npr: number | null
   spent_npr: number | null
@@ -70,6 +71,19 @@ export type Project = {
   started_on: string | null
   completed_on: string | null
   image_url: string
+}
+
+export type ProjectUpdate = {
+  id: string
+  title: string
+  details: string
+  update_type: "progress" | "milestone" | "delay" | "resumed"
+  recorded_on: string
+  target_date: string | null
+  progress: number | null
+  photo_url: string
+  before_url: string
+  before_date: string | null
 }
 
 export type ProjectFinance = {
@@ -221,8 +235,29 @@ export function listEvents(locale: Locale, when?: "upcoming" | "past") {
   return list<ContentEvent>("events/", locale, CONTENT_TAGS.events, { when })
 }
 
-export function listProjects(locale: Locale) {
-  return list<Project>("projects/", locale, CONTENT_TAGS.projects)
+// A partial register must never be presented as the village balance.
+export async function listProjects(locale: Locale): Promise<ListResult<Project>> {
+  const items: Project[] = []
+  const unavailable = { items: [], ok: false }
+  const ids = new Set<string>()
+  let expected: number | undefined
+  for (let page = 1; ; page++) {
+    const { data } = await request<{
+      results: Project[]
+      pagination: { page: number; pages: number; count: number }
+    }>("projects/", locale, [CONTENT_TAGS.projects], { page: String(page), page_size: "60" })
+    if (!data || !Array.isArray(data.results) || data.pagination?.page !== page) return unavailable
+    const { count, pages } = data.pagination
+    expected ??= count
+    if (count !== expected || !Number.isSafeInteger(pages) || pages < page) return unavailable
+    for (const project of data.results) {
+      if (!project?.id || ids.has(project.id)) return unavailable
+      ids.add(project.id)
+      items.push(project)
+    }
+    if (page === pages) return items.length === expected ? { items, ok: true } : unavailable
+    if (!data.results.length || items.length >= expected) return unavailable
+  }
 }
 
 /** Pages of 60 to read before giving up: 1,200 items is years of collecting. */

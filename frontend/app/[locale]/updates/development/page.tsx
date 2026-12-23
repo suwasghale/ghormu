@@ -1,5 +1,7 @@
 import { CalendarCheck2, CalendarClock, Construction, HandCoins, Wallet } from "lucide-react"
 
+import { DevelopmentFinances } from "@/components/site/development-finances"
+import { ProjectTimeline } from "@/components/site/project-timeline"
 import { ProjectHistory } from "@/components/site/project-history"
 import { ContentImage, EmptyState, LoadFailed } from "@/components/site/content-ui"
 import { PageHero } from "@/components/site/page-hero"
@@ -75,6 +77,8 @@ export default async function DevelopmentPage({ params }: PageProps) {
               ))}
             </dl>
 
+            <DevelopmentFinances projects={items} locale={locale} />
+
             {byStage
               .filter(({ projects }) => projects.length > 0)
               .map(({ stage, projects }) => (
@@ -100,13 +104,13 @@ function ProjectCard({ project, locale, t }: { project: Project; locale: Locale;
   const day = (date: string) => formatDay(locale, date, { day: "numeric", month: "long", year: "numeric" })
 
   return (
-    <article className="flex flex-col overflow-hidden rounded-xl border border-border sm:flex-row">
+    <article className="flex flex-col overflow-hidden rounded-xl border border-border sm:flex-row sm:flex-wrap">
       {project.image_url && (
         <div className="aspect-[16/10] sm:aspect-auto sm:w-48 sm:shrink-0">
           <ContentImage src={project.image_url} alt="" className="h-full w-full" />
         </div>
       )}
-      <div className="flex flex-1 flex-col p-6">
+      <div className="flex min-w-0 flex-1 flex-col p-6 wrap-anywhere">
         <span className={cn("w-fit rounded-full px-2.5 py-0.5 text-xs font-semibold", STAGE_STYLES[project.stage])}>
           {t.stages[project.stage]}
         </span>
@@ -148,6 +152,9 @@ function ProjectCard({ project, locale, t }: { project: Project; locale: Locale;
           {project.started_on && <Fact icon={CalendarClock} label={t.started} value={day(project.started_on)} />}
           {project.completed_on && <Fact icon={CalendarCheck2} label={t.completed} value={day(project.completed_on)} />}
         </dl>
+      </div>
+      <div className="w-full min-w-0 px-6 pb-5 empty:hidden">
+        <ProjectTimeline entries={project.timeline ?? []} locale={locale} />
         <ProjectHistory entries={project.finances ?? []} locale={locale} />
       </div>
     </article>
