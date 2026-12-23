@@ -3,7 +3,7 @@ from uuid import uuid4
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import F, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
@@ -13,7 +13,14 @@ from rest_framework.response import Response
 
 from .api import AssignedCommunityMixin
 from .audit import apply_change
-from .models import Ceremony, Contribution, Family, FamilyAccess, FamilyProposal
+from .models import (
+    Ceremony,
+    Contribution,
+    Family,
+    FamilyAccess,
+    FamilyProposal,
+    TreasuryEntry,
+)
 
 
 def private(serializer):
@@ -49,6 +56,7 @@ class HouseholdEntry(serializers.ModelSerializer):
 
 
 class ProposalInput(serializers.Serializer):
+    submission_id = serializers.UUIDField(required=False)
     expected_revision = serializers.IntegerField(min_value=0)
     contributor = serializers.CharField(max_length=120)
     amount = serializers.DecimalField(
@@ -58,12 +66,23 @@ class ProposalInput(serializers.Serializer):
 
 
 class ProposalSummary(ProposalInput):
+    created_at = serializers.DateTimeField()
+    reviewed_at = serializers.DateTimeField(allow_null=True)
     id = serializers.IntegerField()
     contribution = serializers.IntegerField(source="contribution_id")
     decision = serializers.CharField()
 
 
+class AssistanceReceipt(serializers.ModelSerializer):
+    reversed_on = serializers.DateField(source="reversal.date", allow_null=True)
+
+    class Meta:
+        model = TreasuryEntry
+        fields = ("reference", "date", "amount", "reversed_on")
+
+
 class HouseholdSnapshot(serializers.Serializer):
+    assistance = AssistanceReceipt(many=True)
     id = serializers.IntegerField()
     community = serializers.CharField(source="family.community.slug")
     family = HouseholdLabel()
@@ -98,7 +117,22 @@ class MyHouseholds(generics.GenericAPIView):
         accounts = list(
             memberships(request.user).select_related("family__community").order_by("pk")
         )
+        receipts = {}
+        payments = (
+            TreasuryEntry.objects.filter(
+                welfarerequest__family_id__in=[a.family_id for a in accounts],
+                community_id=F("welfarerequest__family__community_id"),
+                fund="emergency",
+                kind="expense",
+            )
+            .annotate(household_id=F("welfarerequest__family_id"))
+            .select_related("reversal")
+            .order_by("-date", "-pk")
+        )
+        for payment in payments:
+            receipts.setdefault(payment.household_id, []).append(payment)
         for link in accounts:
+            link.assistance = receipts.get(link.family_id, [])
             link.entries = (
                 visible_entries(link.family)
                 .select_related("family", "ceremony__host")
@@ -131,6 +165,16 @@ class SubmitProposal(generics.GenericAPIView):
         form = self.get_serializer(data=request.data)
         form.is_valid(raise_exception=True)
         data = form.validated_data
+        if data.get("submission_id"):
+            prior = access.familyproposal_set.filter(
+                submission_id=data["submission_id"]
+            ).first()
+            if prior:
+                if prior.contribution_id != row.pk or any(
+                    getattr(prior, k) != v for k, v in data.items()
+                ):
+                    raise ValidationError("Request ID already used.")
+                return private(ProposalSummary(prior))
         if ceremony.gift_cost is not None or row.revision != data["expected_revision"]:
             raise ValidationError("Refresh the register. This entry changed or closed.")
         if row.contributor == data["contributor"] and row.amount == data["amount"]:

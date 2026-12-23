@@ -177,6 +177,51 @@ class BookView(AssignedCommunityMixin, generics.GenericAPIView):
         ):
             raise PermissionDenied("Only the current treasurer may post.")
 
+    def post_to_ledger(self, entry):
+        """Validate and insert under the community lock held by the caller."""
+        if entry.date > today() or (
+            self.last and entry.date < self.last.recorded_at.astimezone(NPT).date()
+        ):
+            raise ValidationError("Check the transaction date and custody period.")
+        if self.entries.filter(reference=entry.reference).exists():
+            raise ValidationError("Reference already used.")
+        if entry.reversal_of_id:
+            original = self.entries.filter(
+                pk=entry.reversal_of_id, reversal_of=None, reversal__isnull=True
+            ).first()
+            if (
+                not original
+                or original.date > entry.date
+                or any(
+                    getattr(entry, k) != getattr(original, k)
+                    for k in ("amount", "fund", "kind", "family_id", "fee_id")
+                )
+            ):
+                raise ValidationError("Invalid or repeated reversal.")
+        if entry.kind == "fee":
+            fee = AnnualFee.objects.filter(
+                pk=entry.fee_id, community=self.group, households=entry.family_id
+            ).first()
+            if not fee or not entry.family_id or entry.fund != "general":
+                raise ValidationError("Invalid household or fee.")
+            paid = sum(
+                signed(e)
+                for e in self.entries.filter(family_id=entry.family_id, fee=fee)
+            )
+            if not 0 <= paid + signed(entry) <= fee.amount:
+                raise ValidationError("Payment exceeds the household fee.")
+        elif entry.family_id or entry.fee_id:
+            raise ValidationError("Only fee payments use a household.")
+        # A backdated expense must also leave later historical balances valid.
+        running = Decimal(0)
+        for row in sorted(
+            [*self.entries.filter(fund=entry.fund), entry], key=lambda e: e.date
+        ):
+            running += signed(row)
+            if running < 0 or running >= 10**16:
+                raise ValidationError("Invalid fund balance.")
+        entry.save()
+
 
 class Treasury(BookView):
     serializer_class = TreasuryBook
@@ -248,48 +293,7 @@ class PostEntry(BookView):
             return Response(LedgerRecord(prior).data, headers=PRIVATE)
         self.authorize(data)
         entry = TreasuryEntry(community=self.group, actor=request.user, **fields)
-        if entry.date > today() or (
-            self.last and entry.date < self.last.recorded_at.astimezone(NPT).date()
-        ):
-            raise ValidationError("Check the transaction date and custody period.")
-        if self.entries.filter(reference=entry.reference).exists():
-            raise ValidationError("Reference already used.")
-        if entry.reversal_of_id:
-            original = self.entries.filter(
-                pk=entry.reversal_of_id, reversal_of=None, reversal__isnull=True
-            ).first()
-            if (
-                not original
-                or original.date > entry.date
-                or any(
-                    getattr(entry, k) != getattr(original, k)
-                    for k in ("amount", "fund", "kind", "family_id", "fee_id")
-                )
-            ):
-                raise ValidationError("Invalid or repeated reversal.")
-        if entry.kind == "fee":
-            fee = AnnualFee.objects.filter(
-                pk=entry.fee_id, community=self.group, households=entry.family_id
-            ).first()
-            if not fee or not entry.family_id or entry.fund != "general":
-                raise ValidationError("Invalid household or fee.")
-            paid = sum(
-                signed(e)
-                for e in self.entries.filter(family_id=entry.family_id, fee=fee)
-            )
-            if not 0 <= paid + signed(entry) <= fee.amount:
-                raise ValidationError("Payment exceeds the household fee.")
-        elif entry.family_id or entry.fee_id:
-            raise ValidationError("Only fee payments use a household.")
-        # A backdated expense must also leave later historical balances valid.
-        running = Decimal(0)
-        for row in sorted(
-            [*self.entries.filter(fund=entry.fund), entry], key=lambda e: e.date
-        ):
-            running += signed(row)
-            if running < 0 or running >= 10**16:
-                raise ValidationError("Invalid fund balance.")
-        entry.save()
+        self.post_to_ledger(entry)
         return Response(LedgerRecord(entry).data, headers=PRIVATE)
 
 

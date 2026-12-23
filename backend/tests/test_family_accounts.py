@@ -1,3 +1,5 @@
+from uuid import uuid4
+
 import pytest
 
 from apps.communities.models import (
@@ -165,3 +167,27 @@ def test_review(ledger, api_client, user, other_user, decision):
         ).status_code
         == 400
     )
+
+
+def test_passbook_correction_retry_after_review(ledger, api_client, user, other_user):
+    _, row, _, link = ledger
+    url = f"{mine}{link}/entries/{row.pk}/requests/"
+    payload = {**proposal, "submission_id": str(uuid4())}
+    first = api_client.post(url, payload, format="json").json()
+    api_client.force_authenticate(user)
+    assert (
+        api_client.post(
+            f"{admin}requests/{first['id']}/review/", {"decision": "declined"}
+        ).status_code
+        == 200
+    )
+    api_client.force_authenticate(other_user)
+    retry = api_client.post(url, payload, format="json").json()
+    assert retry["decision"] == "declined" and retry["reviewed_at"]
+    assert retry["submission_id"] == payload["submission_id"]
+    assert (
+        api_client.post(url, {**payload, "amount": "132.00"}, format="json").status_code
+        == 400
+    )
+    assert FamilyProposal.objects.count() == 1
+    assert api_client.get(mine).json()["households"][0]["requests"] == [retry]

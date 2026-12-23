@@ -146,6 +146,7 @@ class FamilyProposal(models.Model):
         return f"{self.contribution_id} / {self.decision}"
 
     access = models.ForeignKey(FamilyAccess, on_delete=models.CASCADE)
+    submission_id = models.UUIDField(null=True, editable=False)
     contribution = models.ForeignKey(Contribution, on_delete=models.PROTECT)
     expected_revision = models.PositiveIntegerField()
     contributor = models.CharField(max_length=120)
@@ -161,10 +162,13 @@ class FamilyProposal(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(
+                fields=["access", "submission_id"], name="family_correction_retry"
+            ),
+            models.UniqueConstraint(
                 fields=["access", "contribution"],
                 condition=models.Q(decision="pending"),
                 name="pending_family_proposal",
-            )
+            ),
         ]
 
 
@@ -368,5 +372,66 @@ class TreasuryEntry(models.Model):
                     )
                 ),
                 name="treasury_fee_household",
+            ),
+        ]
+
+
+class WelfareRequest(models.Model):
+    family = models.ForeignKey(Family, on_delete=models.PROTECT)
+    applicant = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    submission_id = models.UUIDField()
+    submitted_at = models.DateTimeField(auto_now_add=True)
+    category = models.CharField(
+        max_length=16,
+        choices=[
+            ("medical", "Medical"),
+            ("bereavement", "Bereavement"),
+            ("disaster", "Disaster relief"),
+            ("education", "Education"),
+        ],
+    )
+    requested = models.DecimalField(max_digits=12, decimal_places=2)
+    details = models.CharField(max_length=600)
+    reviewer = models.ForeignKey(
+        settings.AUTH_USER_MODEL, related_name="+", null=True, on_delete=models.PROTECT
+    )
+    reviewed_at = models.DateTimeField(null=True)
+    approved = models.DecimalField(max_digits=12, decimal_places=2, null=True)
+    decision_note = models.CharField(max_length=300, blank=True)
+    payment = models.OneToOneField(TreasuryEntry, null=True, on_delete=models.PROTECT)
+
+    def __str__(self):
+        return f"Welfare request #{self.pk}"
+
+    class Meta:
+        ordering = ["-pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["applicant", "submission_id"], name="welfare_retry"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(requested__gt=0), name="welfare_positive"
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(
+                        approved__isnull=True,
+                        reviewer__isnull=True,
+                        reviewed_at__isnull=True,
+                        payment__isnull=True,
+                    )
+                    | models.Q(
+                        approved__isnull=False,
+                        approved__gte=0,
+                        approved__lte=models.F("requested"),
+                        reviewer__isnull=False,
+                        reviewed_at__isnull=False,
+                    )
+                ),
+                name="welfare_decision",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(payment__isnull=True) | models.Q(approved__gt=0),
+                name="welfare_payment_approved",
             ),
         ]

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <link rel="manifest" href="./family.webmanifest">
-<title>मेरो परिवार · Ghormu</title>
+<title>परिवार पासबुक · Ghormu</title>
 <style>
 *{box-sizing:border-box}body{margin:0;color:#193c31;background:#f9f8f2;font:1rem/1.55 system-ui,sans-serif}
 main{max-width:46rem;margin:auto;padding:1.4rem 1rem 4rem;overflow-wrap:anywhere}h1,h2,p{margin:.6rem 0}
@@ -19,6 +19,11 @@ form,label,details,section{margin:.8rem 0}summary{cursor:pointer;text-decoration
 article,aside{border-top:1px solid #a7b7ac;padding:1rem 0}article h2{font-size:1.1rem}
 #status{color:#733a09}#stamp{font-size:.94rem}button:disabled{opacity:.6}
 [hidden]{display:none!important}
+.views{display:flex;flex-wrap:wrap;gap:.4rem;margin:1rem 0}
+.views button{flex:1;font-weight:600}
+.views button[aria-pressed=true]{background:#214f3d;color:white}
+h2{font-size:1.2rem}small{display:block;color:#52635c}
+@media print{main{display:none}}
 </style>
 <script type="module" src="./family.js"></script>
 </head>
@@ -37,6 +42,12 @@ article,aside{border-top:1px solid #a7b7ac;padding:1rem 0}article h2{font-size:1
 <div class="tools"><button id="sync"></button><button id="lock"></button></div>
 <p id="stamp"></p>
 <label><span id="houseLabel"></span><select id="house"></select></label>
+<div class="views" role="group">
+<button id="historyLabel" aria-pressed="true" aria-controls="history"></button>
+<button id="aidLabel" aria-pressed="false" aria-controls="assistance"></button>
+<button id="requestsLabel" aria-pressed="false" aria-controls="requests"></button>
+</div>
+<div id="history">
 <div class="filters">
 <label><span id="peerLabel"></span><select id="peer"></select></label>
 <label><span id="findLabel"></span><input id="find" type="search"></label>
@@ -44,6 +55,10 @@ article,aside{border-top:1px solid #a7b7ac;padding:1rem 0}article h2{font-size:1
 <label><span id="kindLabel"></span><select id="kind"></select></label>
 </div>
 <dl><div><dt id="givenLabel"></dt><dd id="given"></dd></div><div><dt id="receivedLabel"></dt><dd id="received"></dd></div></dl>
+<div id="entries"></div>
+</div>
+<section id="assistance" hidden></section>
+<section id="requests" hidden></section>
 <aside>
 <details id="download"><summary id="saveLabel"></summary>
 <form id="save"><p id="warning"></p>
@@ -51,7 +66,6 @@ article,aside{border-top:1px solid #a7b7ac;padding:1rem 0}article h2{font-size:1
 <button type="submit" id="store"></button></form></details>
 <button id="remove" hidden></button>
 </aside>
-<div id="entries"></div>
 </section>
 </main></body>
 </html>

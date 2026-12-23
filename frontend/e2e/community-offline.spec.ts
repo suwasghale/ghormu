@@ -5,7 +5,7 @@ import path from "node:path"
 import type { AddressInfo } from "node:net"
 
 function isAsset(url: string) {
-  return /^\/recorder\/(treasury\.html|treasury\.js|meetings\.html|meetings\.js|issues\.js|issues\.html|family\.html|family\.js|family\.webmanifest|device\.js|index\.html|worker\.js|recorder\.js|history\.js|corrections\.js|exports\.js|workbook\.js|manifest\.webmanifest)$/.test(url) ||
+  return /^\/recorder\/(welfare\.html|welfare\.js|treasury\.html|treasury\.js|meetings\.html|meetings\.js|issues\.js|issues\.html|family\.html|family\.js|family\.webmanifest|device\.js|index\.html|worker\.js|recorder\.js|history\.js|corrections\.js|exports\.js|workbook\.js|manifest\.webmanifest)$/.test(url) ||
     /^\/icons\/web-app-manifest-(192x192|512x512)\.png$/.test(url)
 }
 
@@ -259,7 +259,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v8")
+      const cache = await caches.open("ceremony-recorder-shell-v10")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")
@@ -363,7 +363,7 @@ test("household history stays private offline and refreshes access on reconnect"
   const peer = { id: 7, code: "GH007", representative: "Neighbour" }
   const ceremony = { id: 11, host: peer, recipient: "Host", date: "2026-12-12", kind: "marriage", closed: false }
   const row = { id: 99, family, ceremony, contributor: "Original", amount: "135.75", revision: 0 }
-  const entries = [row, { ...row, id: 100, family: peer, amount: "200.50", ceremony: { ...ceremony, id: 12, host: family, date: "2025-12-20", closed: true } }]
+  const entries = [row, { ...row, id: 101, amount:"5.00", ceremony:{ ...ceremony, id:13, date:"2024-02-02", host:{ ...peer,id:8,code:"GH008" } } }, { ...row, id: 100, family: peer, amount: "200.50", ceremony: { ...ceremony, id: 12, host: family, date: "2025-12-20", closed: true } }]
   let revoked = false
   const requests: unknown[] = []
   const server = createServer(async (req, res) => {
@@ -377,12 +377,16 @@ test("household history stays private offline and refreshes access on reconnect"
     const json = (value: unknown) => res.end(JSON.stringify(value))
     if (url.endsWith("/auth/me")) return json({ data: { id: owner } })
     if (url.endsWith("/my/households")) return json({ owner, as_of: new Date().toISOString(),
-      households: revoked ? [] : [{ id: 3, community: "ghale", family, entries, requests }] })
-    if (url.endsWith("/my/households/3/entries/99/requests")) {
+      households: revoked ? [] : [{ id: 3, community: "ghale", family, entries, requests, assistance: [
+        { date:"2026-11-08", amount:"123.45", reference:"AID-CONFIRMED", reversed_on:null },
+        { date:"2026-11-10", amount:"50.00", reference:"AID-REVERSED", reversed_on:"2026-11-12" },
+      ] }] })
+    if (/\/my\/households\/3\/entries\/(99|101)\/requests$/.test(url)) {
       const chunks = []
       for await (const chunk of req) chunks.push(chunk)
-      const request = { ...JSON.parse(Buffer.concat(chunks).toString()), contribution: 99, decision: "pending" }
+      const request = { ...JSON.parse(Buffer.concat(chunks).toString()), contribution: Number(url.split("/").at(-2)), decision: "pending" }
       requests.push(request)
+      if (request.contribution === 101) return res.writeHead(503).end()
       return json(request)
     }
     res.writeHead(404).end()
@@ -393,14 +397,14 @@ test("household history stays private offline and refreshes access on reconnect"
   try {
     await page.goto(origin + "/recorder/family.html?lang=en")
     await page.locator("#view").click()
-    await expect(page.locator("#given")).toContainText("135.75")
+    await expect(page.locator("#given")).toContainText("140.75")
     await expect(page.locator("#received")).toContainText("200.50")
     await page.locator("#peer").selectOption("7")
     await expect(page.locator("#entries article")).toHaveCount(2)
     await page.locator("#year").selectOption("2026")
     await expect(page.locator("#received")).toContainText("0.00")
     await page.locator("#find").fill("GH007")
-    await page.getByText("Request correction").click()
+    await page.getByText("Request correction", {exact:true}).click()
     await page.getByLabel("Correct amount").fill("145")
     await page.getByLabel("Reason").fill("Recounted cash")
     await page.getByText("Send request").click()
@@ -424,9 +428,32 @@ test("household history stays private offline and refreshes access on reconnect"
     await expect(page.locator("#gh-receipt")).toContainText("ghale-11-5")
     await page.keyboard.press("Escape")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
-    revoked = true
+    await page.getByText("Assistance received", {exact:true}).click()
+    await expect(page.locator("#assistance h2")).toContainText("123.45")
+    await expect(page.locator("#assistance")).toContainText("Reversed on · 2026-11-12")
+    await page.getByText("Correction requests", {exact:true}).click()
+    await expect(page.locator("#requests")).toContainText("Recounted cash")
+    await page.getByText("Ceremony history").click()
+    await page.getByText("Request correction", {exact:true}).click()
+    await page.getByLabel("Correct amount").fill("6.50")
+    await page.getByLabel("Reason").fill("Cash recounted offline")
+    await page.getByText("Send request").click()
+    await expect(page.locator("#status")).toHaveText("Pending sync")
+    await page.reload()
+    await page.locator("#pass").fill(pass)
+    await page.locator("#open").click()
+    await page.locator("#requestsLabel").click()
+    await expect(page.locator("#requests")).toContainText("Cash recounted offline")
+    expect(requests).toHaveLength(1)
     await context.setOffline(false)
+    await expect.poll(()=>requests.length).toBe(2)
+    await page.locator("#sync").click()
+    await expect(page.locator("#requests")).not.toContainText("Pending sync")
+    expect(requests).toHaveLength(2)
+    revoked = true
+    await page.locator("#sync").click()
     await expect(page.locator("#status")).toContainText("Ask your community administrator")
+    await expect(page.locator("#assistance")).toBeEmpty()
     await page.reload()
     await expect(page.locator("#view")).toBeVisible()
     await expect(page.locator("#unlock")).toBeHidden()
@@ -631,6 +658,92 @@ test("treasury confirms a queued fee exactly once after losing the acknowledgeme
     await page.getByText("Download Excel").click()
     const file = await download
     expect((await readFile(await file.path())).toString()).toContain("V-101")
+  } finally {
+    server.closeAllConnections()
+    await new Promise<void>(resolve => server.close(() => resolve()))
+  }
+})
+
+test("private assistance survives offline reload, then moves through review and payment", async ({ context, page }) => {
+  const applicant = "3dc7111a-c023-4bb9-a74a-ce75d85cf5d9"
+  const officer = "3dc7111a-c023-4bb9-a74a-ce75d85cf5da"
+  let owner = applicant
+  const submissions: object[] = []
+  const cases: Record<string, unknown>[] = []
+  const server = createServer(async (req, res) => {
+    const url = new URL(req.url!, "http://localhost").pathname
+    if (isAsset(url)) {
+      res.setHeader("Content-Type", assetType(url))
+      res.end(await readFile(path.join(process.cwd(), "public", url)))
+      return
+    }
+    res.setHeader("Content-Type", "application/json")
+    const json = (value: unknown) => res.end(JSON.stringify(value))
+    if (url === "/api/proxy/auth/me") return json({data:{id:owner}})
+    if (req.method === "GET" && url.endsWith("/welfare")) {
+      return json({ owner, families:[{id:1,code:"GH001",community:"ghale",representative:"Private name"}],
+        cases, excluded:[], handover:2, treasurer:true })
+    }
+    const chunks = []
+    for await (const chunk of req) chunks.push(chunk)
+    if (!chunks.length) return res.writeHead(404).end()
+    const body = JSON.parse(Buffer.concat(chunks).toString())
+    if (url.endsWith("/my/welfare")) {
+      submissions.push(body)
+      cases.push({...body,id:1,applicant,submitted_at:new Date().toISOString(),state:"pending"})
+    } else if (url.endsWith("/1/review")) {
+      Object.assign(cases[0],body,{reviewer:owner,reviewed_at:new Date().toISOString(),state:"approved"})
+    } else if (url.endsWith("/1/pay")) {
+      Object.assign(cases[0],{payer:owner,paid_at:new Date().toISOString(),state:"paid",reference:"AID-123"})
+    } else return res.writeHead(404).end()
+    return json(cases[0])
+  })
+  await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve))
+  const url = "http://127.0.0.1:" + (server.address() as AddressInfo).port + "/recorder/welfare.html?lang=en"
+  try {
+    await page.setViewportSize({width:375,height:740})
+    await page.goto(url)
+    await page.getByLabel("Device passphrase").fill("welfare test device")
+    await page.getByText("Enable offline requests").click()
+    await expect(page.getByRole("status")).toHaveText("Up to date.")
+    await context.setOffline(true)
+    await page.getByText("Request assistance", {exact:true}).click()
+    await page.getByLabel("Household").selectOption("1")
+    await page.getByLabel("Assistance type").selectOption("education")
+    await page.getByLabel("Amount requested").fill("350.50")
+    await page.getByLabel("What help is needed?").fill("School supplies")
+    await page.getByText("Save and submit").click()
+    await expect(page.getByText("Pending sync · 1")).toBeVisible()
+    await page.reload()
+    await page.getByLabel("Device passphrase").fill("welfare test device")
+    await page.getByText("Unlock").click()
+    await expect(page.getByText("Pending sync · 1")).toBeVisible()
+    await expect(page.locator("body")).not.toContainText("Private name")
+    expect(submissions).toHaveLength(0)
+    await context.setOffline(false)
+    await expect(page.locator("#report")).toContainText("School supplies")
+    await expect(page.getByText("Pending sync · 0")).toBeVisible()
+    expect(submissions).toHaveLength(1)
+    expect(submissions[0]).toMatchObject({owner:applicant, family:1, assistance:"education", requested:"350.50"})
+    await context.setOffline(true)
+    await page.reload()
+    await page.getByLabel("Device passphrase").fill("welfare test device")
+    await page.getByText("Unlock").click()
+    await expect(page.getByText("Pending sync · 0")).toBeVisible()
+    await expect(page.locator("body")).not.toContainText("School supplies")
+    await context.setOffline(false)
+    owner=officer
+    await page.goto(url+"&community=ghale")
+    await page.getByText("Continue online only").click()
+    await page.getByText("Review request").click()
+    await page.getByLabel("Approved amount").fill("300.00")
+    await page.getByLabel("Reason shared").fill("Books approved")
+    page.on("dialog", d=>d.accept())
+    await page.getByText("Save decision").click()
+    await page.getByText("Record emergency payment").click()
+    await expect(page.locator("#report")).toContainText("AID-123")
+    expect(cases[0]).toMatchObject({state:"paid", approved:"300.00", payer:officer})
+    expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
   } finally {
     server.closeAllConnections()
     await new Promise<void>(resolve => server.close(() => resolve()))

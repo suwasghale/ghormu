@@ -1,7 +1,7 @@
 {
   "id": "/recorder/family.html",
-  "name": "मेरो परिवार · Ghormu",
-  "short_name": "मेरो परिवार",
+  "name": "परिवार पासबुक · Ghormu",
+  "short_name": "परिवार पासबुक",
   "start_url": "/recorder/family.html",
   "scope": "/recorder/",
   "display": "standalone",

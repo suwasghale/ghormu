@@ -187,6 +187,10 @@ function Register({ community, t }: { community: Community; t: Translate }) {
       href={`/recorder/treasury.html?community=${encodeURIComponent(community.slug)}&lang=${t("ne","en")}`}>
       {t("सामुदायिक कोष र सदस्यता शुल्क", "Community treasury and membership fees")}
     </a>
+    <a className="block py-3 font-semibold underline underline-offset-4 print:hidden"
+      href={`/recorder/welfare.html?community=${encodeURIComponent(community.slug)}&lang=${t("ne","en")}`}>
+      {t("सहायता समिति र भुक्तानी", "Assistance committee and payments")}
+    </a>
     <FamilyAccounts base={base} families={list} t={t} />
     <section className={card + " print:hidden"}>
       <h2 className={heading}>{t("परिवार दर्ता", "Family register")} · {list.length}</h2>
@@ -228,7 +232,10 @@ function Workspace({ english }: { english: boolean }) {
     <nav className="flex justify-between underline print:hidden"><a href={english ? "/en/community" : "/ne/community"}>{t("समुदाय", "Community")}</a>
       <a href={english ? "/portal" : "/portal?lang=en"}>{t("English", "नेपाली")}</a></nav>
     <h1 className="font-display text-4xl font-semibold">{group && t(group.nepali_name, group.name) + " · "}{t("सामुदायिक पोर्टल", "Community portal")}</h1>
-    <a className="block py-2 font-semibold underline underline-offset-4 print:hidden" href={"/recorder/family.html?lang=" + t("ne", "en")}>{t("मेरो परिवारको योगदान", "My household contributions")}</a>
+    <a className="block py-2 font-semibold underline underline-offset-4 print:hidden" href={"/recorder/family.html?lang=" + t("ne", "en")}>{t("मेरो परिवारको पासबुक", "My household passbook")}</a>
+    <a className="block py-2 font-semibold underline underline-offset-4 print:hidden" href={"/recorder/welfare.html?lang=" + t("ne","en")}>
+      {t("मेरो परिवारको सहायता अनुरोध", "My household assistance requests")}
+    </a>
     {group && <p className="hidden print:block">Ghormu {group.name} Group</p>}
     {!groups.data || groups.isError ? <LoadState failed={groups.isError} t={t} /> : group ? <>
       {groups.data.length > 1 && <select aria-label={t("समुदाय", "Community")} className={input + " print:hidden"} value={group.slug} onChange={e => setSlug(e.target.value)}>

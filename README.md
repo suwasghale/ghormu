@@ -196,6 +196,41 @@ Old custody periods cannot post new entries after reconciliation. If an old
 device has outstanding records, reconcile those references with the current
 treasurer before re-entering any missing payment.
 
+## Welfare and emergency assistance (4.9)
+
+Apply communities migration 0009_welfare. In **Portal → My household assistance
+requests**, verified members with an active household link can request help for
+medical care, bereavement, disaster relief or education. Each applicant sees
+only their own submissions while the household link remains active. Keep the
+description brief and omit diagnoses, banking information and ID numbers.
+This workflow records requests and payments. It does not dispatch help or
+transfer money.
+
+Under **Portal → Assistance committee and payments**, assigned administrators
+can see their community's case history and submit on a household's behalf.
+The filing administrator is the applicant for such cases. Administrators
+linked to the beneficiary household and the person who filed the request
+cannot review or pay it.
+
+1. One eligible administrator records a final decision and a reason shared
+   with the applicant. Approval may be partial. A decline records zero.
+2. Assign a treasurer through the treasury handover and verify that the
+   emergency fund covers the approved amount. An eligible treasurer can
+   also be the reviewer. Approval does not reserve funds.
+3. Record an actual payment once from the approved case. The treasury entry
+   uses an opaque reference and a generic description. Do not enter the same
+   expense manually. If a receipt is interrupted, refresh before retrying.
+   A treasury reversal marks the case reversed. A replacement payment needs
+   a newly reviewed request.
+
+For offline intake, open the appropriate page while signed in, enable offline
+requests on a private device and bookmark the page. Household codes and unsent
+requests are encrypted locally. Reconnect with the same account, unlock and
+check that pending sync reaches zero. Losing the passphrase or clearing site
+data can lose unsent requests. Online access is required to view submitted
+history, approve assistance and record a disbursement. Protect database access
+and backups because they include private case details.
+
 ## Buses and jeeps
 
 Open /ne/explore/transport or /en/explore/transport. In Django admin, add one Transport service per departure and direction. Enter the other endpoint, boarding point, operating days and operator. Use Nepal time and the one-way fare per seat in NPR. Leave the time or fare blank if unconfirmed. Keep private numbers out of public text. Confirm permission again on each save to display a phone number.
@@ -253,10 +288,32 @@ An assigned administrator opens /portal, selects their community, then chooses a
 Apply the communities migration `0006_family_accounts` with the backend. Existing accounts start without household access. Each member uses their own verified Ghormu login.
 
 1. Confirm membership directly with the household. In **/portal → Family accounts and requests**, an assigned administrator selects the exact household code, enters the member's verified email and confirms **Grant access**. Check the representative and code, especially for separated households. Each branch requires its own approval.
-2. The member signs in, opens **My household contributions** and selects **View online**. Choose a linked household and filter by the other household, year, ceremony or person. Totals show the filtered cash amounts. Use **Receipt → Print or save PDF** for a personal copy.
-3. For an open ceremony, members can select **Request correction** online and supply a proposed name or amount and a reason. The original stays in force until an assigned administrator approves it. In **Family accounts and requests**, refresh and review all pending requests before handover. Decline outdated requests and ask the member to check the current record. Approvals go into the ceremony audit log.
+2. The member signs in, opens **My household passbook** and selects **View online**. Choose a linked household and filter by the other household, year, ceremony or person. Totals show the filtered cash amounts. Use **Receipt → Print or save PDF** for a personal copy.
+3. For an open ceremony, members can select **Request correction** under **Ceremony history** and supply a proposed name or amount and a reason. The original stays in force until an assigned administrator approves it. In **Family accounts and requests**, refresh and review all pending requests before handover. Decline outdated requests and ask the member to check the current record. Approvals go into the ceremony audit log.
 4. On a private device, use **Save for offline use** with a passphrase of at least ten characters. Bookmark or install `/recorder/family.html`. Test **Unlock saved copy** with data off. The encrypted copy contains all linked households for that login and is separate from the administrator archive. Keep the same login to refresh on reconnect. Use **Lock** after reading and **Remove saved copy** before sharing the device.
 5. **Revoke access** ends server access to that household and cancels its pending requests. A successful refresh of the unlocked copy with the original account drops revoked households. A disconnected phone may retain readable records until it refreshes. Exported receipts remain outside the app.
+
+### Household passbook (4.10)
+
+Apply communities migrations 0009_welfare and 0010_passbook in order. The
+existing household bookmark and encrypted copy still work. Refresh online
+once to add assistance payments to an older copy.
+
+- **Ceremony history** shows payments given and received. The filters and
+  totals apply only to ceremony contributions.
+- **Assistance received** lists the linked household's payment dates, amounts,
+  references and reversals. Reversed payments are excluded from the total.
+  Case descriptions, categories and committee notes stay out of the passbook.
+- **Correction requests** tracks proposed corrections to ceremony payments.
+  An unlocked encrypted copy can queue a request without connectivity.
+  Reconnect on the original account or select Refresh. Check requests flagged
+  as changed or closed before discarding the local copy. Requests are matched
+  by submission ID so retries cannot reopen an already reviewed correction.
+  The recorded payment changes only after approval.
+
+The passbook contains no annual dues. Revoked links and their local requests
+are removed on the next successful refresh. Keep the passphrase and device
+data until queued corrections are confirmed.
 
 ### Contribution corrections and audit log (2.3)
 

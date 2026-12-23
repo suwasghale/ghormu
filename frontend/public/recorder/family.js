@@ -12,7 +12,10 @@ const status = message => { el("status").textContent = message }
 const kinds = { marriage: t("विवाह", "Marriage"), chhewar: t("छेवर", "Chhewar"), gufa_basne: t("गुफा बस्ने", "Gufa Basne"), other: t("अन्य", "Other") }
 const decisions = { pending: t("समीक्षामा", "Pending review"), approved: t("स्वीकृत", "Approved"), declined: t("अस्वीकृत", "Declined") }
 const labels = {
-  title: t("मेरो परिवारको योगदान", "My household contributions"),
+  title: t("मेरो परिवारको पासबुक","My household passbook"),
+  historyLabel: t("समारोह योगदान","Ceremony history"),
+  aidLabel: t("प्राप्त सहायता","Assistance received"),
+  requestsLabel: t("सच्याउने अनुरोध","Correction requests"),
   back: t("पोर्टल", "Portal"), language: t("English", "नेपाली"),
   view: t("अनलाइन हेर्नुहोस्", "View online"),
   unlockLabel: t("गोप्य वाक्यांश", "Device passphrase"), open: t("सुरक्षित प्रति खोल्नुहोस्", "Unlock saved copy"),
@@ -23,7 +26,7 @@ const labels = {
   givenLabel: t("दिएको जम्मा", "Total given"), receivedLabel: t("पाएको जम्मा", "Total received"),
   saveLabel: t("अफलाइन हेर्न राख्नुहोस्", "Save for offline use"),
   newLabel: t("नयाँ गोप्य वाक्यांश (कम्तीमा १० अक्षर)", "New passphrase (at least 10 characters)"),
-  warning: t("आफ्नै फोनमा मात्र राख्नुहोस्। खातासँग जोडिएका सबै परिवारको विवरण सुरक्षित हुन्छ। पहुँच हटेपछि पनि पुरानो प्रति अफलाइन खुल्न सक्छ।", "Use a private device. This saves all households linked to your account. A saved copy can remain readable offline after access ends."),
+  warning: t("निजी उपकरणमा मात्र राख्नुहोस्। सबै जोडिएका घरको योगदान, प्राप्त सहायता र सच्याउने अनुरोध सुरक्षित हुन्छन्। पहुँच हटेपछि पनि अद्यावधिक नगरेसम्म हेर्न मिल्छ।","Use a private device. This saves contributions, assistance receipts and correction requests for all linked households. Offline copies remain readable until refreshed after access ends."),
   store: t("सुरक्षित गर्नुहोस्", "Save encrypted copy"), remove: t("फोनबाट हटाउनुहोस्", "Remove saved copy"),
 }
 document.documentElement.lang = t("ne","en")
@@ -48,7 +51,71 @@ function options(id, rows) {
   select.replaceChildren(...rows.map(([value, label]) => new Option(label, value)))
   if (rows.some(([value]) => String(value) === previous)) select.value = previous
 }
+const queued = () => data?.queue ?? []
+const waiting = t("पठाउन बाँकी","Pending sync")
+const conflict = t("विवरण फेरिएको वा बन्द भएको छ। जाँच्नुहोस्।","Check the latest entry. It changed, closed or already has a request.")
+function panel(id) {
+  for (const node of document.querySelectorAll(".views button")) {
+    const section = node.getAttribute("aria-controls")
+    node.setAttribute("aria-pressed", String(section === id))
+    el(section).hidden = section !== id
+  }
+}
+for (const node of document.querySelectorAll(".views button")) node.onclick = () => panel(node.getAttribute("aria-controls"))
+
+function assistance(account) {
+  const area = el("assistance")
+  area.replaceChildren()
+  const rows = account.assistance
+  if (!rows) return add(area,"p",t("अनलाइन हुँदा अद्यावधिक गर्नुहोस्।","Refresh online to add assistance to this saved copy."))
+  if (!rows.length) return add(area,"p",t("सहायता प्राप्त भएको छैन।","No assistance payments recorded."))
+  const total = rows.reduce((sum,r) => r.reversed_on ? sum : sum+paise(r.amount),0n)
+  add(area,"h2",labels.aidLabel+" · "+money(total))
+  for (const row of rows) {
+    const item = add(area,"article","")
+    add(item,"strong",row.date+" · "+money(paise(row.amount)))
+    add(item,"p",row.reference)
+    if (row.reversed_on) add(item,"small",t("उल्टाइएको मिति","Reversed on")+" · "+row.reversed_on)
+  }
+}
+
+function corrections(account) {
+  const area=el("requests")
+  area.replaceChildren()
+  const local=queued().filter(q=>q.link===account.id)
+  for (const request of [...local,...account.requests]) {
+    const entry=account.entries.find(r=>r.id===request.contribution)
+    const item=add(area,"article","")
+    add(item,"strong",request.decision ? decisions[request.decision] : waiting)
+    if (entry) add(item,"p",entry.ceremony.date+" · "+kinds[entry.ceremony.kind]+" · "+entry.ceremony.recipient)
+    add(item,"p",request.contributor+" · "+money(paise(request.amount))+" · "+request.reason)
+    if (request.created_at) add(item,"small",new Date(request.created_at).toLocaleString(t("ne-NP","en-GB"),{timeZone:"Asia/Kathmandu"})+" NPT")
+    if (!request.decision) {
+      if (request.blocked) add(item,"p",conflict)
+      add(item,"button",t("स्थानीय अनुरोध हटाउनुहोस्","Discard local copy")).onclick = () => run(async ()=>{
+        if (!confirm(t("उपकरणबाट मात्र हटाउने?","Discard this local copy? This cannot cancel an already submitted request."))) return
+        await persist({...data,queue:queued().filter(q=>q.submission_id!==request.submission_id)})
+        render()
+        status("")
+      })
+    }
+  }
+  if (!area.children.length) add(area,"p",t("अनुरोध छैन।","No correction requests."))
+  el("requestsLabel").textContent=labels.requestsLabel+(local.length ? " ("+local.length+")" : "")
+}
+
+async function persist(next) {
+  await archive("save",key,next,slot,salt)
+  data=next
+}
+function send(link,id,{contributor,amount,reason,expected_revision,submission_id}) {
+  return api(base+"/"+link+"/entries/"+id+"/requests",{contributor,amount,reason,expected_revision,submission_id})
+}
 function proposal(article, account, row) {
+  if (queued().some(q=>q.link===account.id && q.contribution===row.id)) {
+    add(article,"p",waiting)
+    return
+  }
   const last = account.requests.find(r => r.contribution === row.id)
   if (last) add(article, "p", decisions[last.decision] + " · " + last.contributor + " · NPR " + last.amount + " · " + last.reason)
   if (row.ceremony.closed || last?.decision === "pending") return
@@ -62,7 +129,9 @@ function proposal(article, account, row) {
   const who = field(t("रकम बुझाउने व्यक्ति", "Contributor"), row.contributor, { maxLength: 120 })
   const amount = field(t("सही रकम", "Correct amount (NPR)"), row.amount, { type: "number", step: "0.01", min: "0.01", max: "9999999999.99" })
   const reason = field(t("कारण", "Reason"), "", { maxLength: 500 })
-  const feedback = add(form, "p", t("अनुरोध पठाउन इन्टरनेट चाहिन्छ।", "Sending a request requires a connection."))
+  const feedback = add(form,"p",key ? t("इन्टरनेट नभए अनुरोध यहीँ सुरक्षित हुन्छ।","Offline requests stay encrypted on this device until sync.") : t("अफलाइनका लागि पहिले पासबुक सुरक्षित गर्नुहोस्।","Save the passbook first to request corrections offline."))
+  let submission_id = crypto.randomUUID()
+  form.oninput = () => { submission_id=crypto.randomUUID() }
   feedback.setAttribute("role", "status")
   add(form, "button", t("पठाउनुहोस्", "Send request")).type = "submit"
   form.onsubmit = event => {
@@ -72,14 +141,19 @@ function proposal(article, account, row) {
       return
     }
     run(async () => {
+      const payload={submission_id,contributor:who.value.trim(),amount:amount.value,expected_revision:row.revision,reason:reason.value.trim()}
+      if (key) {
+        await persist({...data,queue:[...queued(),{...payload,link:account.id,contribution:row.id}]})
+        render()
+        status(waiting)
+        if (navigator.onLine) await refresh()
+        return
+      }
       try {
         if (await identity() !== data.owner) throw Error()
-        const request = await api(base + "/" + account.id + "/entries/" + row.id + "/requests", {
-          contributor: who.value.trim(), amount: amount.value, expected_revision: row.revision, reason: reason.value.trim(),
-        })
+        const request = await send(account.id,row.id,payload)
         account.requests.unshift(request)
         render()
-        if (key) await archive("save", key, data, slot, salt)
       } catch {
         feedback.textContent = t("अनुरोध पुष्टि भएन। अनलाइन विवरण जाँच्नुहोस्।", "Request unconfirmed. Refresh online to check the entry.")
       }
@@ -88,6 +162,8 @@ function proposal(article, account, row) {
 }
 function render() {
   const account = household()
+  assistance(account)
+  corrections(account)
   const query = el("find").value.trim().toLowerCase()
   const year = el("year").value
   const kind = el("kind").value
@@ -135,6 +211,9 @@ function show() {
   el("unlock").hidden = !salt
   if (el("desk").hidden) {
     el("entries").replaceChildren()
+    el("requests").replaceChildren()
+    el("assistance").replaceChildren()
+    panel("history")
     el("house").replaceChildren()
     el("peer").replaceChildren()
     el("find").value = ""
@@ -143,7 +222,9 @@ function show() {
     return
   }
   el("download").hidden = !ready || !!salt
+  if (salt) el("download").open=false
   el("remove").hidden = !key
+  el("remove").disabled = !!queued().length
   el("stamp").textContent = t("पछिल्लो विवरण", "Last updated") + " · " + new Date(data.as_of).toLocaleString(t("ne-NP","en-GB"), { timeZone:"Asia/Kathmandu" }) + " NPT"
   options("house", data.households.map(h => [h.id, h.community + " · " + name(h.family)]))
   filters()
@@ -153,14 +234,51 @@ async function refresh() {
   if (data && data.owner !== owner) throw Error()
   const latest = await api(base)
   if (latest.owner !== owner) throw Error()
-  data = latest
-  show()
-  if (key && !data.households.length) {
-    await archive("remove", key, null, slot)
+  if (!key) {
+    data = latest
+    show()
+    if (data.households.length) status("")
+    return
+  }
+  if (!latest.households.length) {
+    data = latest
+    show()
+    await archive("remove",key,null,slot)
     key = salt = undefined
-  } else if (key) await archive("save", key, data, slot, salt)
-  if (data.households.length) status("")
-  else show()
+    show()
+    return
+  }
+  // Reconcile the server copy first. Never send a correction for revoked
+  // access, or apply an old proposal to an entry that has since changed.
+  const byLink = new Map(latest.households.map(h=>[h.id,h]))
+  latest.queue = queued().filter(item => {
+    const account = byLink.get(item.link)
+    return account && !account.requests.some(r=>r.submission_id===item.submission_id)
+  })
+  await persist(latest)
+  show()
+  if (!latest.queue.length) return status("")
+  for (const item of latest.queue) {
+    const account=byLink.get(item.link)
+    const row=account.entries.find(r=>r.id===item.contribution)
+    if (!row || row.ceremony.closed || row.revision!==item.expected_revision ||
+        account.requests.some(r=>r.contribution===item.contribution && r.decision==="pending")) {
+      item.blocked=true
+      continue
+    }
+    try {
+      const result=await send(item.link,item.contribution,item)
+      if (result.submission_id!==item.submission_id) throw Error()
+      account.requests.unshift(result)
+      data.queue=data.queue.filter(q=>q.submission_id!==item.submission_id)
+    } catch (error) {
+      if (error.status===400 || error.status===404) item.blocked=true
+      else break
+    }
+  }
+  await persist(data)
+  show()
+  status(queued().some(q=>q.blocked) ? conflict : queued().length ? waiting : "")
 }
 async function run(task) {
   if (busy) return
@@ -210,13 +328,14 @@ el("save").onsubmit = event => {
   })
 }
 el("remove").onclick = () => run(async () => {
+  if (queued().length) return status(waiting)
   if (!confirm(t("फोनबाट प्रति हटाउने?", "Remove this device copy?"))) return
   await archive("remove", key, null, slot)
   location.reload()
 })
 el("lock").onclick = () => location.reload()
 window.addEventListener("online", () => {
-  if (data && !document.querySelector("details[open]")) run(refresh)
+  if (data && !document.querySelector("#entries details[open]")) run(refresh)
 })
 let hiddenAt
 document.addEventListener("visibilitychange", () => {
@@ -246,4 +365,9 @@ async function start() {
   catch { ready = false }
   show()
 }
-start()
+if (navigator.locks) navigator.locks.request("household-passbook", {ifAvailable:true},async lock=>{
+  if (!lock) return status(t("अर्को पासबुक ट्याब बन्द गरी फेरि खोल्नुहोस्।","Close the other passbook tab and reload."))
+  await start()
+  await new Promise(resolve=>window.addEventListener("pagehide",resolve,{once:true}))
+})
+else start()

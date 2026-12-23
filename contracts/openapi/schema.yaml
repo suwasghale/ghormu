@@ -2413,6 +2413,170 @@ paths:
               schema:
                 $ref: '#/components/schemas/CustodyRecord'
           description: ''
+  /api/v1/communities/{slug}/welfare/:
+    get:
+      operationId: communities_welfare_retrieve
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommitteeInbox'
+          description: ''
+    post:
+      operationId: communities_welfare_create
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WelfareInputRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/WelfareInputRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/WelfareInputRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WelfareRecord'
+          description: ''
+  /api/v1/communities/{slug}/welfare/{case}/pay/:
+    post:
+      operationId: communities_welfare_pay_create
+      parameters:
+      - in: path
+        name: case
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WelfarePaymentInputRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/WelfarePaymentInputRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/WelfarePaymentInputRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommitteeRecord'
+          description: ''
+  /api/v1/communities/{slug}/welfare/{case}/review/:
+    post:
+      operationId: communities_welfare_review_create
+      parameters:
+      - in: path
+        name: case
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WelfareReviewInputRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/WelfareReviewInputRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/WelfareReviewInputRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommitteeRecord'
+          description: ''
+  /api/v1/communities/my/welfare/:
+    get:
+      operationId: communities_my_welfare_retrieve
+      tags:
+      - communities
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WelfareInbox'
+          description: ''
+    post:
+      operationId: communities_my_welfare_create
+      tags:
+      - communities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WelfareInputRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/WelfareInputRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/WelfareInputRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WelfareRecord'
+          description: ''
   /api/v1/communities/{slug}/accounts/:
     get:
       operationId: communities_accounts_retrieve
@@ -3868,6 +4032,9 @@ components:
     ReviewItem:
       type: object
       properties:
+        submission_id:
+          type: string
+          format: uuid
         expected_revision:
           type: integer
           minimum: 0
@@ -3881,6 +4048,13 @@ components:
         reason:
           type: string
           maxLength: 500
+        created_at:
+          type: string
+          format: date-time
+        reviewed_at:
+          type: string
+          format: date-time
+          nullable: true
         id:
           type: integer
         contribution:
@@ -3896,11 +4070,13 @@ components:
       - amount
       - contribution
       - contributor
+      - created_at
       - decision
       - entry
       - expected_revision
       - id
       - reason
+      - reviewed_at
     HouseholdEntry:
       type: object
       properties:
@@ -3985,6 +4161,9 @@ components:
     ProposalSummary:
       type: object
       properties:
+        submission_id:
+          type: string
+          format: uuid
         expected_revision:
           type: integer
           minimum: 0
@@ -3998,6 +4177,13 @@ components:
         reason:
           type: string
           maxLength: 500
+        created_at:
+          type: string
+          format: date-time
+        reviewed_at:
+          type: string
+          format: date-time
+          nullable: true
         id:
           type: integer
         contribution:
@@ -4008,10 +4194,12 @@ components:
       - amount
       - contribution
       - contributor
+      - created_at
       - decision
       - expected_revision
       - id
       - reason
+      - reviewed_at
     MemberSnapshot:
       type: object
       properties:
@@ -4029,9 +4217,35 @@ components:
       - as_of
       - households
       - owner
+    AssistanceReceipt:
+      type: object
+      properties:
+        reference:
+          type: string
+          maxLength: 80
+        date:
+          type: string
+          format: date
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        reversed_on:
+          type: string
+          format: date
+          nullable: true
+      required:
+      - amount
+      - date
+      - reference
+      - reversed_on
     HouseholdSnapshot:
       type: object
       properties:
+        assistance:
+          type: array
+          items:
+            $ref: '#/components/schemas/AssistanceReceipt'
         id:
           type: integer
         community:
@@ -4047,6 +4261,7 @@ components:
           items:
             $ref: '#/components/schemas/ProposalSummary'
       required:
+      - assistance
       - community
       - entries
       - family
@@ -4055,6 +4270,9 @@ components:
     ProposalInputRequest:
       type: object
       properties:
+        submission_id:
+          type: string
+          format: uuid
         expected_revision:
           type: integer
           minimum: 0
@@ -9244,6 +9462,290 @@ components:
         * `income` - Income
         * `expense` - Expense
         * `fee` - Fee payment
+    AssistanceEnum:
+      enum:
+      - medical
+      - bereavement
+      - disaster
+      - education
+      type: string
+      description: |-
+        * `medical` - Medical
+        * `bereavement` - Bereavement
+        * `disaster` - Disaster relief
+        * `education` - Education
+    CommitteeInbox:
+      type: object
+      properties:
+        owner:
+          type: string
+          format: uuid
+        families:
+          type: array
+          items:
+            $ref: '#/components/schemas/WelfareFamily'
+        cases:
+          type: array
+          items:
+            $ref: '#/components/schemas/CommitteeRecord'
+        excluded:
+          type: array
+          items:
+            type: integer
+        handover:
+          type: integer
+          nullable: true
+        treasurer:
+          type: boolean
+      required:
+      - cases
+      - excluded
+      - families
+      - handover
+      - owner
+      - treasurer
+    CommitteeRecord:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        submission_id:
+          type: string
+          format: uuid
+        family:
+          type: integer
+        submitted_at:
+          type: string
+          format: date-time
+          readOnly: true
+        assistance:
+          type: string
+        requested:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        details:
+          type: string
+          maxLength: 600
+        state:
+          type: string
+          readOnly: true
+        approved:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        reviewed_at:
+          type: string
+          format: date-time
+          nullable: true
+        decision_note:
+          type: string
+          maxLength: 300
+        reference:
+          type: string
+          nullable: true
+        paid_at:
+          type: string
+          format: date-time
+          nullable: true
+        reversed_at:
+          type: string
+          format: date-time
+          nullable: true
+        applicant:
+          type: string
+          format: uuid
+          description: Unique identifier for the user.
+        reviewer:
+          type: string
+          format: uuid
+          description: Unique identifier for the user.
+          nullable: true
+        payer:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - applicant
+      - assistance
+      - details
+      - family
+      - id
+      - paid_at
+      - payer
+      - reference
+      - requested
+      - reversed_at
+      - state
+      - submission_id
+      - submitted_at
+    WelfareFamily:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        code:
+          type: string
+          maxLength: 32
+        community:
+          type: string
+        representative:
+          type: string
+          maxLength: 120
+      required:
+      - code
+      - community
+      - id
+      - representative
+    WelfareInbox:
+      type: object
+      properties:
+        owner:
+          type: string
+          format: uuid
+        families:
+          type: array
+          items:
+            $ref: '#/components/schemas/WelfareFamily'
+        cases:
+          type: array
+          items:
+            $ref: '#/components/schemas/WelfareRecord'
+      required:
+      - cases
+      - families
+      - owner
+    WelfareInputRequest:
+      type: object
+      properties:
+        owner:
+          type: string
+          format: uuid
+        submission_id:
+          type: string
+          format: uuid
+        family:
+          type: integer
+          minimum: 1
+        assistance:
+          $ref: '#/components/schemas/AssistanceEnum'
+        requested:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        details:
+          type: string
+          minLength: 1
+          maxLength: 600
+      required:
+      - assistance
+      - details
+      - family
+      - owner
+      - requested
+      - submission_id
+    WelfarePaymentInputRequest:
+      type: object
+      properties:
+        owner:
+          type: string
+          format: uuid
+        handover:
+          type: integer
+          minimum: 1
+          nullable: true
+        approved:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+      required:
+      - approved
+      - handover
+      - owner
+    WelfareRecord:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        submission_id:
+          type: string
+          format: uuid
+        family:
+          type: integer
+        submitted_at:
+          type: string
+          format: date-time
+          readOnly: true
+        assistance:
+          type: string
+        requested:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        details:
+          type: string
+          maxLength: 600
+        state:
+          type: string
+          readOnly: true
+        approved:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          nullable: true
+        reviewed_at:
+          type: string
+          format: date-time
+          nullable: true
+        decision_note:
+          type: string
+          maxLength: 300
+        reference:
+          type: string
+          nullable: true
+        paid_at:
+          type: string
+          format: date-time
+          nullable: true
+        reversed_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - assistance
+      - details
+      - family
+      - id
+      - paid_at
+      - reference
+      - requested
+      - reversed_at
+      - state
+      - submission_id
+      - submitted_at
+    WelfareReviewInputRequest:
+      type: object
+      properties:
+        owner:
+          type: string
+          format: uuid
+        approved:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        decision_note:
+          type: string
+          minLength: 1
+          maxLength: 300
+      required:
+      - approved
+      - decision_note
+      - owner
+  securitySchemes:
     VillageProposalSummary:
       type: object
       properties:
