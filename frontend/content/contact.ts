@@ -24,6 +24,7 @@ export default bilingual({
       lead: "प्रश्न, सुझाव, पुराना तस्बिर वा यात्राबारे जिज्ञासा, जे भए पनि हामीलाई लेख्नुहोस्।",
       formTitle: "सन्देश पठाउनुहोस्",
       reply: "हामी सकेसम्म छिटो जवाफ दिनेछौँ। जवाफ दिन तपाईंको इमेल वा फोन मात्र प्रयोग गरिन्छ।",
+      directTitle: "इमेल र सामाजिक सञ्जाल",
       otherTitle: "अन्य जानकारी",
       other: [
         { href: "/contact/feedback", title: "सुझाव तथा प्रतिक्रिया", body: "वेबसाइट वा गाउँबारे सुझाव र सच्याउनुपर्ने कुरा।" },
@@ -106,6 +107,7 @@ export default bilingual({
       lead: "Questions, suggestions, old photos or plans to visit: whatever it is, write to us.",
       formTitle: "Send a message",
       reply: "We'll reply as soon as we can. Your email or phone is used only to reply.",
+      directTitle: "Email and social media",
       otherTitle: "More information",
       other: [
         { href: "/contact/feedback", title: "Feedback", body: "Suggestions about the website or the village, and things to correct." },

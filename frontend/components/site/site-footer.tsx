@@ -7,6 +7,7 @@ import { localizePath, type Locale } from "@/lib/i18n/config"
 
 import { LanguageSwitcher } from "./language-switcher"
 import { LogoMark } from "./logo-mark"
+import { SocialLinks } from "./social-links"
 
 function hrefFor(locale: Locale, link: NavLink): string {
   if (link.key === "portal") return `/portal?lang=${locale}`
@@ -56,6 +57,7 @@ export function SiteFooter({ locale, dict }: { locale: Locale; dict: Dictionary 
               <span className="font-display text-xl font-bold">{dict.site.name}</span>
             </Link>
             <p className="mt-4 text-[0.95rem] leading-relaxed text-ink-foreground/65">{dict.site.tagline}</p>
+            <SocialLinks className="mt-4" linkClassName="text-ink-foreground/80 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-marigold" />
           </div>
 
           {footerColumns.map((column) => (

@@ -4,6 +4,7 @@ import { ArrowUpRight } from "lucide-react"
 import { ContactForm } from "@/components/site/contact-form"
 import { PageHero } from "@/components/site/page-hero"
 import { Section } from "@/components/site/section"
+import { SocialLinks } from "@/components/site/social-links"
 import contact from "@/content/contact"
 import { getDictionary, localizePath } from "@/lib/i18n"
 import { crumbs, pageLocale, pageMetadata } from "@/lib/i18n/page"
@@ -14,7 +15,7 @@ type PageProps = { params: Promise<{ locale: string }> }
 export async function generateMetadata({ params }: PageProps) {
   const locale = await pageLocale(params)
   const t = contact[locale].contact
-  return pageMetadata(locale, "/contact", t.title, t.lead, photos.welcome)
+  return pageMetadata(locale, "/contact", t.title, t.lead, photos.goldenTerraces)
 }
 
 export default async function ContactPage({ params }: PageProps) {
@@ -25,7 +26,7 @@ export default async function ContactPage({ params }: PageProps) {
   return (
     <>
       <PageHero
-        photo={{ photo: photos.welcome, locale }}
+        photo={{ photo: photos.goldenTerraces, locale }}
         crumbs={crumbs(locale, [[t.contact.title, "/contact"]])}
         breadcrumbLabel={dict.header.breadcrumb}
         title={t.contact.title}
@@ -40,8 +41,11 @@ export default async function ContactPage({ params }: PageProps) {
             <ContactForm locale={locale} strings={t.form} privacyHref={localizePath(locale, "/privacy")} />
           </div>
 
-          <aside >
-            <h2 className="font-display text-xl font-semibold">{t.contact.otherTitle}</h2>
+          <aside>
+            <h2 className="font-display text-xl font-semibold">{t.contact.directTitle}</h2>
+            <SocialLinks className="mt-3" linkClassName="text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" />
+
+            <h2 className="mt-10 font-display text-xl font-semibold">{t.contact.otherTitle}</h2>
             <ul className="mt-5 flex flex-col gap-3">
               {t.contact.other.map((item) => (
                 <li key={item.href}>
