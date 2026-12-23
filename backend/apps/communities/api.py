@@ -9,7 +9,7 @@ from rest_framework import generics, serializers
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
-from .models import Ceremony, Community, Contribution, Family
+from .models import Ceremony, Community, Contribution, Family, FamilyProposal
 
 
 class CommunitySerializer(serializers.ModelSerializer):
@@ -225,6 +225,10 @@ class Handover(generics.GenericAPIView):
         )
         form = self.get_serializer(data=request.data)
         form.is_valid(raise_exception=True)
+        if FamilyProposal.objects.filter(
+            contribution__ceremony=ceremony, decision="pending"
+        ).exists():
+            raise ValidationError("Review pending family requests before handover.")
         cost = form.validated_data["gift_cost"]
         summary = Contribution.objects.filter(ceremony=ceremony).aggregate(
             total=Sum("amount"), revisions=Sum("revision")

@@ -1,14 +1,14 @@
 import { exportLedger, paise, receipt } from "./exports.js"
 
 // The encrypted archive lives outside the recorder's small, frequently written queue.
-export async function archive(operation, key, snapshot) {
+export async function archive(operation, key, snapshot, slot = "history", salt) {
   const enc = new TextEncoder()
-  const options = { name: "AES-GCM", additionalData: enc.encode("ghormu-history-v1") }
+  const options = { name: "AES-GCM", additionalData: enc.encode("ghormu-" + slot + "-v1") }
   let record
   if (operation === "save") {
     const iv = crypto.getRandomValues(new Uint8Array(12))
     const data = await crypto.subtle.encrypt({ ...options, iv }, key, enc.encode(JSON.stringify(snapshot)))
-    record = { iv, data }
+    record = { iv, data, salt }
   }
   const db = await new Promise((resolve, reject) => {
     const req = indexedDB.open("ghormu-register", 1)
@@ -18,13 +18,14 @@ export async function archive(operation, key, snapshot) {
   })
   try {
     const saved = await new Promise((resolve, reject) => {
-      const tx = db.transaction("archives", operation === "load" ? "readonly" : "readwrite")
+      const tx = db.transaction("archives", operation === "load" || operation === "salt" ? "readonly" : "readwrite")
       const store = tx.objectStore("archives")
-      const req = operation === "save" ? store.put(record, "history") :
-        operation === "remove" ? store.delete("history") : store.get("history")
+      const req = operation === "save" ? store.put(record, slot) :
+        operation === "remove" ? store.delete(slot) : store.get(slot)
       tx.oncomplete = () => resolve(req.result)
       tx.onabort = () => reject(tx.error)
     })
+    if (operation === "salt") return saved?.salt
     if (operation === "load" && saved) {
       const data = await crypto.subtle.decrypt({ ...options, iv: saved.iv }, key, saved.data)
       return JSON.parse(new TextDecoder().decode(data))

@@ -114,3 +114,55 @@ class ContributionCorrection(models.Model):
                 fields=["contribution", "request_id"], name="unique_correction_request"
             ),
         ]
+
+
+class FamilyAccess(models.Model):
+    def __str__(self):
+        return f"{self.family_id} / {self.member_id}"
+
+    family = models.ForeignKey(Family, on_delete=models.PROTECT)
+    member = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    granted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, related_name="+", on_delete=models.PROTECT
+    )
+    granted_at = models.DateTimeField(auto_now_add=True)
+    revoked_at = models.DateTimeField(null=True)
+    revoked_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, related_name="+", on_delete=models.PROTECT
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["family", "member"],
+                condition=models.Q(revoked_at__isnull=True),
+                name="active_household_access",
+            )
+        ]
+
+
+class FamilyProposal(models.Model):
+    def __str__(self):
+        return f"{self.contribution_id} / {self.decision}"
+
+    access = models.ForeignKey(FamilyAccess, on_delete=models.CASCADE)
+    contribution = models.ForeignKey(Contribution, on_delete=models.PROTECT)
+    expected_revision = models.PositiveIntegerField()
+    contributor = models.CharField(max_length=120)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    reason = models.CharField(max_length=500)
+    created_at = models.DateTimeField(auto_now_add=True)
+    decision = models.CharField(max_length=12, default="pending")
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, related_name="+", on_delete=models.PROTECT
+    )
+    reviewed_at = models.DateTimeField(null=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["access", "contribution"],
+                condition=models.Q(decision="pending"),
+                name="pending_family_proposal",
+            )
+        ]

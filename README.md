@@ -71,6 +71,16 @@ An assigned administrator opens /portal, selects their community, then chooses a
 3. Record only the actual amount. Local pending or disputed amounts are separate from the synced totals. The device keeps its encrypted queue through reloads. When connected, open and unlock with the original account. The app retries pending uploads while open. Use **Sync now** to refresh the full archive and check other devices before final handover. Closing the app pauses sync.
 4. Lock the register after use. Removing the device register also removes the history archive. Do this before passing the device to another person, after all entries have synced. Clearing site data, browser eviction or losing the passphrase can lose unsynced entries. A printed or exported copy is outside the encrypted register.
 
+### Household accounts (2.4)
+
+Apply the communities migration `0006_family_accounts` with the backend. Existing accounts start without household access. Each member uses their own verified Ghormu login.
+
+1. Confirm membership directly with the household. In **/portal → Family accounts and requests**, an assigned administrator selects the exact household code, enters the member's verified email and confirms **Grant access**. Check the representative and code, especially for separated households. Each branch requires its own approval.
+2. The member signs in, opens **My household contributions** and selects **View online**. Choose a linked household and filter by the other household, year, ceremony or person. Totals show the filtered cash amounts. Use **Receipt → Print or save PDF** for a personal copy.
+3. For an open ceremony, members can select **Request correction** online and supply a proposed name or amount and a reason. The original stays in force until an assigned administrator approves it. In **Family accounts and requests**, refresh and review all pending requests before handover. Decline outdated requests and ask the member to check the current record. Approvals go into the ceremony audit log.
+4. On a private device, use **Save for offline use** with a passphrase of at least ten characters. Bookmark or install `/recorder/family.html`. Test **Unlock saved copy** with data off. The encrypted copy contains all linked households for that login and is separate from the administrator archive. Keep the same login to refresh on reconnect. Use **Lock** after reading and **Remove saved copy** before sharing the device.
+5. **Revoke access** ends server access to that household and cancels its pending requests. A successful refresh of the unlocked copy with the original account drops revoked households. A disconnected phone may retain readable records until it refreshes. Exported receipts remain outside the app.
+
 ### Contribution corrections and audit log (2.3)
 
 Assigned administrators can open a ceremony in the portal and select **Correct** beside a contribution. Check the family code, change the contributor name or amount and enter a reason. The household, ceremony and receipt reference stay fixed. Use **Ceremony audit log** online to review the original entry, each change with its author, time and reason, and the final handover. Older handovers may have no recorded author or time. Reasons remain private to the register and are excluded from receipts and Excel exports.

@@ -2,6 +2,7 @@
 
 import { useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react"
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query"
+import { FamilyAccounts } from "./accounts"
 import { AuditLog, CorrectionForm } from "./audit"
 import { exportLedger, receipt } from "@/public/recorder/exports.js"
 import { apiClient, ApiError } from "@/lib/api/client"
@@ -156,7 +157,7 @@ function Ledger({ ceremony, events, families, t }: { ceremony: Ceremony; events:
       <p className="hidden pt-8 print:block">{t("प्राप्तकर्ताको हस्ताक्षर", "Recipient signature")} __________________</p>
       <button className={action + " print:hidden"} onClick={() => window.print()}>{t("विवरण छाप्नुहोस्", "Print handover")}</button>
     </> : pending ? <p role="status">{t("हस्तान्तरणअघि यस फोनका अफलाइन प्रविष्टि सिङ्क गरी जाँच गर्नुहोस्।", "Sync and review this device’s offline entries before handover.")}</p> : !editing && rows.length > 0 && <WriteForm path={base + "/handover"} refresh={events} t={t} title={t("हस्तान्तरण पूरा गर्नुहोस्", "Finalize handover")}
-      confirm={t("सबै फोनबाट अफलाइन योगदान सिङ्क भएको जाँच गर्नुभयो? हस्तान्तरणपछि थप दर्ता गर्न मिल्दैन।", "Have all recording devices synced? Finalizing closes this register to further contributions.")}>
+      confirm={t("सबै फोनबाट अफलाइन योगदान सिङ्क भएको जाँच गर्नुभयो? हस्तान्तरणपछि थप दर्ता गर्न मिल्दैन।", "Have all family requests been reviewed and recording devices synced? Finalizing closes this register to further contributions.")}>
       {rows.some(row => row.revision > 0) && <input type="hidden" name="expected_revisions"
         value={rows.reduce((sum, row) => sum + row.revision, 0)} />}
       <input type="hidden" name="expected_total" value={total.toFixed(2)} />
@@ -178,6 +179,7 @@ function Register({ community, t }: { community: Community; t: Translate }) {
   const list = families.data
   const ceremony = ceremonies.data.find(e => String(e.id) === selected) ?? ceremonies.data[0]
   return <>
+    <FamilyAccounts base={base} families={list} t={t} />
     <section className={card + " print:hidden"}>
       <h2 className={heading}>{t("परिवार दर्ता", "Family register")} · {list.length}</h2>
       <a href={historyUrl} className="block font-semibold underline underline-offset-4">
@@ -218,12 +220,13 @@ function Workspace({ english }: { english: boolean }) {
     <nav className="flex justify-between underline print:hidden"><a href={english ? "/en/community" : "/ne/community"}>{t("समुदाय", "Community")}</a>
       <a href={english ? "/portal" : "/portal?lang=en"}>{t("English", "नेपाली")}</a></nav>
     <h1 className="font-display text-4xl font-semibold">{group && t(group.nepali_name, group.name) + " · "}{t("सामुदायिक पोर्टल", "Community portal")}</h1>
+    <a className="block py-2 font-semibold underline underline-offset-4 print:hidden" href={"/recorder/family.html?lang=" + t("ne", "en")}>{t("मेरो परिवारको योगदान", "My household contributions")}</a>
     {group && <p className="hidden print:block">Ghormu {group.name} Group</p>}
     {!groups.data || groups.isError ? <LoadState failed={groups.isError} t={t} /> : group ? <>
       {groups.data.length > 1 && <select aria-label={t("समुदाय", "Community")} className={input + " print:hidden"} value={group.slug} onChange={e => setSlug(e.target.value)}>
         {groups.data.map(g => <option key={g.slug} value={g.slug}>{t(g.nepali_name, g.name)}</option>)}</select>}
       <Register key={group.slug} community={group} t={t} />
-    </> : <p>{t("तपाईंलाई समुदाय व्यवस्थापनको अनुमति दिइएको छैन।", "Your account has no community administrator assignment.")}</p>}
+    </> : <p>{t("आफ्नो परिवारको खातामा पहुँचका लागि समुदायका प्रशासकलाई सम्पर्क गर्नुहोस्।", "For household access, contact your community administrator with your family code and verified email.")}</p>}
   </main>
 }
 

@@ -35,6 +35,32 @@ class ContributionChangeSerializer(serializers.Serializer):
         return attrs
 
 
+def apply_change(ceremony, row, actor, data):
+    """Caller holds the ceremony and contribution locks in that order."""
+    if ceremony.gift_cost is not None:
+        raise ValidationError("The handover is complete.")
+    if row.revision != data["expected_revision"]:
+        raise ValidationError(
+            "Someone already corrected this entry. Refresh and review it."
+        )
+    if row.contributor == data["contributor"] and row.amount == data["amount"]:
+        raise ValidationError("Change the amount or contributor.")
+    row.corrections.create(
+        actor=actor,
+        request_id=data["request_id"],
+        revision=row.revision + 1,
+        previous_contributor=row.contributor,
+        previous_amount=row.amount,
+        contributor=data["contributor"],
+        amount=data["amount"],
+        reason=data["reason"],
+    )
+    row.revision += 1
+    row.contributor = data["contributor"]
+    row.amount = data["amount"]
+    row.save(update_fields=["contributor", "amount", "revision"])
+
+
 class CorrectContribution(AssignedCommunityMixin, generics.GenericAPIView):
     serializer_class = ContributionChangeSerializer
 
@@ -69,28 +95,7 @@ class CorrectContribution(AssignedCommunityMixin, generics.GenericAPIView):
             ):
                 raise ValidationError("This correction reference was already used.")
         else:
-            if ceremony.gift_cost is not None:
-                raise ValidationError("The handover is complete.")
-            if row.revision != data["expected_revision"]:
-                raise ValidationError(
-                    "Someone already corrected this entry. Refresh and review it."
-                )
-            if row.contributor == data["contributor"] and row.amount == data["amount"]:
-                raise ValidationError("Change the amount or contributor.")
-            row.corrections.create(
-                actor=request.user,
-                request_id=request_id,
-                revision=row.revision + 1,
-                previous_contributor=row.contributor,
-                previous_amount=row.amount,
-                contributor=data["contributor"],
-                amount=data["amount"],
-                reason=data["reason"],
-            )
-            row.revision += 1
-            row.contributor = data["contributor"]
-            row.amount = data["amount"]
-            row.save(update_fields=["contributor", "amount", "revision"])
+            apply_change(ceremony, row, request.user, data)
         return Response(
             ContributionSerializer(row, context=self.get_serializer_context()).data,
             headers={"Cache-Control": "private, no-store"},

@@ -15,7 +15,7 @@ it("shows the active ceremony and finalizes the amount the admin reviewed", asyn
     [events]: [event],
     [ledger]: [{ id: 1, family: 2, contributor: "Representative", amount: "1250.50" }],
   }
-  vi.spyOn(apiClient, "get").mockImplementation(async path => structuredClone(data[path]))
+  vi.spyOn(apiClient, "get").mockImplementation(async path => structuredClone(path.endsWith("/accounts") ? { accounts: [], requests: [] } : data[path]))
   const post = vi.spyOn(apiClient, "post").mockImplementation(async () => {
     event.gift_cost = "100.00"
   })
@@ -51,7 +51,7 @@ it("corrects an open entry and reviews the private audit log", async () => {
     [path]: [{ id: 3, contributor: "Original", family: 2, revision: 0, amount: "100.00" }],
     [base + "/7/audit"]: [],
   }
-  vi.spyOn(apiClient, "get").mockImplementation(async url => structuredClone(data[url]))
+  vi.spyOn(apiClient, "get").mockImplementation(async url => structuredClone(url.endsWith("/accounts") ? { accounts: [], requests: [] } : data[url]))
   const post = vi.spyOn(apiClient, "post").mockImplementation(async () => {
     data[path] = [{ id: 3, contributor: "Original", family: 2, revision: 1, amount: "110.25" }]
     data[base + "/7/audit"] = [{ action: "corrected", actor: "Admin", reason: "Counted again", amount: "110.25",
@@ -70,6 +70,41 @@ it("corrects an open entry and reviews the private audit log", async () => {
     }))
     fireEvent.click(screen.getByText("Ceremony audit log"))
     expect(await screen.findByText(/Counted again/)).toBeInTheDocument()
+  } finally {
+    vi.restoreAllMocks()
+  }
+})
+
+it("links a verified member, approves a request and revokes household access", async () => {
+  const base = "communities/ghale"
+  const family = { id: 2, code: "GH002", representative: "Visitor" }
+  const account = { id: 8, family, email: "family@example.org" }
+  const data: Record<string, unknown> = {
+    communities: [{ slug: "ghale", name: "Ghale" }],
+    [base + "/families"]: [family],
+    [base + "/ceremonies"]: [],
+    [base + "/accounts"]: { accounts: [], requests: [] },
+  }
+  vi.spyOn(apiClient, "get").mockImplementation(async url => structuredClone(data[url]))
+  vi.spyOn(window, "confirm").mockReturnValue(true)
+  const post = vi.spyOn(apiClient, "post").mockImplementation(async url => {
+    const request = { id: 6, access: account, expected_revision: 0, reason: "Cash counted", contributor: "New", amount: "120",
+      entry: { family, contributor: "Old", amount: "100", revision: 0, ceremony: { id: 3, date: "2026-11-01", recipient: "Host", closed: false } } }
+    data[base + "/accounts"] = { accounts: url.endsWith("revoke") ? [] : [account], requests: url.endsWith("accounts") ? [request] : [] }
+  })
+  try {
+    render(<Portal english />)
+    fireEvent.click(await screen.findByText(/Family accounts and requests/))
+    fireEvent.change(await screen.findByLabelText("Household code"), { target: { value: "2" } })
+    fireEvent.change(screen.getByLabelText("Verified account email"), { target: { value: account.email } })
+    fireEvent.click(screen.getByText("Grant access"))
+    fireEvent.click(await screen.findByText("Approve and correct"))
+    expect(post).toHaveBeenCalledWith(base + "/accounts", { family: 2, email: account.email })
+    expect(post).toHaveBeenCalledWith(base + "/requests/6/review", { decision: "approved" })
+    await vi.waitFor(() => expect(screen.getByText("Revoke access")).toBeEnabled())
+    fireEvent.click(screen.getByText("Revoke access"))
+    expect(post).toHaveBeenCalledWith(base + "/accounts/8/revoke", {})
+    await vi.waitFor(() => expect(screen.queryByText("Revoke access")).toBeNull())
   } finally {
     vi.restoreAllMocks()
   }

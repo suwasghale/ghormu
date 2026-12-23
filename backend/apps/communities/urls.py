@@ -1,8 +1,21 @@
 from django.urls import path
 
-from . import api, audit
+from . import api, audit, households
 
 urlpatterns = [
+    path("my/households/", households.MyHouseholds.as_view()),
+    path(
+        "my/households/<int:link>/entries/<int:entry>/requests/",
+        households.SubmitProposal.as_view(),
+    ),
+    path("<slug:slug>/accounts/", households.ManageHouseholds.as_view()),
+    path(
+        "<slug:slug>/accounts/<int:link>/revoke/", households.RevokeHousehold.as_view()
+    ),
+    path(
+        "<slug:slug>/requests/<int:proposal>/review/",
+        households.ReviewProposal.as_view(),
+    ),
     path("", api.AssignedCommunities.as_view()),
     path("<slug:slug>/history/", api.CommunityHistory.as_view()),
     path("<slug:slug>/families/", api.Families.as_view()),

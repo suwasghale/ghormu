@@ -1817,6 +1817,166 @@ paths:
           description: Requested resource was not found.
         '429':
           description: Too many requests.
+  /api/v1/communities/{slug}/accounts/:
+    get:
+      operationId: communities_accounts_retrieve
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManagementSnapshot'
+          description: ''
+    post:
+      operationId: communities_accounts_create
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GrantInputRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/GrantInputRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/GrantInputRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkSummary'
+          description: ''
+  /api/v1/communities/{slug}/accounts/{link}/revoke/:
+    post:
+      operationId: communities_accounts_revoke_create
+      parameters:
+      - in: path
+        name: link
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/communities/{slug}/requests/{proposal}/review/:
+    post:
+      operationId: communities_requests_review_create
+      parameters:
+      - in: path
+        name: proposal
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewInputRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReviewInputRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReviewInputRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProposalSummary'
+          description: ''
+  /api/v1/communities/my/households/:
+    get:
+      operationId: communities_my_households_retrieve
+      tags:
+      - communities
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberSnapshot'
+          description: ''
+  /api/v1/communities/my/households/{link}/entries/{entry}/requests/:
+    post:
+      operationId: communities_my_households_entries_requests_create
+      parameters:
+      - in: path
+        name: entry
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: link
+        schema:
+          type: integer
+        required: true
+      tags:
+      - communities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProposalInputRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ProposalInputRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ProposalInputRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProposalSummary'
+          description: ''
   /api/v1/communities/:
     get:
       operationId: communities_list
@@ -2878,6 +3038,261 @@ paths:
           description: ''
 components:
   schemas:
+    ManagementSnapshot:
+      type: object
+      properties:
+        accounts:
+          type: array
+          items:
+            $ref: '#/components/schemas/LinkSummary'
+        requests:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReviewItem'
+      required:
+      - accounts
+      - requests
+    LinkSummary:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        email:
+          type: string
+          format: email
+        family:
+          $ref: '#/components/schemas/HouseholdLabel'
+      required:
+      - email
+      - family
+      - id
+    HouseholdLabel:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        code:
+          type: string
+          maxLength: 32
+        representative:
+          type: string
+          maxLength: 120
+      required:
+      - code
+      - id
+      - representative
+    ReviewItem:
+      type: object
+      properties:
+        expected_revision:
+          type: integer
+          minimum: 0
+        contributor:
+          type: string
+          maxLength: 120
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        reason:
+          type: string
+          maxLength: 500
+        id:
+          type: integer
+        contribution:
+          type: integer
+        decision:
+          type: string
+        access:
+          $ref: '#/components/schemas/LinkSummary'
+        entry:
+          $ref: '#/components/schemas/HouseholdEntry'
+      required:
+      - access
+      - amount
+      - contribution
+      - contributor
+      - decision
+      - entry
+      - expected_revision
+      - id
+      - reason
+    HouseholdEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        family:
+          $ref: '#/components/schemas/HouseholdLabel'
+        ceremony:
+          $ref: '#/components/schemas/HouseholdEvent'
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        contributor:
+          type: string
+          maxLength: 120
+        revision:
+          type: integer
+          readOnly: true
+      required:
+      - amount
+      - ceremony
+      - contributor
+      - family
+      - id
+      - revision
+    HouseholdEvent:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        host:
+          $ref: '#/components/schemas/HouseholdLabel'
+        recipient:
+          type: string
+          maxLength: 120
+        date:
+          type: string
+          format: date
+        kind:
+          type: string
+        closed:
+          type: boolean
+          readOnly: true
+      required:
+      - closed
+      - date
+      - host
+      - id
+      - kind
+      - recipient
+    GrantInputRequest:
+      type: object
+      properties:
+        family:
+          type: integer
+          minimum: 1
+        email:
+          type: string
+          format: email
+          minLength: 1
+      required:
+      - email
+      - family
+    ReviewInputRequest:
+      type: object
+      properties:
+        decision:
+          $ref: '#/components/schemas/DecisionEnum'
+      required:
+      - decision
+    DecisionEnum:
+      enum:
+      - approved
+      - declined
+      type: string
+      description: |-
+        * `approved` - approved
+        * `declined` - declined
+    ProposalSummary:
+      type: object
+      properties:
+        expected_revision:
+          type: integer
+          minimum: 0
+        contributor:
+          type: string
+          maxLength: 120
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        reason:
+          type: string
+          maxLength: 500
+        id:
+          type: integer
+        contribution:
+          type: integer
+        decision:
+          type: string
+      required:
+      - amount
+      - contribution
+      - contributor
+      - decision
+      - expected_revision
+      - id
+      - reason
+    MemberSnapshot:
+      type: object
+      properties:
+        owner:
+          type: string
+          format: uuid
+        as_of:
+          type: string
+          format: date-time
+        households:
+          type: array
+          items:
+            $ref: '#/components/schemas/HouseholdSnapshot'
+      required:
+      - as_of
+      - households
+      - owner
+    HouseholdSnapshot:
+      type: object
+      properties:
+        id:
+          type: integer
+        community:
+          type: string
+        family:
+          $ref: '#/components/schemas/HouseholdLabel'
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/HouseholdEntry'
+        requests:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProposalSummary'
+      required:
+      - community
+      - entries
+      - family
+      - id
+      - requests
+    ProposalInputRequest:
+      type: object
+      properties:
+        expected_revision:
+          type: integer
+          minimum: 0
+        contributor:
+          type: string
+          minLength: 1
+          maxLength: 120
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+      required:
+      - amount
+      - contributor
+      - expected_revision
+      - reason
     Address:
       type: object
       description: Read serializer for user addresses.

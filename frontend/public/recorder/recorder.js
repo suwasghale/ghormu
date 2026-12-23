@@ -1,3 +1,4 @@
+import { derive, session } from "./device.js"
 import { hasOutstanding, needsUpload, renderCorrections, uploadCorrections } from "./corrections.js"
 import { exportLedger, printRegister, receipt } from "./exports.js"
 import { archive, displayHistory } from "./history.js"
@@ -5,6 +6,7 @@ import { archive, displayHistory } from "./history.js"
 const params = new URLSearchParams(location.search)
 const english = params.get("lang") === "en"
 const t = (ne, en) => english ? en : ne
+const { api, identity } = session(t)
 const byId = id => document.getElementById(id)
 const label = (id, ne, en) => { byId(id).textContent = t(ne, en) }
 const status = message => { byId("status").textContent = message }
@@ -17,6 +19,8 @@ const validGroup = /^[\w-]+$/.test(requested ?? "")
 
 document.documentElement.lang = english ? "en" : "ne"
 label("title", "अफलाइन योगदान दर्ता", "Offline contribution register")
+byId("myFamily").href = "./family.html?lang=" + t("ne", "en")
+label("myFamily", "मेरो परिवार", "My household")
 label("back", "पोर्टल", "Portal")
 byId("back").href = "/portal?lang=" + (english ? "en" : "ne")
 const alternate = new URL(location.href)
@@ -61,11 +65,6 @@ function bytesToText(bytes) {
   return btoa(text)
 }
 function bytes(text) { return Uint8Array.from(atob(text), char => char.charCodeAt(0)) }
-async function derive(pass, saltBytes) {
-  const material = await crypto.subtle.importKey("raw", enc.encode(pass), "PBKDF2", false, ["deriveKey"])
-  return crypto.subtle.deriveKey({ name: "PBKDF2", salt: saltBytes, iterations: 600000, hash: "SHA-256" },
-    material, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"])
-}
 async function persist(next) {
   const iv = crypto.getRandomValues(new Uint8Array(12))
   const ciphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, enc.encode(JSON.stringify(next)))
@@ -76,30 +75,6 @@ async function persist(next) {
     throw Error(t("फोनमा सुरक्षित गर्न सकिएन। भण्डारण जाँच गर्नुहोस्।", "Device save failed. Check available browser storage."))
   }
   pack = next
-}
-
-async function api(path, body) {
-  const res = await fetch("/api/proxy/" + path, {
-    method: body ? "POST" : "GET", cache: "no-store", signal: AbortSignal.timeout(12000),
-    headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined,
-  })
-  if (!res.ok) {
-    const error = Error(res.status === 401 ? t("पोर्टलमा उही खाताबाट फेरि प्रवेश गर्नुहोस्।", "Sign in again through the portal with the original account.") :
-      t("सर्भरमा अनुरोध पूरा भएन।", "The server could not complete the request.") + " (" + res.status + ")")
-    error.status = res.status
-    throw error
-  }
-  return res.json()
-}
-async function identity() {
-  // Renew only once for the whole sync, before sending entries.
-  try { return (await api("auth/me")).data.id }
-  catch (error) {
-    if (error.status !== 401) throw error
-    const renewed = await fetch("/api/auth/refresh", { method: "POST", signal: AbortSignal.timeout(12000) })
-    if (!renewed.ok) throw error
-    return (await api("auth/me")).data.id
-  }
 }
 
 async function fetchHistory(group, owner) {

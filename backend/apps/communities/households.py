@@ -1,0 +1,290 @@
+from decimal import Decimal
+from uuid import uuid4
+
+from django.contrib.auth import get_user_model
+from django.db import transaction
+from django.db.models import Q
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from drf_spectacular.utils import extend_schema
+from rest_framework import generics, serializers
+from rest_framework.exceptions import ValidationError
+from rest_framework.response import Response
+
+from .api import AssignedCommunityMixin
+from .audit import apply_change
+from .models import Ceremony, Contribution, Family, FamilyAccess, FamilyProposal
+
+
+def private(serializer):
+    return Response(serializer.data, headers={"Cache-Control": "private, no-store"})
+
+
+class HouseholdLabel(serializers.ModelSerializer):
+    class Meta:
+        model = Family
+        fields = ("id", "code", "representative")
+
+
+class HouseholdEvent(serializers.ModelSerializer):
+    host = HouseholdLabel()
+    kind = serializers.CharField()
+    closed = serializers.SerializerMethodField()
+
+    def get_closed(self, obj) -> bool:
+        return obj.gift_cost is not None
+
+    class Meta:
+        model = Ceremony
+        fields = ("id", "host", "recipient", "date", "kind", "closed")
+
+
+class HouseholdEntry(serializers.ModelSerializer):
+    family = HouseholdLabel()
+    ceremony = HouseholdEvent()
+
+    class Meta:
+        model = Contribution
+        fields = ("id", "family", "ceremony", "amount", "contributor", "revision")
+
+
+class ProposalInput(serializers.Serializer):
+    expected_revision = serializers.IntegerField(min_value=0)
+    contributor = serializers.CharField(max_length=120)
+    amount = serializers.DecimalField(
+        max_digits=12, decimal_places=2, min_value=Decimal("0.01")
+    )
+    reason = serializers.CharField(max_length=500)
+
+
+class ProposalSummary(ProposalInput):
+    id = serializers.IntegerField()
+    contribution = serializers.IntegerField(source="contribution_id")
+    decision = serializers.CharField()
+
+
+class HouseholdSnapshot(serializers.Serializer):
+    id = serializers.IntegerField()
+    community = serializers.CharField(source="family.community.slug")
+    family = HouseholdLabel()
+    entries = HouseholdEntry(many=True)
+    requests = ProposalSummary(many=True)
+
+
+class MemberSnapshot(serializers.Serializer):
+    owner = serializers.UUIDField()
+    as_of = serializers.DateTimeField()
+    households = HouseholdSnapshot(many=True)
+
+
+def visible_entries(family):
+    return Contribution.objects.filter(
+        Q(family=family) | Q(ceremony__host=family),
+        family__community_id=family.community_id,
+        ceremony__host__community_id=family.community_id,
+    )
+
+
+def memberships(user):
+    return FamilyAccess.objects.filter(
+        member=user, member__is_verified=True, revoked_at=None
+    )
+
+
+class MyHouseholds(generics.GenericAPIView):
+    serializer_class = MemberSnapshot
+
+    def get(self, request):
+        accounts = list(
+            memberships(request.user).select_related("family__community").order_by("pk")
+        )
+        for link in accounts:
+            link.entries = (
+                visible_entries(link.family)
+                .select_related("family", "ceremony__host")
+                .order_by("-ceremony__date", "-id")
+            )
+            link.requests = link.familyproposal_set.order_by("-id")
+        return private(
+            self.get_serializer(
+                {
+                    "owner": request.user.pk,
+                    "as_of": timezone.now(),
+                    "households": accounts,
+                }
+            )
+        )
+
+
+class SubmitProposal(generics.GenericAPIView):
+    serializer_class = ProposalInput
+
+    @extend_schema(responses=ProposalSummary)
+    @transaction.atomic
+    def post(self, request, link, entry):
+        access = get_object_or_404(
+            memberships(request.user).select_for_update(), pk=link
+        )
+        row = get_object_or_404(visible_entries(access.family), pk=entry)
+        ceremony = Ceremony.objects.select_for_update().get(pk=row.ceremony_id)
+        row.refresh_from_db()
+        form = self.get_serializer(data=request.data)
+        form.is_valid(raise_exception=True)
+        data = form.validated_data
+        if ceremony.gift_cost is not None or row.revision != data["expected_revision"]:
+            raise ValidationError("Refresh the register. This entry changed or closed.")
+        if row.contributor == data["contributor"] and row.amount == data["amount"]:
+            raise ValidationError("Change the amount or contributor.")
+        proposal, created = FamilyProposal.objects.get_or_create(
+            access=access, contribution=row, decision="pending", defaults=data
+        )
+        if not created and any(getattr(proposal, k) != v for k, v in data.items()):
+            raise ValidationError("A request is already pending.")
+        return private(ProposalSummary(proposal))
+
+
+class LinkSummary(serializers.ModelSerializer):
+    email = serializers.EmailField(source="member.email")
+    family = HouseholdLabel()
+
+    class Meta:
+        model = FamilyAccess
+        fields = ("id", "email", "family")
+
+
+class ReviewItem(ProposalSummary):
+    access = LinkSummary()
+    entry = HouseholdEntry(source="contribution")
+
+
+class ManagementSnapshot(serializers.Serializer):
+    accounts = LinkSummary(many=True)
+    requests = ReviewItem(many=True)
+
+
+class GrantInput(serializers.Serializer):
+    family = serializers.IntegerField(min_value=1)
+    email = serializers.EmailField()
+
+
+class ManageHouseholds(AssignedCommunityMixin, generics.GenericAPIView):
+    serializer_class = GrantInput
+
+    @extend_schema(responses=ManagementSnapshot)
+    def get(self, request, slug):
+        accounts = (
+            FamilyAccess.objects.filter(
+                family__community=self.community, revoked_at=None
+            )
+            .select_related("member", "family")
+            .order_by("family__code")
+        )
+        proposals = (
+            FamilyProposal.objects.filter(
+                access__in=accounts,
+                decision="pending",
+                contribution__family__community=self.community,
+                contribution__ceremony__host__community=self.community,
+            )
+            .select_related(
+                "access__member",
+                "access__family",
+                "contribution__family",
+                "contribution__ceremony__host",
+            )
+            .order_by("pk")
+        )
+        return private(
+            ManagementSnapshot({"accounts": accounts, "requests": proposals})
+        )
+
+    @extend_schema(responses=LinkSummary)
+    @transaction.atomic
+    def post(self, request, slug):
+        form = self.get_serializer(data=request.data)
+        form.is_valid(raise_exception=True)
+        data = form.validated_data
+        family = get_object_or_404(Family, community=self.community, pk=data["family"])
+        member = get_object_or_404(
+            get_user_model(),
+            email=data["email"].lower(),
+            is_active=True,
+            is_verified=True,
+        )
+        link, _ = FamilyAccess.objects.get_or_create(
+            member=member,
+            family=family,
+            revoked_at=None,
+            defaults={"granted_by": request.user},
+        )
+        return private(LinkSummary(link))
+
+
+class RevokeHousehold(AssignedCommunityMixin, generics.GenericAPIView):
+    @extend_schema(request=None, responses={204: None})
+    @transaction.atomic
+    def post(self, request, slug, link):
+        access = get_object_or_404(
+            FamilyAccess.objects.select_for_update(),
+            family__community=self.community,
+            pk=link,
+            revoked_at=None,
+        )
+        access.revoked_at = timezone.now()
+        access.revoked_by = request.user
+        access.save(update_fields=["revoked_at", "revoked_by"])
+        access.familyproposal_set.filter(decision="pending").update(
+            decision="revoked", reviewed_at=access.revoked_at, reviewed_by=request.user
+        )
+        return Response(status=204)
+
+
+class ReviewInput(serializers.Serializer):
+    decision = serializers.ChoiceField(choices=["approved", "declined"])
+
+
+class ReviewProposal(AssignedCommunityMixin, generics.GenericAPIView):
+    serializer_class = ReviewInput
+
+    @extend_schema(responses=ProposalSummary)
+    @transaction.atomic
+    def post(self, request, slug, proposal):
+        form = self.get_serializer(data=request.data)
+        form.is_valid(raise_exception=True)
+        item = get_object_or_404(
+            FamilyProposal, pk=proposal, access__family__community=self.community
+        )
+        access = get_object_or_404(
+            FamilyAccess.objects.select_for_update(), pk=item.access_id, revoked_at=None
+        )
+        item = get_object_or_404(
+            FamilyProposal.objects.select_for_update(), pk=item.pk, decision="pending"
+        )
+        item.decision = form.validated_data["decision"]
+        if item.decision == "approved":
+            ceremony = get_object_or_404(
+                Ceremony.objects.select_for_update(),
+                pk=item.contribution.ceremony_id,
+                host__community=self.community,
+            )
+            row = get_object_or_404(
+                visible_entries(access.family).select_for_update(),
+                pk=item.contribution_id,
+                ceremony=ceremony,
+            )
+            apply_change(
+                ceremony,
+                row,
+                request.user,
+                {
+                    "request_id": uuid4(),
+                    "expected_revision": item.expected_revision,
+                    "contributor": item.contributor,
+                    "amount": item.amount,
+                    "reason": item.reason,
+                },
+            )
+        item.reviewed_by = request.user
+        item.reviewed_at = timezone.now()
+        item.save(update_fields=["decision", "reviewed_by", "reviewed_at"])
+        return private(ProposalSummary(item))

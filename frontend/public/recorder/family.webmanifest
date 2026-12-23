@@ -1,0 +1,22 @@
+{
+  "id": "/recorder/family.html",
+  "name": "मेरो परिवार · Ghormu",
+  "short_name": "मेरो परिवार",
+  "start_url": "/recorder/family.html",
+  "scope": "/recorder/",
+  "display": "standalone",
+  "theme_color": "#214f3d",
+  "background_color": "#f8f7f1",
+  "icons": [
+    {
+      "src": "/icons/web-app-manifest-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/web-app-manifest-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
