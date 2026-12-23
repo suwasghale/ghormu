@@ -59,7 +59,11 @@ jobs:
               failed=1
             fi
           }
-          check "$SITE_URL/" 200
+          # The bare address sends visitors to their language; each language
+          # has its own home page.
+          check "$SITE_URL/" 307
+          check "$SITE_URL/ne" 200
+          check "$SITE_URL/en" 200
           check "$SITE_URL/login" 200
           check "$SITE_URL/health/" 200
           check "$SITE_URL/health/ready/" 200
