@@ -1,8 +1,12 @@
 from django.urls import path
 
-from . import api, audit, households, meetings
+from . import api, audit, households, meetings, treasury
 
 urlpatterns = [
+    path("<slug:slug>/treasury/", treasury.Treasury.as_view()),
+    path("<slug:slug>/treasury/fees/", treasury.SetFee.as_view()),
+    path("<slug:slug>/treasury/entries/", treasury.PostEntry.as_view()),
+    path("<slug:slug>/treasury/handover/", treasury.Reconcile.as_view()),
     path("<slug:slug>/meetings/", meetings.Meetings.as_view()),
     path("<slug:slug>/meetings/<int:meeting>/attendance/", meetings.CheckIn.as_view()),
     path("<slug:slug>/meetings/<int:meeting>/minutes/", meetings.Minutes.as_view()),

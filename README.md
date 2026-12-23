@@ -153,6 +153,49 @@ to the selected community. Household access alone does not grant access.
    Saved copies can still be unlocked offline after access changes. Remove
    local copies before handing over the device.
 
+## Community treasury (4.8)
+
+Apply communities migration 0008_treasury. Open **Portal → Community treasury
+and membership fees** as an assigned administrator. Each community maintains
+its own general, savings and emergency funds. The project accounts and
+ceremony register remain separate.
+
+- Use Nepal dates, Gregorian calendar years and NPR with up to two decimal
+  places. Record opening cash once per fund as income with a unique voucher
+  reference and an explanatory note. Each reference is unique across that
+  community's entire ledger. Expenses cannot make a fund negative.
+- Set the annual fee online after checking the family register. The rate and
+  household list are fixed for that year. Later registrations are excluded.
+  Partial payments go to the general fund. Annual dues show the current
+  outstanding amount for the selected year, even on a monthly statement.
+- Monthly and annual statements show opening and closing balances and cash
+  movements by fund. Only confirmed entries are included. Reverse an error
+  online with a new reference and reason. The opposite movement is recorded
+  on today's date and the original remains visible. Record the corrected
+  transaction separately. Keep exported Excel and printed reports private.
+- Before the first handover all assigned administrators can post. Use
+  **Reconcile and hand over** online to check all three counted balances and
+  name an assigned administrator as treasurer. Choose yourself to retain
+  custody. After handover only the treasurer can write. Other administrators
+  can review the audit history. If the treasurer loses access an assigned
+  administrator can reconcile and assign a replacement.
+
+### Offline treasury
+
+On a private device, set up online and bookmark the treasury page. Choose a
+separate passphrase and keep it safe. The roster, ledger and queue are stored
+in encrypted browser storage. Clearing site data or losing the passphrase can
+lose unsynced work. A downloaded copy can still be unlocked offline after
+account access changes. Remove the copy before giving away the device.
+
+Record income, expenses and fee payments offline. Reconnect with the original
+account and unlock, or use **Sync now**. Check pending entries against the
+refreshed ledger if a reference, balance or payment is rejected. Discard only
+removes the local copy. Verify every device has synced before any handover.
+Old custody periods cannot post new entries after reconciliation. If an old
+device has outstanding records, reconcile those references with the current
+treasurer before re-entering any missing payment.
+
 ## Buses and jeeps
 
 Open /ne/explore/transport or /en/explore/transport. In Django admin, add one Transport service per departure and direction. Enter the other endpoint, boarding point, operating days and operator. Use Nepal time and the one-way fare per seat in NPR. Leave the time or fare blank if unconfirmed. Keep private numbers out of public text. Confirm permission again on each save to display a phone number.

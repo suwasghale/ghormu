@@ -2297,6 +2297,122 @@ paths:
               schema:
                 $ref: '#/components/schemas/MeetingDetails'
           description: ''
+  /api/v1/communities/{slug}/treasury/:
+    get:
+      operationId: communities_treasury_retrieve
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TreasuryBook'
+          description: ''
+  /api/v1/communities/{slug}/treasury/entries/:
+    post:
+      operationId: communities_treasury_entries_create
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerInputRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LedgerInputRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LedgerInputRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerRecord'
+          description: ''
+  /api/v1/communities/{slug}/treasury/fees/:
+    post:
+      operationId: communities_treasury_fees_create
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FeeInputRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/FeeInputRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/FeeInputRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeeRecord'
+          description: ''
+  /api/v1/communities/{slug}/treasury/handover/:
+    post:
+      operationId: communities_treasury_handover_create
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustodyInputRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CustodyInputRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CustodyInputRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustodyRecord'
+          description: ''
   /api/v1/communities/{slug}/accounts/:
     get:
       operationId: communities_accounts_retrieve
@@ -8794,6 +8910,340 @@ components:
       required:
       - motion
       - outcome
+    CustodyInputRequest:
+      type: object
+      properties:
+        owner:
+          type: string
+          format: uuid
+        handover:
+          type: integer
+          minimum: 1
+          nullable: true
+        last_entry:
+          type: integer
+          minimum: 0
+        recipient:
+          type: string
+          format: uuid
+        general:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        savings:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        emergency:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        note:
+          type: string
+          minLength: 1
+          maxLength: 300
+      required:
+      - emergency
+      - general
+      - handover
+      - last_entry
+      - note
+      - owner
+      - recipient
+      - savings
+    CustodyRecord:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        actor:
+          type: string
+          format: uuid
+          description: Unique identifier for the user.
+        recipient:
+          type: string
+          format: uuid
+          description: Unique identifier for the user.
+        recorded_at:
+          type: string
+          format: date-time
+          readOnly: true
+        last_entry:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        general:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        savings:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        emergency:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        note:
+          type: string
+          maxLength: 300
+      required:
+      - actor
+      - emergency
+      - general
+      - id
+      - last_entry
+      - note
+      - recipient
+      - recorded_at
+      - savings
+    FeeInputRequest:
+      type: object
+      properties:
+        owner:
+          type: string
+          format: uuid
+        handover:
+          type: integer
+          minimum: 1
+          nullable: true
+        year:
+          type: integer
+          maximum: 9999
+          minimum: 2000
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+      required:
+      - amount
+      - handover
+      - owner
+      - year
+    FeeRecord:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        year:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        households:
+          type: array
+          items:
+            type: integer
+        actor:
+          type: string
+          format: uuid
+          description: Unique identifier for the user.
+        recorded_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - actor
+      - amount
+      - households
+      - id
+      - recorded_at
+      - year
+    LedgerInputFundEnum:
+      enum:
+      - general
+      - savings
+      - emergency
+      type: string
+      description: |-
+        * `general` - general
+        * `savings` - savings
+        * `emergency` - emergency
+    LedgerInputRequest:
+      type: object
+      properties:
+        owner:
+          type: string
+          format: uuid
+        handover:
+          type: integer
+          minimum: 1
+          nullable: true
+        submission_id:
+          type: string
+          format: uuid
+        reference:
+          type: string
+          minLength: 1
+          maxLength: 80
+        date:
+          type: string
+          format: date
+        kind:
+          $ref: '#/components/schemas/TreasuryKindEnum'
+        fund:
+          $ref: '#/components/schemas/LedgerInputFundEnum'
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        note:
+          type: string
+          minLength: 1
+          maxLength: 300
+        family:
+          type: integer
+          minimum: 1
+          nullable: true
+        fee:
+          type: integer
+          minimum: 1
+          nullable: true
+        reversal_of:
+          type: integer
+          minimum: 1
+          nullable: true
+      required:
+      - amount
+      - date
+      - fund
+      - handover
+      - kind
+      - note
+      - owner
+      - reference
+      - submission_id
+    LedgerRecord:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        submission_id:
+          type: string
+          format: uuid
+        handover:
+          type: integer
+          nullable: true
+        reference:
+          type: string
+          maxLength: 80
+        date:
+          type: string
+          format: date
+        kind:
+          $ref: '#/components/schemas/TreasuryKindEnum'
+        fund:
+          $ref: '#/components/schemas/LedgerRecordFundEnum'
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        note:
+          type: string
+          maxLength: 300
+        family:
+          type: integer
+          nullable: true
+        fee:
+          type: integer
+          nullable: true
+        reversal_of:
+          type: integer
+          nullable: true
+        actor:
+          type: string
+          format: uuid
+          description: Unique identifier for the user.
+        recorded_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - actor
+      - amount
+      - date
+      - fund
+      - id
+      - kind
+      - note
+      - recorded_at
+      - reference
+      - submission_id
+    LedgerRecordFundEnum:
+      enum:
+      - general
+      - savings
+      - emergency
+      type: string
+      description: |-
+        * `general` - General
+        * `savings` - Savings
+        * `emergency` - Emergency
+    TreasuryBook:
+      type: object
+      properties:
+        owner:
+          type: string
+          format: uuid
+        community:
+          type: string
+        admins:
+          type: object
+          additionalProperties:
+            type: string
+        families:
+          type: array
+          items:
+            $ref: '#/components/schemas/Family'
+        fees:
+          type: array
+          items:
+            $ref: '#/components/schemas/FeeRecord'
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/LedgerRecord'
+        handovers:
+          type: array
+          items:
+            $ref: '#/components/schemas/CustodyRecord'
+        balances:
+          type: object
+          additionalProperties:
+            type: string
+            format: decimal
+            pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        as_of:
+          type: string
+          format: date-time
+      required:
+      - admins
+      - as_of
+      - balances
+      - community
+      - entries
+      - families
+      - fees
+      - handovers
+      - owner
+    TreasuryKindEnum:
+      enum:
+      - income
+      - expense
+      - fee
+      type: string
+      description: |-
+        * `income` - Income
+        * `expense` - Expense
+        * `fee` - Fee payment
     VillageProposalSummary:
       type: object
       properties:

@@ -183,6 +183,10 @@ function Register({ community, t }: { community: Community; t: Translate }) {
       href={`/recorder/meetings.html?community=${encodeURIComponent(community.slug)}&lang=${t("ne","en")}`}>
       {t("बैठक, उपस्थिति र निर्णय", "Meetings, attendance and decisions")}
     </a>
+    <a className="block py-3 font-semibold underline underline-offset-4 print:hidden"
+      href={`/recorder/treasury.html?community=${encodeURIComponent(community.slug)}&lang=${t("ne","en")}`}>
+      {t("सामुदायिक कोष र सदस्यता शुल्क", "Community treasury and membership fees")}
+    </a>
     <FamilyAccounts base={base} families={list} t={t} />
     <section className={card + " print:hidden"}>
       <h2 className={heading}>{t("परिवार दर्ता", "Family register")} · {list.length}</h2>

@@ -263,3 +263,110 @@ class MeetingBallot(models.Model):
                 fields=["resolution", "attendee"], name="one_motion_ballot"
             )
         ]
+
+
+class AnnualFee(models.Model):
+    community = models.ForeignKey(Community, on_delete=models.PROTECT)
+    year = models.PositiveSmallIntegerField()
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    households = models.ManyToManyField(Family)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    recorded_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.community_id} / {self.year}"
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["community", "year"], name="annual_fee_year"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(amount__gt=0), name="annual_fee_positive"
+            ),
+        ]
+
+
+class TreasuryHandover(models.Model):
+    community = models.ForeignKey(Community, on_delete=models.PROTECT)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    recipient = models.ForeignKey(
+        settings.AUTH_USER_MODEL, related_name="+", on_delete=models.PROTECT
+    )
+    recorded_at = models.DateTimeField(auto_now_add=True)
+    last_entry = models.PositiveBigIntegerField()
+    general = models.DecimalField(max_digits=18, decimal_places=2)
+    savings = models.DecimalField(max_digits=18, decimal_places=2)
+    emergency = models.DecimalField(max_digits=18, decimal_places=2)
+    note = models.CharField(max_length=300)
+
+    def __str__(self):
+        return f"{self.community_id} / {self.recorded_at}"
+
+
+class TreasuryKind(models.TextChoices):
+    INCOME = "income", "Income"
+    EXPENSE = "expense", "Expense"
+    FEE = "fee", "Fee payment"
+
+
+class TreasuryEntry(models.Model):
+    community = models.ForeignKey(Community, on_delete=models.PROTECT)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    submission_id = models.UUIDField()
+    handover = models.ForeignKey(TreasuryHandover, null=True, on_delete=models.PROTECT)
+    recorded_at = models.DateTimeField(auto_now_add=True)
+    date = models.DateField()
+    reference = models.CharField(max_length=80)
+    fund = models.CharField(
+        max_length=12,
+        choices=[
+            ("general", "General"),
+            ("savings", "Savings"),
+            ("emergency", "Emergency"),
+        ],
+    )
+    kind = models.CharField(
+        max_length=10,
+        choices=TreasuryKind.choices,
+    )
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    note = models.CharField(max_length=300)
+    family = models.ForeignKey(Family, null=True, on_delete=models.PROTECT)
+    fee = models.ForeignKey(AnnualFee, null=True, on_delete=models.PROTECT)
+    reversal_of = models.OneToOneField(
+        "self", null=True, on_delete=models.PROTECT, related_name="reversal"
+    )
+
+    def __str__(self):
+        return self.reference
+
+    class Meta:
+        ordering = ["pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["community", "submission_id"], name="treasury_retry"
+            ),
+            models.UniqueConstraint(
+                fields=["community", "reference"], name="treasury_reference"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(amount__gt=0), name="treasury_positive"
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(
+                        kind="fee",
+                        family__isnull=False,
+                        fee__isnull=False,
+                        fund="general",
+                    )
+                    | models.Q(
+                        kind__in=["income", "expense"],
+                        family__isnull=True,
+                        fee__isnull=True,
+                    )
+                ),
+                name="treasury_fee_household",
+            ),
+        ]

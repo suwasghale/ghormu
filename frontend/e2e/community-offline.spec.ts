@@ -5,7 +5,7 @@ import path from "node:path"
 import type { AddressInfo } from "node:net"
 
 function isAsset(url: string) {
-  return /^\/recorder\/(meetings\.html|meetings\.js|issues\.js|issues\.html|family\.html|family\.js|family\.webmanifest|device\.js|index\.html|worker\.js|recorder\.js|history\.js|corrections\.js|exports\.js|workbook\.js|manifest\.webmanifest)$/.test(url) ||
+  return /^\/recorder\/(treasury\.html|treasury\.js|meetings\.html|meetings\.js|issues\.js|issues\.html|family\.html|family\.js|family\.webmanifest|device\.js|index\.html|worker\.js|recorder\.js|history\.js|corrections\.js|exports\.js|workbook\.js|manifest\.webmanifest)$/.test(url) ||
     /^\/icons\/web-app-manifest-(192x192|512x512)\.png$/.test(url)
 }
 
@@ -259,7 +259,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v7")
+      const cache = await caches.open("ceremony-recorder-shell-v8")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")
@@ -559,6 +559,78 @@ test("meeting roll survives offline reload and syncs once before the vote", asyn
     const file = await download
     expect(file.suggestedFilename()).toBe("ghale-meeting-4.xlsx")
     expect((await readFile(await file.path())).toString()).toContain("Repair the tap")
+  } finally {
+    server.closeAllConnections()
+    await new Promise<void>(resolve => server.close(() => resolve()))
+  }
+})
+
+test("treasury confirms a queued fee exactly once after losing the acknowledgement", async ({ context, page }) => {
+  const owner = "3dc7111a-c023-4bb9-a74a-ce75d85cf5d9"
+  const year = Number(new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kathmandu" }).format(new Date()).slice(0,4))
+  const entries: object[] = []
+  const book = {
+    owner, community: "ghale", admins: { [owner]: "A" }, as_of: new Date().toISOString(),
+    families: [{ id: 1, code: "GH001", representative: "Family" }],
+    fees: [{ id: 7, year, households: [1], amount: "100.50", actor: owner, recorded_at: new Date().toISOString() }],
+    entries, balances: { general: "0.00", savings: "0.00", emergency: "0.00" }, handovers: [],
+  }
+  const server = createServer(async (req, res) => {
+    const url = new URL(req.url!, "http://localhost").pathname
+    if (isAsset(url)) {
+      res.setHeader("Content-Type", assetType(url))
+      res.end(await readFile(path.join(process.cwd(), "public", url)))
+      return
+    }
+    res.setHeader("Content-Type", "application/json")
+    if (url === "/api/proxy/auth/me") return res.end(JSON.stringify({ data: { id: owner } }))
+    if (url.endsWith("/treasury")) return res.end(JSON.stringify(book))
+    if (url.endsWith("/treasury/entries")) {
+      const chunks = []
+      for await (const chunk of req) chunks.push(chunk)
+      const body = JSON.parse(Buffer.concat(chunks).toString())
+      entries.push({ ...body, id: 22, actor: owner, recorded_at: book.as_of })
+      book.balances.general = body.amount
+      return res.writeHead(503).end()
+    }
+    res.writeHead(404).end()
+  })
+  await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve))
+  const origin = "http://127.0.0.1:" + (server.address() as AddressInfo).port
+  try {
+    await page.setViewportSize({ width: 375, height: 760 })
+    await page.goto(origin + "/recorder/treasury.html?community=ghale&lang=en")
+    await page.getByLabel("Device passphrase").fill("private treasury key")
+    await page.getByText("Enable offline treasury").click()
+    await expect(page.getByRole("status")).toHaveText("Up to date.")
+    await context.setOffline(true)
+    await page.getByText("Record transaction").click()
+    await page.getByLabel("Transaction type").selectOption("fee")
+    await page.getByLabel("Fee year").selectOption("7")
+    await page.getByRole("combobox", { name: "Household" }).selectOption("1")
+    await page.getByLabel("Amount (NPR)").fill("35.25")
+    await page.getByLabel("Receipt or voucher reference").fill("V-101")
+    await page.getByLabel("Description").fill("Partial membership")
+    await page.getByText("Save on device").click()
+    await expect(page.getByText("Pending sync · 1")).toBeVisible()
+    await page.reload()
+    await page.getByLabel("Device passphrase").fill("private treasury key")
+    await page.getByText("Unlock").click()
+    await expect(page.locator("#overview")).toContainText("V-101")
+    await expect(page.locator("#report")).toContainText("Total outstanding · NPR 100.50")
+    await expect(page.locator("#report")).not.toContainText("V-101")
+    await context.setOffline(false)
+    await expect(page.getByRole("status")).toContainText("Check your account")
+    await page.getByText("Sync now").click()
+    await expect(page.getByText("Pending sync · 0")).toBeVisible()
+    await expect(page.locator("#report")).toContainText("Total outstanding · NPR 65.25")
+    expect(entries).toHaveLength(1)
+    expect(entries[0]).toMatchObject({ owner, kind:"fee", fund:"general", amount:"35.25", family:1, fee:7 })
+    expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
+    const download = page.waitForEvent("download")
+    await page.getByText("Download Excel").click()
+    const file = await download
+    expect((await readFile(await file.path())).toString()).toContain("V-101")
   } finally {
     server.closeAllConnections()
     await new Promise<void>(resolve => server.close(() => resolve()))
