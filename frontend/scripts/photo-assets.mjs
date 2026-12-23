@@ -1,7 +1,8 @@
 /**
  * Build what the site derives from its own photographs.
  *
- *   node scripts/photo-assets.mjs
+ *   node scripts/photo-assets.mjs            every photo
+ *   node scripts/photo-assets.mjs hg-01 hg-02   share cards for these only
  *
  * Run it after adding or replacing a photo in public/images/ghormu. It
  * writes, and both results are committed:
@@ -59,7 +60,7 @@ export const photoPlaceholders: Record<string, string> = ${JSON.stringify(placeh
 const logo = `<div class="logo"><img src="data:image/png;base64,${readFileSync(join(root, "public", "icons", "logo-512.png")).toString("base64")}" alt=""></div>`
 
 // Every use of these photos carries its credit, the share card included.
-const credits = { lwnf: "Photo: Little World Nepal France", ply: "Photo: Plein Leurs Yeux" }
+const credits = { hg: "Photo: Hamro Ghormu", lwnf: "Photo: Little World Nepal France", ply: "Photo: Plein Leurs Yeux" }
 
 const card = (image, credit) => `<!doctype html>
 <html><head><meta charset="utf-8">
@@ -87,10 +88,14 @@ const card = (image, credit) => `<!doctype html>
 
 mkdirSync(cardDir, { recursive: true })
 
-const browser = await chromium.launch()
+// PLAYWRIGHT_CHANNEL=msedge uses the installed Edge instead of Playwright's own browser.
+const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL })
 const page = await browser.newPage({ viewport: { width: 1200, height: 630 } })
 
-for (const id of ids) {
+const wanted = process.argv.slice(2)
+const cards = wanted.length > 0 ? ids.filter((id) => wanted.includes(id)) : ids
+
+for (const id of cards) {
   const photo = readFileSync(join(photoDir, `${id}.webp`)).toString("base64")
   const credit = credits[id.split("-")[0]]
   if (!credit) throw new Error(`No credit known for ${id}: add its source to the credits above.`)
@@ -109,4 +114,4 @@ for (const id of ids) {
 }
 
 await browser.close()
-console.log(`${ids.length} placeholders and share cards written.`)
+console.log(`${ids.length} placeholders and ${cards.length} share cards written.`)

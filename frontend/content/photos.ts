@@ -13,6 +13,10 @@ import { photoPlaceholders } from "./photo-placeholders"
  */
 
 export const photoSources = {
+  hg: {
+    name: "Hamro Ghormu",
+    url: "https://www.youtube.com/@hamroghormu",
+  },
   ply: {
     name: "Plein Leurs Yeux",
     url: "https://www.pleinleursyeux.com/j331-ghormu/",
@@ -44,7 +48,7 @@ function photo(id: string, width: number, height: number, ne: string, en: string
     src: `/images/ghormu/${id}.webp`,
     width,
     height,
-    source: id.startsWith("lwnf") ? "lwnf" : "ply",
+    source: id.split("-")[0] as PhotoSource,
     alt: { ne, en },
     placeholder: photoPlaceholders[id],
     shareCard: `/images/og/${id}.jpg`,
@@ -56,6 +60,14 @@ const WIDE = [1440, 1080] as const
 const TALL = [1080, 1440] as const
 
 export const photos = {
+  // From the village. These are small, so give them small frames; replace a
+  // file with its original when someone finds it.
+  goldenTerraces: photo("hg-01", 715, 600, "सुनौला गराहरूमाथि घोर्मुका घरहरू", "Ghormu's houses above golden terraces"),
+  snowRidge: photo("hg-02", 552, 414, "हिउँले ढाकिएको डाँडामुनि घोर्मु गाउँ", "Ghormu below a ridge covered in snow"),
+  drySlope: photo("hg-03", 360, 360, "भिरमा बसेका घरहरू र पर हिउँ परेका डाँडा", "Houses on the slope, with snow on the far ridges"),
+  longHouse: photo("hg-04", 715, 536, "टिनको छानो भएको लामो ढुङ्गाको घर, पछाडि गाउँका घरहरू", "A long stone building with a tin roof, village houses behind it"),
+  maizeHouses: photo("hg-05", 480, 360, "हरियो मकैबारीबीच गाउँका घरहरू", "Village houses among green maize"),
+  greenTerraces: photo("hg-06", 480, 360, "हरिया गराहरू र पर गाउँका घरहरू", "Green terraces, with the village beyond"),
   village: photo("lwnf-5974", ...LANDSCAPE, "हिउँ परेको डाँडामुनि पहाडको भिरमा फैलिएको घोर्मु गाउँ", "Ghormu spread across the hillside below a snow-dusted ridge"),
   welcome: photo("lwnf-5218", ...LANDSCAPE, "गाउँकी महिलाले पाहुनालाई खादा ओढाउँदै", "A village woman welcomes a guest with a khata scarf"),
   hillsideChildren: photo("lwnf-5267", ...LANDSCAPE, "गराको डिलमाथि बसेका गाउँका केटाकेटी", "Village children sitting above the terraced hillside"),
@@ -87,17 +99,24 @@ export const photos = {
 
 export type PhotoName = keyof typeof photos
 
-/** The gallery's order: the village first, then life, people and visits. */
+/**
+ * What the gallery and the collection show, in order: the village itself.
+ * The photographs of people above are kept, but not shown for now; add a
+ * name here to bring one back.
+ */
 export const galleryOrder: PhotoName[] = [
-  "village", "terraces", "chorten", "trail", "ploughing", "smiles", "welcome", "forest",
-  "terraceWork", "doko", "greens", "fields", "fodder", "flags", "football", "hillsideChildren",
-  "sharedMeal", "mealtime", "courtyard", "play", "carrom", "grandmother", "meeting", "doorway",
-  "khata", "friends", "oven",
+  "goldenTerraces", "snowRidge", "greenTerraces", "village", "longHouse", "maizeHouses", "terraces",
+  "chorten", "drySlope", "fields", "flags", "trail", "forest",
 ]
 
 const creditWord: Record<Locale, string> = { ne: "तस्बिर", en: "Photo" }
 
 /** "तस्बिर: Plein Leurs Yeux" / "Photo: Plein Leurs Yeux" */
 export function creditLine(locale: Locale, photo: Photo): string {
-  return `${creditWord[locale]}: ${photoSources[photo.source].name}`
+  return creditText(locale, photoSources[photo.source].name)
+}
+
+/** The same line for a photo that came from the admin with its credit. */
+export function creditText(locale: Locale, name: string): string {
+  return `${creditWord[locale]}: ${name}`
 }

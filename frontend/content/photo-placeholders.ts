@@ -3,6 +3,12 @@
  * photo in public/images/ghormu, blurred and shown while the photo loads.
  */
 export const photoPlaceholders: Record<string, string> = {
+  "hg-01": "data:image/webp;base64,UklGRl4AAABXRUJQVlA4IFIAAACwAQCdASoQAA0AAsBMJbACdAEXZpkAAP6hcibNp/vl/m+vvpSfyIFdlgZvzpnNi5F0xZ6QdUYSOpkhqsgyyGo55+q0V3aFheHWCXlTshA5AAAA",
+  "hg-02": "data:image/webp;base64,UklGRmIAAABXRUJQVlA4IFYAAAAwAgCdASoQAAwAAsBMJbACdH8AGYAcj5KYKAD+4j05ybZKLTH9Q86L1YDzpENNVFuuC4Mq8JkmA4JcpcgYAE3GQZot2gULI7hcm6thqo0FEk8YoAAAAA==",
+  "hg-03": "data:image/webp;base64,UklGRmoAAABXRUJQVlA4IF4AAAAQAgCdASoQABAAAsBMJbACdAEVEYCzdnAAAPfa8/Dgbn8hql7eGZm/f5gpLnNIOBDLh1MUe30W7kB2KIabaOapvI1I1W17dkGPZAJ4bom1CnFYb7AomLmaGjmZAAAA",
+  "hg-04": "data:image/webp;base64,UklGRmgAAABXRUJQVlA4IFwAAADwAQCdASoQAAwAAsBMJagC7AD0Fur6wmAA/sJBVefJ+gGxqKWZnki8S6eekowLTwwfBpKI0sXALDr4dt5VUioOh+NOWlo1obAQ9Y9RcQ6oOp7fXpMsbuYRtUAAAA==",
+  "hg-05": "data:image/webp;base64,UklGRmIAAABXRUJQVlA4IFYAAAAQAgCdASoQAAwAAsBMJbACdAEe+lfYUFPAAP6iyZ4dh0VC6VMj3Hnmymhuy/nexeZnCoYU/5YQUnRQEEz6vElk+tt0DSWeagAD1tUX2al7xcscmgAAAA==",
+  "hg-06": "data:image/webp;base64,UklGRkwAAABXRUJQVlA4IEAAAACwAQCdASoQAAwAAsBMJaACdAD5UTqAAPAjy4Ok24uH+sqqSX8URyzs/jVcI+DsRbpWckmNsiBw65ed8TkPQgAA",
   "lwnf-5218": "data:image/webp;base64,UklGRoAAAABXRUJQVlA4IHQAAAAQAgCdASoQAAsAAsBMJQBOgMWv7drxoBEwAP5O2mkZ3cKQRAzq05v0mL6VM1r6rP/lHA7QLj+VecqyGP3lssEmpq8kcB21wY6xGwO5k5CFdc8Vr4T3mupD/GYg1QL0ChOQ32JbPFeR+WA9SSDbKAdK6sAAAA==",
   "lwnf-5267": "data:image/webp;base64,UklGRm4AAABXRUJQVlA4IGIAAABQAgCdASoQAAsAAsBMJQBOgMYT4T3HhcEFxAAA/vIWhLTME5FYP/ljeHq7G6LT7b18BWRGBRLXI61ofnlTI4iyYGaK1Pd9ys4LVsiNeT+X0pb74iE3VV4rb3y4QQ/yfAAAAA==",
   "lwnf-5538": "data:image/webp;base64,UklGRnYAAABXRUJQVlA4IGoAAAAwAgCdASoQAAsAAsBMJYwC7AYvXD2nmx9QMAD+2+qD6F3E6E/Ff7PyugVCxCuFZpA8l6S7yCSM3fiH07JqWugCX9bqvp9ES+Y7rbsZ6XO1tchdHjAqAbOAajhVG7HeajedDUT4SrUsAAAA",
