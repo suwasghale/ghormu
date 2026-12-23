@@ -14,7 +14,7 @@ type Activity = { eligible: boolean; supported: string[]; proposals: Proposal[] 
 const base = "content/proposals"
 const key = "ghormu.proposals.public.v1"
 const field = "mt-1 block w-full rounded border border-border bg-background px-3 py-2"
-const action = "min-h-11 font-medium text-brand underline underline-offset-4 disabled:opacity-50"
+const action = "min-h-11 font-medium text-brand underline underline-offset-4 disabled:text-muted-foreground"
 
 const labels = {
   en: {
