@@ -77,6 +77,26 @@ For a single picture, use a photo taken on the observation date. For a compariso
 
 Only published entries for published projects appear under **Updates → Development → Project timeline**. The timeline shows the newest observation first. Readers can open each image at full size. Archive a project with existing updates instead of deleting it.
 
+## Village priorities
+
+Open /en/updates/development#proposals or /ne/updates/development#proposals.
+Anyone can read open and approved proposals. A verified account with active
+household access can submit ideas and support each open proposal once across
+all linked households. Residents can withdraw support while voting is open.
+Equal totals share a rank. Results guide staff decisions without automatically
+selecting a winner.
+
+In Django admin, open Project proposals. Check for personal details before
+opening a submission for public voting. Staff with change permission can
+open pending proposals or decline pending and open ones. Approval also
+requires permission to add projects. It closes voting and creates a planned
+draft. Check the original wording in the Nepali title and summary fields,
+translate as needed and review the project before publishing it separately.
+
+A previously loaded page can show saved public results offline. Submissions
+and votes require a connection to confirm eligibility and voting status.
+The offline snapshot excludes private submissions and voter identities.
+
 ## Buses and jeeps
 
 Open /ne/explore/transport or /en/explore/transport. In Django admin, add one Transport service per departure and direction. Enter the other endpoint, boarding point, operating days and operator. Use Nepal time and the one-way fare per seat in NPR. Leave the time or fare blank if unconfirmed. Keep private numbers out of public text. Confirm permission again on each save to display a phone number.

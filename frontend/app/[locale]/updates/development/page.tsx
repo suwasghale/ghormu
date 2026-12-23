@@ -1,6 +1,7 @@
 import { CalendarCheck2, CalendarClock, Construction, HandCoins, Wallet } from "lucide-react"
 
 import { DevelopmentFinances } from "@/components/site/development-finances"
+import { VillageProposals } from "@/components/site/village-proposals"
 import { ProjectTimeline } from "@/components/site/project-timeline"
 import { ProjectHistory } from "@/components/site/project-history"
 import { ContentImage, EmptyState, LoadFailed } from "@/components/site/content-ui"
@@ -59,6 +60,8 @@ export default async function DevelopmentPage({ params }: PageProps) {
 
       <Section className="pt-12 sm:pt-16">
         <SubNav label={dict.nav.updates} links={updatesTabs(locale)} current={localizePath(locale, "/updates/development")} />
+
+        <VillageProposals locale={locale} />
 
         {!ok && <LoadFailed message={t.loadFailed} />}
 

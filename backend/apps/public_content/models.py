@@ -1285,3 +1285,56 @@ class ProjectUpdate(ContentModel):
             errors["consent_confirmed"] = "Confirm permission before publishing photos."
         if errors:
             raise ValidationError(errors)
+
+
+class ProjectProposal(UUIDModel, TimeStampedModel):
+    class Decision(models.TextChoices):
+        PENDING = "pending", "Awaiting review"
+        OPEN = "open", "Open for voting"
+        APPROVED = "approved", "Approved"
+        DECLINED = "declined", "Declined"
+
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL
+    )
+    submission_id = models.UUIDField()
+    title = models.CharField(max_length=160)
+    location = models.CharField(max_length=140)
+    description = models.TextField(max_length=1200)
+    decision = models.CharField(
+        max_length=12, choices=Decision, default=Decision.PENDING
+    )
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, related_name="+", on_delete=models.SET_NULL
+    )
+    reviewed_at = models.DateTimeField(null=True)
+    project = models.OneToOneField(Project, null=True, on_delete=models.PROTECT)
+
+    class Meta:
+        ordering = ("-created_at",)
+        constraints = [
+            models.UniqueConstraint(
+                fields=["author", "submission_id"], name="resident_submission"
+            )
+        ]
+
+    def __str__(self):
+        return self.title
+
+
+class ProposalVote(models.Model):
+    proposal = models.ForeignKey(
+        ProjectProposal, related_name="votes", on_delete=models.CASCADE
+    )
+    voter = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["proposal", "voter"], name="one_resident_vote"
+            )
+        ]
+
+    def __str__(self):
+        return f"Vote on {self.proposal_id}"

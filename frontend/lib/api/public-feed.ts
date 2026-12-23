@@ -1,6 +1,6 @@
 import { API_BASE } from "@/lib/api/server-config"
 
-export async function publicFeed(feed: "today" | "transport" | "emergency") {
+export async function publicFeed(feed: "proposals" | "today" | "transport" | "emergency") {
   const headers = { "Cache-Control": "no-store" }
   try {
     const response = await fetch(API_BASE + "/api/v1/content/" + feed + "/", {

@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 from django import forms
 from django.contrib import admin
 from django.core.exceptions import ValidationError
+from django.db.models import Count
 from django.utils import timezone
 
 from apps.public_content.models import (
@@ -18,11 +19,13 @@ from apps.public_content.models import (
     Post,
     Project,
     ProjectFinance,
+    ProjectProposal,
     ProjectUpdate,
     TransportService,
     VillageIssue,
     VillageUpdate,
 )
+from apps.public_content.proposals import review_proposals
 
 
 @admin.register(Post)
@@ -274,3 +277,76 @@ class VillageIssueAdmin(admin.ModelAdmin):
             request,
             f"{count} reports marked {target}. Publish separately in Village updates.",
         )
+
+
+@admin.register(ProjectProposal)
+class ProposalAdmin(admin.ModelAdmin):
+    list_display = (
+        "title",
+        "location",
+        "created_at",
+        "decision",
+        "support",
+        "reviewed_by",
+        "project",
+    )
+    list_filter = ("decision",)
+    search_fields = ("title", "location", "description")
+    readonly_fields = (
+        "title",
+        "description",
+        "location",
+        "author",
+        "submission_id",
+        "created_at",
+        "support",
+        "decision",
+        "reviewed_by",
+        "reviewed_at",
+        "project",
+    )
+    actions = ("open_voting", "approve", "decline")
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).annotate(total=Count("votes"))
+
+    @admin.display(ordering="total")
+    def support(self, obj):
+        return obj.total
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def transition(self, request, queryset, target):
+        ids = queryset.values_list("pk", flat=True)
+        count = review_proposals(
+            ProjectProposal.objects.filter(pk__in=ids), request.user, target
+        )
+        self.message_user(request, f"{count} proposals marked {target}.")
+
+    @admin.action(
+        permissions=["change"], description="Open checked proposals for public voting"
+    )
+    def open_voting(self, request, queryset):
+        self.transition(request, queryset, "open")
+
+    @admin.action(
+        permissions=["change"], description="Decline pending or open proposals"
+    )
+    def decline(self, request, queryset):
+        self.transition(request, queryset, "declined")
+
+    def has_approval_permission(self, request):
+        return self.has_change_permission(request) and request.user.has_perm(
+            "public_content.add_project"
+        )
+
+    @admin.action(
+        permissions=["approval"],
+        description="Approve open proposals and create draft projects",
+    )
+    def approve(self, request, queryset):
+        self.transition(request, queryset, "approved")
