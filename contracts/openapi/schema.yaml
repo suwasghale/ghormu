@@ -5954,6 +5954,22 @@ components:
           nullable: true
           title: Budget (NPR)
           description: Total budget in rupees. Leave empty if not public.
+        spent_npr:
+          type: integer
+          maximum: 9007199254740991
+          minimum: 0
+          format: int64
+          nullable: true
+          title: Cumulative spending (NPR)
+        spending_as_of:
+          type: string
+          format: date
+          nullable: true
+        spending_source:
+          type: string
+          description: Public reference, such as a dated municipal report. No private
+            details.
+          maxLength: 200
         progress:
           type: integer
           maximum: 100
@@ -6345,6 +6361,22 @@ components:
           nullable: true
           title: Budget (NPR)
           description: Total budget in rupees. Leave empty if not public.
+        spent_npr:
+          type: integer
+          maximum: 9007199254740991
+          minimum: 0
+          format: int64
+          nullable: true
+          title: Cumulative spending (NPR)
+        spending_as_of:
+          type: string
+          format: date
+          nullable: true
+        spending_source:
+          type: string
+          description: Public reference, such as a dated municipal report. No private
+            details.
+          maxLength: 200
         progress:
           type: integer
           maximum: 100
@@ -6432,6 +6464,22 @@ components:
           nullable: true
           title: Budget (NPR)
           description: Total budget in rupees. Leave empty if not public.
+        spent_npr:
+          type: integer
+          maximum: 9007199254740991
+          minimum: 0
+          format: int64
+          nullable: true
+          title: Cumulative spending (NPR)
+        spending_as_of:
+          type: string
+          format: date
+          nullable: true
+        spending_source:
+          type: string
+          description: Public reference, such as a dated municipal report. No private
+            details.
+          maxLength: 200
         progress:
           type: integer
           maximum: 100
@@ -6508,6 +6556,22 @@ components:
           nullable: true
           title: Budget (NPR)
           description: Total budget in rupees. Leave empty if not public.
+        spent_npr:
+          type: integer
+          maximum: 9007199254740991
+          minimum: 0
+          format: int64
+          nullable: true
+          title: Cumulative spending (NPR)
+        spending_as_of:
+          type: string
+          format: date
+          nullable: true
+        spending_source:
+          type: string
+          description: Public reference, such as a dated municipal report. No private
+            details.
+          maxLength: 200
         progress:
           type: integer
           maximum: 100

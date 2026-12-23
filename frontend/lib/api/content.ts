@@ -62,6 +62,9 @@ export type Project = {
   summary: string
   funding: string
   budget_npr: number | null
+  spent_npr: number | null
+  spending_as_of: string | null
+  spending_source: string
   progress: number | null
   started_on: string | null
   completed_on: string | null

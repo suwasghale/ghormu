@@ -298,6 +298,9 @@ export const RESOURCES: Record<string, ResourceDef> = {
     fields: [
       { name: "stage", label: "Stage", type: "select", options: PROJECT_STAGES, required: true, group: "Project" },
       { name: "progress", label: "Progress (%)", type: "number", group: "Project", help: "0–100. Completed projects show 100." },
+      { name: "spent_npr", label: "Spent to date (NPR)", type: "number", group: "Project", help: "Public cumulative total. Leave blank for unknown spending. Zero means no spending." },
+      { name: "spending_as_of", label: "Spending as of", type: "date", group: "Project" },
+      { name: "spending_source", label: "Public spending source", type: "text", group: "Project", help: "Report title or public document reference. Exclude personal details." },
       { name: "budget_npr", label: "Budget (NPR)", type: "number", group: "Project", help: "Leave empty if it is not public." },
       { name: "started_on", label: "Started on", type: "date", group: "Project" },
       { name: "completed_on", label: "Completed on", type: "date", group: "Project" },

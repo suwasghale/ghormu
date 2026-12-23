@@ -329,6 +329,40 @@ class Project(ContentModel):
         verbose_name="Budget (NPR)",
     )
 
+    spent_npr = models.PositiveBigIntegerField(
+        blank=True,
+        null=True,
+        verbose_name="Cumulative spending (NPR)",
+        validators=[MaxValueValidator(9007199254740991)],
+    )
+    spending_as_of = models.DateField(blank=True, null=True)
+    spending_source = models.CharField(
+        max_length=200,
+        blank=True,
+        help_text=(
+            "Public reference, such as a dated municipal report. No private details."
+        ),
+    )
+
+    def clean(self):
+        super().clean()
+        self.spending_source = self.spending_source.strip()
+        if self.spent_npr is None:
+            if self.spending_as_of or self.spending_source:
+                raise ValidationError(
+                    {"spent_npr": "Enter spending, or clear the date and source."}
+                )
+            return
+        errors = {}
+        if not self.spending_source:
+            errors["spending_source"] = "Provide the public source for this amount."
+        if not self.spending_as_of or self.spending_as_of > nepal_today():
+            errors["spending_as_of"] = (
+                "Enter a reporting date no later than today in Nepal."
+            )
+        if errors:
+            raise ValidationError(errors)
+
     progress = models.PositiveSmallIntegerField(
         null=True,
         blank=True,

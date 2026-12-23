@@ -9,6 +9,7 @@ from datetime import timedelta
 import pytest
 from django.utils import timezone
 
+from apps.public_content.api.serializers import ProjectAdminSerializer
 from apps.public_content.models import ArchiveItem, Event, MapPlace, Post, Project
 from tests.factories import StaffUserFactory, UserFactory
 
@@ -136,6 +137,39 @@ def test_events_split_into_upcoming_and_past(api_client):
 
     assert upcoming == ["Running", "Upcoming"]
     assert past == ["Past"]
+
+
+def test_spending_requires_date_and_public_source(api_client):
+    project = Project.objects.create(title_ne="पानी", budget_npr=100, **PUBLISHED)
+    path = "/api/v1/content/projects/"
+    assert _results(api_client.get(path))[0]["spent_npr"] is None
+    today = timezone.now().date()
+    for data in [
+        {"spent_npr": 0},
+        {"spent_npr": 5, "spending_as_of": today, "spending_source": " "},
+        {
+            "spent_npr": 1,
+            "spending_as_of": today + timedelta(days=2),
+            "spending_source": "Report",
+        },
+    ]:
+        assert not ProjectAdminSerializer(project, data=data, partial=True).is_valid()
+    for amount in (0, 125):
+        form = ProjectAdminSerializer(
+            project,
+            partial=True,
+            data={
+                "spent_npr": amount,
+                "spending_as_of": today,
+                "spending_source": "Municipal report",
+            },
+        )
+        assert form.is_valid(), form.errors
+        form.save()
+        row = _results(api_client.get(path))[0]
+        assert row["spent_npr"] == amount
+        assert row["spending_source"] == "Municipal report"
+        assert row["spending_as_of"] == today.isoformat()
 
 
 def test_completed_projects_report_full_progress(api_client):

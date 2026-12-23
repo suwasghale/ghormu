@@ -135,6 +135,14 @@ function ProjectCard({ project, locale, t }: { project: Project; locale: Locale;
           {project.budget_npr !== null && (
             <Fact icon={Wallet} label={t.budget} value={formatRupees(locale, project.budget_npr)} />
           )}
+          {project.spent_npr != null && project.spending_as_of && project.spending_source && <>
+            <Fact icon={Wallet} label={t.spent} value={formatRupees(locale, project.spent_npr)} />
+            {project.budget_npr != null && <Fact icon={Wallet}
+              label={project.spent_npr > project.budget_npr ? t.over : t.remaining}
+              value={formatRupees(locale, Math.abs(project.budget_npr - project.spent_npr))} />}
+            <Fact icon={CalendarClock} label={t.asOf} value={day(project.spending_as_of)} />
+            <div className="wrap-anywhere sm:col-span-2"><dt className="text-muted-foreground">{t.source}</dt><dd>{project.spending_source}</dd></div>
+          </>}
           {project.funding && <Fact icon={HandCoins} label={t.funding} value={project.funding} />}
           {project.started_on && <Fact icon={CalendarClock} label={t.started} value={day(project.started_on)} />}
           {project.completed_on && <Fact icon={CalendarCheck2} label={t.completed} value={day(project.completed_on)} />}
