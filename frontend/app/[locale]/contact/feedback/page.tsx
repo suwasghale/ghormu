@@ -13,7 +13,7 @@ type PageProps = { params: Promise<{ locale: string }> }
 export async function generateMetadata({ params }: PageProps) {
   const locale = await pageLocale(params)
   const t = contact[locale].feedback
-  return pageMetadata(locale, "/contact/feedback", t.title, t.lead, photos.grandmother)
+  return pageMetadata(locale, "/contact/feedback", t.title, t.lead, photos.terraces)
 }
 
 export default async function FeedbackPage({ params }: PageProps) {
@@ -24,7 +24,7 @@ export default async function FeedbackPage({ params }: PageProps) {
   return (
     <>
       <PageHero
-        photo={{ photo: photos.grandmother, locale }}
+        photo={{ photo: photos.terraces, locale }}
         crumbs={crumbs(locale, [
           [t.contact.title, "/contact"],
           [t.feedback.title, "/contact/feedback"],

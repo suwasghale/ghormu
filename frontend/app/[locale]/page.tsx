@@ -7,19 +7,19 @@ import { ArrowRight, CalendarDays, MapPin, CloudSun, Megaphone, Music, Phone, Sc
 import { EventCard } from "@/components/site/event-card"
 import { JsonLd } from "@/components/site/json-ld"
 import { FlagLine } from "@/components/site/flag-line"
-import { VillageAlbum } from "@/components/site/village-album"
+import { VillageAlbum, type Slide } from "@/components/site/village-album"
 import { PhotoImage } from "@/components/site/photo"
 import { PostCard } from "@/components/site/post-card"
 import { VideoPlayer } from "@/components/site/video-player"
 import { ArrowLink, buttonStyles, Container, Section } from "@/components/site/section"
 import { directionsUrl, ghormu } from "@/config/place"
-import { site } from "@/config/site"
+import { contactEmail, site, socialLinks } from "@/config/site"
 import community from "@/content/community"
 import home from "@/content/home"
-import { galleryOrder, photos, type PhotoName } from "@/content/photos"
+import { creditLine, creditText, galleryOrder, photos, type PhotoName } from "@/content/photos"
 import tourism from "@/content/tourism"
 import { videoText, withArchiveVideos } from "@/content/videos"
-import { listArchive, listEvents, listPosts, type ArchiveKind } from "@/lib/api/content"
+import { listArchive, listEvents, listHomePhotos, listPosts, type ArchiveKind } from "@/lib/api/content"
 import { getDictionary, isLocale, localizePath, locales } from "@/lib/i18n"
 import { alternatesFor } from "@/lib/i18n/metadata"
 import { shareCard, shareMetadata } from "@/lib/i18n/page"
@@ -55,8 +55,11 @@ const INDEX_ICONS: Record<string, LucideIcon> = {
   "/contact/emergency": Phone,
 }
 
-/** "A day in Ghormu", in order. */
-const DAY: PhotoName[] = ["doko", "terraceWork", "football", "sharedMeal"]
+/** Beside the village's name until photos are chosen in the admin. */
+const ALBUM: PhotoName[] = ["goldenTerraces", "village", "chorten", "flags"]
+
+/** "The village and its fields", in order. */
+const VIEWS: PhotoName[] = ["snowRidge", "greenTerraces", "maizeHouses", "drySlope"]
 
 const headingClass = "font-display text-3xl leading-tight font-semibold text-balance sm:text-[2.75rem]"
 
@@ -68,11 +71,16 @@ export default async function HomePage({ params }: PageProps) {
   const dict = getDictionary(locale)
   const href = (path: string) => localizePath(locale, path)
   const bestSeasons = tourism[locale].seasons.filter((season) => season.best)
-  const [{ items: posts }, { items: events }, { items: kept }] = await Promise.all([
+  const [{ items: posts }, { items: events }, { items: kept }, { items: chosen }] = await Promise.all([
     listPosts(locale, "news"),
     listEvents(locale, "upcoming"),
     listArchive(locale),
+    listHomePhotos(locale),
   ])
+  const slides: Slide[] =
+    chosen.length > 0
+      ? chosen.map((item) => ({ src: item.image_url, alt: item.alt, credit: creditText(locale, item.credit), uploaded: true }))
+      : ALBUM.map((name) => photos[name]).map((photo) => ({ src: photo.src, alt: photo.alt[locale], credit: creditLine(locale, photo), placeholder: photo.placeholder }))
   const latestPosts = posts.slice(0, 3)
   const nextEvents = events.slice(0, 2)
   const videos = withArchiveVideos(kept)
@@ -108,6 +116,8 @@ export default async function HomePage({ params }: PageProps) {
               alternateName: locale === "ne" ? "Ghormu" : "घोर्मु",
               url: site.url,
               logo: { "@type": "ImageObject", url: new URL("/icons/logo-512.png", site.url).toString(), width: 512, height: 512 },
+              email: contactEmail,
+              sameAs: socialLinks.map((link) => link.href),
             },
             {
               "@type": "Place",
@@ -129,7 +139,7 @@ export default async function HomePage({ params }: PageProps) {
             <MapPin aria-hidden="true" className="size-[1.1rem]" />
             {t.hero.kicker}
           </Link>
-          <h1 id="hero-title" className="village-name mt-4 font-display text-[clamp(5rem,9.5vw,9.5rem)] leading-[1.1] font-semibold text-brand">
+          <h1 id="hero-title" className="village-name mt-4 font-display text-[clamp(min(5rem,24vw),9.5vw,9.5rem)] leading-[1.1] font-semibold text-brand">
             {t.hero.title}
           </h1>
           <p className="mt-3 max-w-[27rem] text-lg leading-relaxed text-foreground/85 sm:text-xl">{t.hero.lead}</p>
@@ -142,7 +152,7 @@ export default async function HomePage({ params }: PageProps) {
             </Link>
           </div>
         </div>
-        <VillageAlbum locale={locale} />
+        <VillageAlbum slides={slides} locale={locale} />
       </section>
 
       <nav id="index" aria-label={t.index.title} className="border-b border-border bg-snow">
@@ -231,24 +241,24 @@ export default async function HomePage({ params }: PageProps) {
         </Section>
       )}
 
-      <Section labelledBy="day-title" className={latestPosts.length > 0 || nextEvents.length > 0 ? "border-t border-border" : undefined}>
+      <Section labelledBy="views-title" className={latestPosts.length > 0 || nextEvents.length > 0 ? "border-t border-border" : undefined}>
         <div className="grid gap-4 lg:grid-cols-[2fr_3fr] lg:gap-14">
-          <h2 id="day-title" className={headingClass}>
-            {t.day.title}
+          <h2 id="views-title" className={headingClass}>
+            {t.views.title}
           </h2>
           <div className="flex flex-col gap-4 text-lg leading-relaxed text-foreground/80">
-            {t.day.lead.map((paragraph) => (
+            {t.views.lead.map((paragraph) => (
               <p key={paragraph}>{paragraph}</p>
             ))}
           </div>
         </div>
 
         <ul className="mt-10 grid grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-4 lg:gap-x-6">
-          {t.day.moments.map((moment, index) => (
+          {t.views.moments.map((moment, index) => (
             <li key={moment.label}>
               <figure>
-                <div className="relative aspect-[4/5] overflow-hidden rounded-lg bg-muted">
-                  <PhotoImage photo={photos[DAY[index]]} locale={locale} fill sizes="(min-width: 1024px) 25vw, 50vw" />
+                <div className="relative aspect-[4/3] overflow-hidden rounded-lg bg-muted">
+                  <PhotoImage photo={photos[VIEWS[index]]} locale={locale} fill sizes="(min-width: 1024px) 25vw, 50vw" />
                 </div>
                 <figcaption className="mt-3">
                   <span className="font-semibold">{moment.label}</span>
@@ -260,8 +270,8 @@ export default async function HomePage({ params }: PageProps) {
         </ul>
 
         <div className="mt-10 flex flex-wrap gap-x-8 gap-y-4">
-          <ArrowLink href={href("/about")}>{t.day.about}</ArrowLink>
-          <ArrowLink href={href("/explore/gallery")}>{t.day.photos}</ArrowLink>
+          <ArrowLink href={href("/about")}>{t.views.about}</ArrowLink>
+          <ArrowLink href={href("/explore/gallery")}>{t.views.photos}</ArrowLink>
         </div>
       </Section>
 
@@ -304,7 +314,7 @@ export default async function HomePage({ params }: PageProps) {
               <ArrowLink href={href("/about/archive")}>{t.history.archive}</ArrowLink>
             </div>
             <div className="relative mt-10 aspect-[3/2] overflow-hidden rounded-lg">
-              <PhotoImage photo={photos.grandmother} locale={locale} fill sizes="(min-width: 1024px) 50vw, 100vw" className="object-top" />
+              <PhotoImage photo={photos.longHouse} locale={locale} fill sizes="(min-width: 1024px) 50vw, 100vw" />
             </div>
           </div>
 
@@ -330,7 +340,7 @@ export default async function HomePage({ params }: PageProps) {
         <div className="grid gap-x-8 gap-y-14 md:grid-cols-2">
           <article className="flex flex-col">
             <div className="relative aspect-[16/9] overflow-hidden rounded-lg">
-              <PhotoImage photo={photos.trail} locale={locale} fill sizes="(min-width: 768px) 50vw, 100vw" />
+              <PhotoImage photo={photos.fields} locale={locale} fill sizes="(min-width: 768px) 50vw, 100vw" />
             </div>
             <div className="flex flex-1 flex-col pt-6">
               <h2 id="visit-title" className="font-display text-2xl font-semibold sm:text-3xl">
@@ -350,7 +360,7 @@ export default async function HomePage({ params }: PageProps) {
 
           <article className="flex flex-col">
             <div className="relative aspect-[16/9] overflow-hidden rounded-lg">
-              <PhotoImage photo={photos.smiles} locale={locale} fill sizes="(min-width: 768px) 50vw, 100vw" />
+              <PhotoImage photo={photos.terraces} locale={locale} fill sizes="(min-width: 768px) 50vw, 100vw" className="object-[50%_80%]" />
             </div>
             <div className="flex flex-1 flex-col pt-6">
               <h2 className="font-display text-2xl font-semibold sm:text-3xl">{t.support.title}</h2>

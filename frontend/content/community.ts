@@ -11,7 +11,7 @@ export default bilingual({
       lead: "घोर्मुका परिवार र थरहरू, र तिनका कार्यक्रम तथा सहयोगको हिसाब राख्न हामीले बनाउँदै गरेको प्रणाली।",
       introTitle: "एउटै गाउँ, धेरै समुदाय",
       intro: [
-        "घोर्मुमा घले, तामाङ, गुरुङलगायत विभिन्न समुदाय पुस्तौँदेखि सँगै बस्दै आएका छन्। हरेक थरको आफ्नै इतिहास र जिम्मेवारी छ, र विवाह, छेवर, गुफा बस्नेजस्ता संस्कारमा सबै एकअर्काको साथमा उभिन्छन्।",
+        "घोर्मुमा घले, गोङ्बा, नेगी, लोप्चन र थिङ समुदाय पुस्तौँदेखि सँगै बस्दै आएका छन्। हरेक थरको आफ्नै इतिहास र जिम्मेवारी छ, र विवाह, छेवर, गुफा बस्नेजस्ता संस्कारमा सबै एकअर्काको साथमा उभिन्छन्।",
         "यही आपसी सहयोगको परम्परालाई सुरक्षित र पारदर्शी बनाउन समुदाय पोर्टल बनाइँदैछ।",
       ],
       surnamesTitle: "थर समुदायहरू",
@@ -39,10 +39,9 @@ export default bilingual({
       helpCta: "सम्पर्क गर्नुहोस्",
       clans: [
         { name: "घले", latin: "Ghale", first: true },
-        { name: "गुरुङ", latin: "Gurung", first: false },
+        { name: "गोङ्बा र नेगी", latin: "Gongba and Negi", first: false },
         { name: "लोप्चन", latin: "Lopchan", first: false },
         { name: "थिङ", latin: "Thing", first: false },
-        { name: "मोक्तान", latin: "Moktan", first: false },
       ],
     },
     events: {
@@ -70,7 +69,7 @@ export default bilingual({
       lead: "The families and clans of Ghormu, and the system we are building to keep the record of their events and contributions.",
       introTitle: "One village, many communities",
       intro: [
-        "Ghale, Tamang, Gurung and other communities have lived together in Ghormu for generations. Each clan has its own history and responsibilities, and at weddings, Chhewar, Gufa Basne and other rites, everyone stands by one another.",
+        "The Ghale, Gongba, Negi, Lopchan and Thing communities have lived together in Ghormu for generations. Each clan has its own history and responsibilities, and at weddings, Chhewar, Gufa Basne and other rites, everyone stands by one another.",
         "The community portal is being built to keep this tradition of mutual support safe and transparent.",
       ],
       surnamesTitle: "Clan communities",
@@ -98,10 +97,9 @@ export default bilingual({
       helpCta: "Get in touch",
       clans: [
         { name: "Ghale", latin: "घले", first: true },
-        { name: "Gurung", latin: "गुरुङ", first: false },
+        { name: "Gongba and Negi", latin: "गोङ्बा र नेगी", first: false },
         { name: "Lopchan", latin: "लोप्चन", first: false },
         { name: "Thing", latin: "थिङ", first: false },
-        { name: "Moktan", latin: "मोक्तान", first: false },
       ],
     },
     events: {

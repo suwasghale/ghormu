@@ -22,7 +22,7 @@ type PageProps = { params: Promise<{ locale: string }> }
 
 export async function generateMetadata({ params }: PageProps) {
   const locale = await pageLocale(params)
-  return pageMetadata(locale, "/support", support[locale].title, support[locale].lead, photos.khata)
+  return pageMetadata(locale, "/support", support[locale].title, support[locale].lead, photos.village)
 }
 
 const headingClass = "font-display text-3xl leading-tight font-semibold tracking-tight text-balance sm:text-4xl"
@@ -37,7 +37,7 @@ export default async function SupportPage({ params }: PageProps) {
   return (
     <>
       <PageHero
-        photo={{ photo: photos.khata, locale }}
+        photo={{ photo: photos.village, locale }}
         crumbs={crumbs(locale, [[t.title, "/support"]])}
         breadcrumbLabel={dict.header.breadcrumb}
         title={t.title}
@@ -58,7 +58,7 @@ export default async function SupportPage({ params }: PageProps) {
             ))}
           </div>
           <div className="relative aspect-[4/3] overflow-hidden rounded-xl">
-            <PhotoImage photo={photos.play} locale={locale} fill sizes="(min-width: 1024px) 40vw, 100vw" />
+            <PhotoImage photo={photos.maizeHouses} locale={locale} fill sizes="(min-width: 1024px) 40vw, 100vw" />
           </div>
         </div>
       </Section>

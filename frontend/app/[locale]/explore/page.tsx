@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: PageProps) {
   return pageMetadata(locale, "/explore", tourism[locale].title, tourism[locale].lead, photos.trail)
 }
 
-const WHY_PHOTOS: PhotoName[] = ["forest", "chorten", "trail", "welcome"]
+const WHY_PHOTOS: PhotoName[] = ["forest", "chorten", "trail", "maizeHouses"]
 
 export default async function TourismPage({ params }: PageProps) {
   const locale = await pageLocale(params)
@@ -67,9 +67,9 @@ export default async function TourismPage({ params }: PageProps) {
         </ul>
       </Section>
 
-      {/* Scenic break: the terraces at work */}
+      {/* Scenic break: the village on its hillside */}
       <div className="relative h-64 overflow-hidden sm:h-[28rem]">
-        <PhotoImage photo={photos.terraceWork} locale={locale} fill sizes="100vw" />
+        <PhotoImage photo={photos.village} locale={locale} fill sizes="100vw" />
       </div>
 
       {/* Seasons */}

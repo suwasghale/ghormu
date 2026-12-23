@@ -70,17 +70,17 @@ export default bilingual({
       askNote: "जवाफ फोनमा रेकर्ड गरेर हामीलाई पठाउनुहोस्। उहाँहरूको अनुमतिमा, नामसहित इतिहास पृष्ठमा राख्छौँ।",
       send: "रेकर्डिङ पठाउनुहोस्",
     },
-    day: {
-      title: "घोर्मुको एक दिन",
+    views: {
+      title: "गाउँ र गराहरू",
       lead: [
-        "बिहान डोकोमा घाँस बोकेर उकालो, दिउँसो गरामा गोरु, अनि खानाको बेला आँगनमा भेला हुने परिवार। हाम्रा दिन यस्तै बित्छन्।",
-        "यहाँ घले, तामाङ, गुरुङलगायत समुदाय पुस्तौँदेखि सँगै बस्छन्।",
+        "भिरमा घरहरू एकअर्कासँग जोडिएर बसेका छन्, तल गराहरू फैलिएका छन्। खेत कहिले हरियो, कहिले सुनौलो हुन्छ, र जाडोमा माथिको डाँडामा हिउँ पर्छ।",
+        "यहाँ घले, गोङ्बा, नेगी, लोप्चन र थिङ परिवार पुस्तौँदेखि सँगै बस्छन्।",
       ],
       moments: [
-        { label: "बिहान", caption: "दिनको पहिलो डोको उकालो लाग्छ।" },
-        { label: "दिउँसो", caption: "गोरुले गरा जोत्छन्, घाँसको भारी घर फर्कन्छ।" },
-        { label: "दिउँसोपछि", caption: "उपत्यकामाथिको चौरमा फुटबल।" },
-        { label: "खानाको बेला", caption: "सबै सँगै बसेर खान्छन्।" },
+        { label: "डाँडामा हिउँ", caption: "गाउँमाथिको डाँडा सेताम्मे हुन्छ।" },
+        { label: "हरिया गरा", caption: "बाली उम्रेपछि पूरै भिर हरियो देखिन्छ।" },
+        { label: "मकैबारी", caption: "घरको छेउछाउमै मकै हुर्किन्छ।" },
+        { label: "भिरका घर", caption: "घरबाट पारिका डाँडा देखिन्छन्।" },
       ],
       about: "गाउँबारे थप",
       photos: "थप तस्बिर",
@@ -160,17 +160,17 @@ export default bilingual({
       askNote: "Record the answers on your phone and send them to us. With their permission, we'll add them to the history page under their name.",
       send: "Send a recording",
     },
-    day: {
-      title: "A day in Ghormu",
+    views: {
+      title: "The village and its fields",
       lead: [
-        "A doko goes up the path, oxen turn the soil on a terrace, and a football match gets going above the valley.",
-        "Ghale, Tamang, Gurung and other families have lived here together for generations.",
+        "The houses stand close together on the slope, with terraces spread out below them. The fields are green for part of the year and golden for another, and in the cold months snow falls on the ridge above.",
+        "Ghale, Gongba, Negi, Lopchan and Thing families have lived here together for generations.",
       ],
       moments: [
-        { label: "Morning", caption: "The first doko of the day heads uphill." },
-        { label: "Midday", caption: "Oxen plough the terraces; fodder comes home." },
-        { label: "Afternoon", caption: "Football on the ground above the valley." },
-        { label: "Mealtime", caption: "Everyone sits down to eat together." },
+        { label: "Snow on the ridge", caption: "The ridge above the village turns white." },
+        { label: "Green terraces", caption: "Once the crops are up, the whole slope is green." },
+        { label: "Among the maize", caption: "Maize grows right beside the houses." },
+        { label: "Houses on the slope", caption: "From home you look out at the ridges across the valley." },
       ],
       about: "More about the village",
       photos: "More photos",

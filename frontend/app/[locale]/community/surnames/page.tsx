@@ -13,7 +13,7 @@ type PageProps = { params: Promise<{ locale: string }> }
 export async function generateMetadata({ params }: PageProps) {
   const locale = await pageLocale(params)
   const t = community[locale].surnames
-  return pageMetadata(locale, "/community/surnames", t.title, t.lead, photos.greens)
+  return pageMetadata(locale, "/community/surnames", t.title, t.lead, photos.longHouse)
 }
 
 export default async function SurnamesPage({ params }: PageProps) {
@@ -24,7 +24,7 @@ export default async function SurnamesPage({ params }: PageProps) {
   return (
     <>
       <PageHero
-        photo={{ photo: photos.greens, locale }}
+        photo={{ photo: photos.longHouse, locale }}
         crumbs={crumbs(locale, [
           [t.overview.title, "/community"],
           [t.surnames.title, "/community/surnames"],
@@ -35,7 +35,7 @@ export default async function SurnamesPage({ params }: PageProps) {
       />
 
       <Section>
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid gap-4 sm:grid-cols-2">
           {t.surnames.clans.map((clan) => (
             <li
               key={clan.name}

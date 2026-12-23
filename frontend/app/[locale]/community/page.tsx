@@ -18,7 +18,7 @@ type PageProps = { params: Promise<{ locale: string }> }
 export async function generateMetadata({ params }: PageProps) {
   const locale = await pageLocale(params)
   const t = community[locale].overview
-  return pageMetadata(locale, "/community", t.title, t.lead, photos.hillsideChildren)
+  return pageMetadata(locale, "/community", t.title, t.lead, photos.goldenTerraces)
 }
 
 export default async function CommunityPage({ params }: PageProps) {
@@ -30,7 +30,7 @@ export default async function CommunityPage({ params }: PageProps) {
   return (
     <>
       <PageHero
-        photo={{ photo: photos.hillsideChildren, locale }}
+        photo={{ photo: photos.goldenTerraces, locale }}
         crumbs={crumbs(locale, [[t.overview.title, "/community"]])}
         breadcrumbLabel={dict.header.breadcrumb}
         title={t.overview.title}

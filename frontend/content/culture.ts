@@ -10,7 +10,7 @@ export default bilingual({
     title: "रीतिथिति र चाडपर्व",
     lead: "हाम्रो संस्कृति घरघरमै छ: बोलीमा, लुगामा, गीतमा, र जन्मदेखि मृत्युसम्मका संस्कारमा।",
     communitiesTitle: "समुदाय र परम्परा",
-    communitiesLead: "घोर्मुमा घले, तामाङ, गुरुङ र अरू परिवार छिमेकी भएर बस्छन्। हरेकको आफ्नै चलन छ, तर एकअर्काको ठूलो दिनमा सबै आइपुग्छन्।",
+    communitiesLead: "घोर्मुमा घले, गोङ्बा, नेगी, लोप्चन र थिङ परिवार छिमेकी भएर बस्छन्। हरेकको आफ्नै चलन छ, तर एकअर्काको ठूलो दिनमा सबै आइपुग्छन्।",
     communities: [
       {
         name: "घले संस्कृति",
@@ -73,7 +73,7 @@ export default bilingual({
     title: "Customs and festivals",
     lead: "Our culture is lived at home: in how we speak and dress, in our songs, and in the rites that mark a life.",
     communitiesTitle: "Communities and traditions",
-    communitiesLead: "Ghale, Tamang, Gurung and other families live next to each other here. Each keeps its own customs, and everyone turns up for each other's big days.",
+    communitiesLead: "Ghale, Gongba, Negi, Lopchan and Thing families live next to each other here. Each keeps its own customs, and everyone turns up for each other's big days.",
     communities: [
       {
         name: "Ghale culture",

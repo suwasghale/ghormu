@@ -18,7 +18,7 @@ type PageProps = { params: Promise<{ locale: string }> }
 export async function generateMetadata({ params }: PageProps) {
   const locale = await pageLocale(params)
   const t = community[locale].events
-  return pageMetadata(locale, "/community/events", t.title, t.lead, photos.football)
+  return pageMetadata(locale, "/community/events", t.title, t.lead, photos.flags)
 }
 
 /** How many finished events to keep showing; older ones live in the archive. */
@@ -57,7 +57,7 @@ export default async function EventsPage({ params }: PageProps) {
       )}
 
       <PageHero
-        photo={{ photo: photos.football, locale }}
+        photo={{ photo: photos.flags, locale }}
         crumbs={crumbs(locale, [
           [t.overview.title, "/community"],
           [t.events.title, "/community/events"],

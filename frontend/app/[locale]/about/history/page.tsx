@@ -22,7 +22,7 @@ type PageProps = { params: Promise<{ locale: string }> }
 export async function generateMetadata({ params }: PageProps) {
   const locale = await pageLocale(params)
   const t = archive[locale].history
-  return pageMetadata(locale, "/about/history", t.title, t.lead, photos.ploughing)
+  return pageMetadata(locale, "/about/history", t.title, t.lead, photos.goldenTerraces)
 }
 
 export default async function HistoryPage({ params }: PageProps) {
@@ -36,7 +36,7 @@ export default async function HistoryPage({ params }: PageProps) {
   return (
     <>
       <PageHero
-        photo={{ photo: photos.ploughing, locale }}
+        photo={{ photo: photos.goldenTerraces, locale }}
         crumbs={crumbs(locale, [
           [dict.nav.heritage, "/about/culture"],
           [t.history.title, "/about/history"],

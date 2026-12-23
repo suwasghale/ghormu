@@ -13,7 +13,7 @@ export default bilingual({
     factsTitle: "एक नजरमा",
     facts: [
       { label: "देश", value: "नेपाल" },
-      { label: "मुख्य समुदाय", value: "घले, तामाङ, गुरुङ र अन्य" },
+      { label: "मुख्य समुदाय", value: "घले, गोङ्बा र नेगी, लोप्चन, थिङ" },
       { label: "जनसंख्या", value: "" },
       { label: "घरधुरी", value: "" },
       { label: "बोलिने भाषा", value: "" },
@@ -22,7 +22,7 @@ export default bilingual({
       {
         title: "हाम्रो गाउँ",
         body: [
-          "घोर्मु नेपालको पहाडी भेगमा रहेको गाउँ हो, जहाँ घले, तामाङ, गुरुङलगायत विभिन्न समुदाय पुस्तौँदेखि सँगै बस्दै आएका छन्।",
+          "घोर्मु नेपालको पहाडी भेगमा रहेको गाउँ हो, जहाँ घले, गोङ्बा, नेगी, लोप्चन र थिङ परिवार पुस्तौँदेखि सँगै बस्दै आएका छन्।",
           "चाडपर्वमा सबै भेला हुन्छन्, संस्कारमा सबै जुट्छन्, र कसैको घरमा काम पर्दा छिमेकी आइपुग्छन्।",
         ],
       },
@@ -74,7 +74,7 @@ export default bilingual({
     factsTitle: "At a glance",
     facts: [
       { label: "Country", value: "Nepal" },
-      { label: "Main communities", value: "Ghale, Tamang, Gurung and others" },
+      { label: "Main communities", value: "Ghale, Gongba and Negi, Lopchan, Thing" },
       { label: "Population", value: "" },
       { label: "Households", value: "" },
       { label: "Languages spoken", value: "" },
@@ -83,7 +83,7 @@ export default bilingual({
       {
         title: "Our village",
         body: [
-          "Ghormu is a village in the hills of Nepal, where Ghale, Tamang, Gurung and other communities have lived together for generations.",
+          "Ghormu is a village in the hills of Nepal, where Ghale, Gongba, Negi, Lopchan and Thing families have lived together for generations.",
           "Everyone gathers for festivals and rites, and when a family has work to do, the neighbours turn up.",
         ],
       },

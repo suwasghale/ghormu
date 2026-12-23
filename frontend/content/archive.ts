@@ -85,7 +85,7 @@ export default bilingual({
     },
     gallery: {
       title: "तस्बिर संग्रह",
-      lead: "घोर्मु र यहाँका मानिसका तस्बिर, गाउँ घुम्न आएका साथीहरूले खिचेका।",
+      lead: "घोर्मु गाउँका तस्बिर, गाउँले र घुम्न आएका साथीहरूबाट।",
       emptyTitle: "तस्बिरहरू छिट्टै आउँदैछन्",
       emptyBody: "गाउँका तस्बिर संकलन भइरहेका छन्। तपाईंले खिचेका तस्बिर साझा गर्न चाहनुहुन्छ भने हामीलाई सम्पर्क गर्नुहोस्।",
       emptyAction: "तस्बिर साझा गर्नुहोस्",
@@ -184,7 +184,7 @@ export default bilingual({
     },
     gallery: {
       title: "Photographs",
-      lead: "Pictures of Ghormu and its people, taken by friends who visited and let us use them.",
+      lead: "Pictures of Ghormu, from the village and from friends who visited.",
       emptyTitle: "Photos are coming soon",
       emptyBody: "Photos of the village are being collected. If you'd like to share yours, please get in touch.",
       emptyAction: "Share your photos",
