@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ne">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Ghormu · समस्या</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#193c31;background:#f9f8f2;font:1rem/1.55 system-ui,sans-serif}
+main{max-width:46rem;margin:auto;padding:1.4rem 1rem 4rem;overflow-wrap:anywhere}h1,h2,p{margin:.6rem 0}
+nav,.tools{display:flex;gap:.8rem;align-items:center;flex-wrap:wrap}nav{justify-content:space-between}
+button,input,select,textarea{font:inherit;color:inherit;border:1px solid #708579;border-radius:.3rem;padding:.55rem;min-height:44px;background:white;max-width:100%}
+button{padding-inline:.85rem;cursor:pointer}button[type=submit],#view{background:#214f3d;color:white}
+a{color:inherit;text-underline-offset:.2rem}input,select,textarea{display:block;width:100%;min-width:0}
+form,label,details,section{margin:.8rem 0}summary{cursor:pointer;text-decoration:underline;padding:.5rem 0}
+.filters,dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.8rem}
+.filters label{margin:0;min-width:0}dl{background:#e5eee5;padding:1rem}dd{margin:0;font-weight:650;font-size:1.35rem;font-variant-numeric:tabular-nums}
+article,aside{border-top:1px solid #a7b7ac;padding:1rem 0}article h2{font-size:1.1rem}
+#status{color:#733a09}#stamp{font-size:.94rem}button:disabled{opacity:.6}
+[hidden]{display:none!important}
+</style>
+<script type="module" src="./issues.js"></script>
+</head>
+<body><main>
+<nav><a id="back" href="/ne/today"></a><a id="lang" href="?lang=en"></a></nav>
+<h1 id="heading"></h1>
+<p id="intro"></p>
+<a id="emergency" href="/ne/contact/emergency"></a>
+<p role="status" id="status"></p>
+<section hidden id="gate">
+<a id="login" href="/login"></a>
+<p id="guide"></p>
+<button id="online"></button>
+<form id="unlock">
+<label><span id="password"></span><input type="password" id="pass" required minlength="10" autocomplete="current-password"></label>
+<button type="submit" id="open"></button>
+</form>
+</section>
+<section id="desk" hidden>
+<div class="tools"><button id="sync"></button><button id="lock"></button><button id="remove"></button></div>
+<form id="report">
+<label><span id="category"></span><select id="topic"></select></label>
+<label><span id="place"></span><input id="location" maxlength="120" required></label>
+<label><span id="description"></span><textarea id="details" rows="3" maxlength="600" required></textarea></label>
+<button type="submit" id="sendIssue"></button>
+</form>
+<h2 id="history"></h2>
+<div id="reports"></div>
+</section></main></body></html>

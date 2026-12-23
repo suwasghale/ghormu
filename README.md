@@ -19,6 +19,16 @@ Open `/ne/today` or `/en/today`. In `/django-admin/`, staff with Village update 
 
 The homepage and travel guide show road and transport reports. The full page adds water, electricity, mobile signal and the weather forecast. Visible pages refresh every two minutes. When offline, the site withholds live reports until it reconnects.
 
+### Phase 3 — Following updates and reporting issues
+
+On Ghormu Today, choose **Follow village updates** and select topics. New published reports are flagged until read or expired. Preferences and read status stay in this browser. Alerts appear on this page while it is open or when you return. They do not use background push, email or SMS.
+
+Select **Report an issue or check its status** and sign in. Send a current observation with a landmark and brief description. Leave out personal details. For immediate danger, call the appropriate emergency contact directly. The page shows your 50 most recent submissions and their review status.
+
+For offline use, choose **Enable offline reporting** on a private phone while connected. Bookmark `/recorder/issues.html` and test reopening it without data. A separate passphrase encrypts your reports and pending uploads. Open and unlock this page with the original account to sync on reconnection. Closing the page pauses uploads. Keep your passphrase and browser data until all reports have synced. Remove the saved copy before sharing the device.
+
+Deploy migration `public_content.0010_village_issue`. Give trusted staff view and change access to Village issues in Django admin. Check the observation time and confirm the situation independently. Select pending reports to verify or dismiss them. Mark verified reports resolved when appropriate. Review updates are private. To alert residents, publish a separate summary in Village updates without identifying the reporter.
+
 ## Buses and jeeps
 
 Open /ne/explore/transport or /en/explore/transport. In Django admin, add one Transport service per departure and direction. Enter the other endpoint, boarding point, operating days and operator. Use Nepal time and the one-way fare per seat in NPR. Leave the time or fare blank if unconfirmed. Keep private numbers out of public text. Confirm permission again on each save to display a phone number.

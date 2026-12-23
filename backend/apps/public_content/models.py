@@ -21,6 +21,7 @@ from datetime import timedelta
 from urllib.parse import parse_qs, urlsplit
 from zoneinfo import ZoneInfo
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
@@ -1080,3 +1081,35 @@ class EmergencyContact(models.Model):
             raise ValidationError(
                 {"permission_confirmed": "Confirm permission before publishing."}
             )
+
+
+class VillageIssue(models.Model):
+    class Review(models.TextChoices):
+        PENDING = "pending", "Awaiting review"
+        VERIFIED = "verified", "Verified"
+        DISMISSED = "dismissed", "Dismissed"
+        RESOLVED = "resolved", "Resolved"
+
+    reporter = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    submission_id = models.UUIDField()
+    topic = models.CharField(max_length=12, choices=VillageTopic)
+    location = models.CharField(max_length=120)
+    details = models.CharField(max_length=600)
+    observed_at = models.DateTimeField()
+    submitted_at = models.DateTimeField(auto_now_add=True)
+    review = models.CharField(max_length=10, choices=Review, default=Review.PENDING)
+    reviewed_at = models.DateTimeField(null=True)
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, related_name="+", on_delete=models.SET_NULL
+    )
+
+    class Meta:
+        ordering = ["-submitted_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["reporter", "submission_id"], name="unique_village_issue"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.get_topic_display()} · {self.location}"

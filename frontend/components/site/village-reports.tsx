@@ -103,6 +103,7 @@ export function VillageReports({ locale, compact, travel }: { locale: Locale; co
   const summary = compact || travel
   return (
     <div>
+      {!summary && <WatchTopics locale={locale} state={state} />}
       {summary && <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="font-display text-2xl font-semibold">{t.title}</h2>
         <Link className="text-brand underline underline-offset-4" href={localizePath(locale, "/today")}>{t.more} →</Link>
@@ -129,4 +130,61 @@ export function VillageReports({ locale, compact, travel }: { locale: Locale; co
         </dl>}
     </div>
   )
+}
+
+
+const watchKey = "ghormu.today.watch.v1"
+type Topic = typeof topics[number]
+type Watch = Partial<Record<Topic, string>>
+
+function WatchTopics({ locale, state }: { locale: Locale; state: State }) {
+  const t = copy[locale]
+  const ne = locale === "ne"
+  const [watch, setWatch] = useState<Watch>({})
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    function read() {
+      try {
+        setWatch(JSON.parse(localStorage.getItem(watchKey) || "{}") || {})
+      } catch { setFailed(true) }
+    }
+    read()
+    window.addEventListener("storage", read)
+    return () => window.removeEventListener("storage", read)
+  }, [])
+  function save(next: Watch) {
+    setWatch(next)
+    try { localStorage.setItem(watchKey, JSON.stringify(next)) }
+    catch { setFailed(true) }
+  }
+  const reports = Array.isArray(state) ? state : []
+  const version = (r: Report) => [r.checked_at, r.level, r.note_ne, r.note_en].join("|")
+  const unread = reports.filter(r => watch[r.topic] !== undefined && watch[r.topic] !== version(r))
+  return <section className="mb-5 space-y-3">
+    <a className="inline-block rounded bg-brand px-4 py-3 font-medium text-white" href={"/recorder/issues.html?lang=" + locale}>
+      {ne ? "समस्या पठाउनुहोस् वा स्थिति हेर्नुहोस्" : "Report an issue or check its status"}
+    </a>
+    <details>
+      <summary className="cursor-pointer py-2 font-semibold">{ne ? "सूचना पाउने विषय" : "Follow village updates"}</summary>
+      <p className="text-sm">{ne ? "यही ब्राउजरमा यो पृष्ठ खोल्दा नयाँ पुष्टि भएका सूचना देखिन्छन्।" : "New verified updates appear here when you open this page in this browser."}</p>
+      <div className="flex flex-wrap gap-x-5">{topics.map(topic =>
+        <label key={topic} className="flex min-h-11 items-center gap-2">
+          <input type="checkbox" checked={watch[topic] !== undefined} onChange={e => {
+            const next = { ...watch }
+            if (e.target.checked) next[topic] = ""
+            else delete next[topic]
+            save(next)
+          }} />{t[topic]}
+        </label>)}</div>
+      {failed && <p>{ne ? "रोजाइ सुरक्षित भएन।" : "Preferences could not be saved."}</p>}
+    </details>
+    <div aria-live="polite">{unread.length > 0 && <div className="border-l-4 border-brand bg-brand/5 p-3">
+      <strong>{ne ? "नयाँ सूचना" : "New updates"} · {unread.map(r => t[r.topic]).join(", ")}</strong>
+      <button type="button" className="block py-2 underline" onClick={() => {
+        const next = { ...watch }
+        for (const row of unread) next[row.topic] = version(row)
+        save(next)
+      }}>{ne ? "पढिसकेँ" : "Mark as read"}</button>
+    </div>}</div>
+  </section>
 }

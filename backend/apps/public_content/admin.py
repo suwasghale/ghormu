@@ -18,6 +18,7 @@ from apps.public_content.models import (
     Post,
     Project,
     TransportService,
+    VillageIssue,
     VillageUpdate,
 )
 
@@ -191,3 +192,55 @@ class EmergencyContactAdmin(admin.ModelAdmin):
     list_display = ("name_ne", "service", "verified_on", "published")
     list_filter = ("service", "published")
     search_fields = ("name_ne", "name_en")
+
+
+@admin.register(VillageIssue)
+class VillageIssueAdmin(admin.ModelAdmin):
+    list_display = (
+        "topic",
+        "location",
+        "observed_at",
+        "submitted_at",
+        "review",
+        "reviewed_by",
+    )
+    list_filter = ("review", "topic")
+    readonly_fields = (
+        "topic",
+        "location",
+        "details",
+        "reporter",
+        "observed_at",
+        "submitted_at",
+        "submission_id",
+        "review",
+        "reviewed_by",
+        "reviewed_at",
+    )
+    actions = ("verify", "dismiss", "resolve")
+
+    def has_add_permission(self, request):
+        return False
+
+    @admin.action(
+        permissions=["change"], description="Mark checked reports verified (private)"
+    )
+    def verify(self, request, queryset):
+        self.transition(request, queryset, "pending", "verified")
+
+    @admin.action(permissions=["change"], description="Dismiss unconfirmed reports")
+    def dismiss(self, request, queryset):
+        self.transition(request, queryset, "pending", "dismissed")
+
+    @admin.action(permissions=["change"], description="Close resolved verified reports")
+    def resolve(self, request, queryset):
+        self.transition(request, queryset, "verified", "resolved")
+
+    def transition(self, request, queryset, previous, target):
+        count = queryset.filter(review=previous).update(
+            review=target, reviewed_by=request.user, reviewed_at=timezone.now()
+        )
+        self.message_user(
+            request,
+            f"{count} reports marked {target}. Publish separately in Village updates.",
+        )

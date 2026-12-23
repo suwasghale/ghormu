@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, render, screen } from "@testing-library/react"
+import { act, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, expect, it, vi } from "vitest"
 import { VillageReports } from "./village-reports"
 
@@ -33,4 +33,21 @@ it("distinguishes an offline phone from a failed server", async () => {
   vi.stubGlobal("navigator", { onLine: false })
   act(() => { window.dispatchEvent(new Event("offline")) })
   expect(screen.getByText(/Offline/)).toBeInTheDocument()
+})
+
+it("remembers topics and acknowledges a verified update on this browser", async () => {
+  localStorage.clear()
+  const report = { topic: "water", level: "limited", note_en: "Tap repair", note_ne: "",
+    checked_at: new Date(Date.now() - 1000).toISOString(), expires_at: new Date(Date.now() + 60000).toISOString() }
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ data: { reports: [report] } }) }))
+  const view = render(<VillageReports locale="en" />)
+  await screen.findByText("Tap repair")
+  fireEvent.click(screen.getByLabelText("Drinking water"))
+  fireEvent.click(screen.getByText("Mark as read"))
+  view.unmount()
+  render(<VillageReports locale="en" />)
+  await screen.findByText("Tap repair")
+  expect(screen.getByLabelText("Drinking water")).toBeChecked()
+  expect(screen.queryByText("Mark as read")).toBeNull()
+  localStorage.clear()
 })

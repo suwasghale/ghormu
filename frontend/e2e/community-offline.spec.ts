@@ -5,7 +5,7 @@ import path from "node:path"
 import type { AddressInfo } from "node:net"
 
 function isAsset(url: string) {
-  return /^\/recorder\/(family\.html|family\.js|family\.webmanifest|device\.js|index\.html|worker\.js|recorder\.js|history\.js|corrections\.js|exports\.js|workbook\.js|manifest\.webmanifest)$/.test(url) ||
+  return /^\/recorder\/(issues\.js|issues\.html|family\.html|family\.js|family\.webmanifest|device\.js|index\.html|worker\.js|recorder\.js|history\.js|corrections\.js|exports\.js|workbook\.js|manifest\.webmanifest)$/.test(url) ||
     /^\/icons\/web-app-manifest-(192x192|512x512)\.png$/.test(url)
 }
 
@@ -259,7 +259,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v5")
+      const cache = await caches.open("ceremony-recorder-shell-v6")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")
@@ -430,6 +430,58 @@ test("household history stays private offline and refreshes access on reconnect"
     await page.reload()
     await expect(page.locator("#view")).toBeVisible()
     await expect(page.locator("#unlock")).toBeHidden()
+  } finally {
+    server.closeAllConnections()
+    await new Promise<void>(resolve => server.close(() => resolve()))
+  }
+})
+
+test("village report survives offline restart and syncs only under its original owner", async ({page,context}) => {
+  let owner = "original"
+  const rows: unknown[] = []
+  const server = createServer(async (req,res) => {
+    const url = new URL(req.url!, "http://localhost").pathname
+    if (isAsset(url)) {
+      res.setHeader("Content-Type",assetType(url))
+      res.end(await readFile(path.join(process.cwd(),"public",url)))
+      return
+    }
+    res.setHeader("Content-Type","application/json")
+    if (url.endsWith("/auth/me")) return res.end(JSON.stringify({data:{id:owner}}))
+    if (url.endsWith("/content/issues")) {
+      if (req.method === "GET") return res.end(JSON.stringify(rows))
+      const chunks = []
+      for await (const chunk of req) chunks.push(chunk)
+      const row = {...JSON.parse(Buffer.concat(chunks).toString()),review:"pending"}
+      rows.push(row)
+      return res.end(JSON.stringify(row))
+    }
+    res.writeHead(404).end()
+  })
+  await new Promise<void>(resolve=>server.listen(0,"127.0.0.1",resolve))
+  try {
+    await page.goto("http://127.0.0.1:"+(server.address() as AddressInfo).port+"/recorder/issues.html?lang=en")
+    const pass = "private issue pass"
+    await page.locator("#pass").fill(pass)
+    await page.locator("#open").click()
+    await expect(page.locator("#status")).toContainText("Up to date")
+    await context.setOffline(true)
+    await page.locator("#location").fill("Bridge")
+    await page.locator("#details").fill("Loose stones")
+    await page.locator("#sendIssue").click()
+    await expect(page.locator("#reports")).toContainText("Waiting to send")
+    await page.reload()
+    await page.locator("#pass").fill(pass)
+    await page.locator("#open").click()
+    await expect(page.locator("#reports")).toContainText("Loose stones")
+    owner = "other"
+    await context.setOffline(false)
+    await expect(page.locator("#status")).toContainText("original sign-in")
+    expect(rows).toHaveLength(0)
+    owner = "original"
+    await page.locator("#sync").click()
+    await expect(page.locator("#reports")).toContainText("Awaiting review")
+    expect(rows).toHaveLength(1)
   } finally {
     server.closeAllConnections()
     await new Promise<void>(resolve => server.close(() => resolve()))

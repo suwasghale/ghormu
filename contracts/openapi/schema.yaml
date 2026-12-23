@@ -2900,6 +2900,47 @@ paths:
           description: Avatar deleted successfully.
         '401':
           description: Authentication required.
+  /api/v1/content/issues/:
+    get:
+      operationId: content_issues_list
+      tags:
+      - content
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/VillageIssue'
+          description: ''
+    post:
+      operationId: content_issues_create
+      tags:
+      - content
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VillageIssueRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/VillageIssueRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/VillageIssueRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VillageIssue'
+          description: ''
   /api/v1/content/today/:
     get:
       operationId: content_today_retrieve
@@ -6992,6 +7033,87 @@ components:
       - expires_at
       - level
       - note_ne
+      - topic
+    ReviewEnum:
+      enum:
+      - pending
+      - verified
+      - dismissed
+      - resolved
+      type: string
+      description: |-
+        * `pending` - Awaiting review
+        * `verified` - Verified
+        * `dismissed` - Dismissed
+        * `resolved` - Resolved
+    VillageIssue:
+      type: object
+      properties:
+        submission_id:
+          type: string
+          format: uuid
+        topic:
+          $ref: '#/components/schemas/VillageTopicEnum'
+        location:
+          type: string
+          maxLength: 120
+        details:
+          type: string
+          maxLength: 600
+        observed_at:
+          type: string
+          format: date-time
+        review:
+          allOf:
+          - $ref: '#/components/schemas/ReviewEnum'
+          readOnly: true
+        reviewed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        submitted_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - details
+      - location
+      - observed_at
+      - review
+      - reviewed_at
+      - submission_id
+      - submitted_at
+      - topic
+    VillageIssueRequest:
+      type: object
+      properties:
+        owner:
+          type: string
+          format: uuid
+          writeOnly: true
+        submission_id:
+          type: string
+          format: uuid
+        topic:
+          $ref: '#/components/schemas/VillageTopicEnum'
+        location:
+          type: string
+          minLength: 1
+          maxLength: 120
+        details:
+          type: string
+          minLength: 1
+          maxLength: 600
+        observed_at:
+          type: string
+          format: date-time
+      required:
+      - details
+      - location
+      - observed_at
+      - owner
+      - submission_id
       - topic
     VillageTopicEnum:
       enum:

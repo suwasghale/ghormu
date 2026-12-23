@@ -6,10 +6,12 @@ from django.urls import path
 
 from apps.public_content.api import admin_views, people, views
 from apps.public_content.emergency import EmergencyDirectoryView
+from apps.public_content.issues import MyIssues
 from apps.public_content.today import TodayView
 from apps.public_content.transport import TransportView
 
 public_urlpatterns = [
+    path("issues/", MyIssues.as_view(), name="my-village-issues"),
     path("emergency/", EmergencyDirectoryView.as_view(), name="emergency"),
     path("transport/", TransportView.as_view(), name="transport"),
     path("today/", TodayView.as_view(), name="today"),
