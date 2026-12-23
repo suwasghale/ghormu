@@ -11,9 +11,7 @@ export default bilingual({
     lead: "घोर्मु गाउँलेहरू बस्ने र काम गर्ने गाउँ हो। यहाँ आउने पाहुना पैदल बाटो हिँड्छन्, आँगनमा बसेर चिया खान्छन्, र गाउँको दिन कसरी बित्छ नजिकबाट देख्छन्।",
     whyTitle: "किन घोर्मु?",
     why: [
-      { title: "शान्त डाँडा र वन", body: "वनको बाटो, खोलानाला र उपत्यकापारिको दृश्य।" },
       { title: "घरमै मनाइने चाड", body: "ल्होसार र दशैँ परिवार र छिमेकीसँग घरमै मनाइन्छ।" },
-      { title: "डाँडासम्मका गोरेटा", body: "गाउँबाट दृश्यस्थलसम्म उक्लने पैदल बाटो।" },
       { title: "ढोकामै खादा", body: "पाहुनालाई खादा ओढाएर स्वागत गरिन्छ।" },
     ],
     seasonsTitle: "घुम्ने उपयुक्त समय",
@@ -27,7 +25,7 @@ export default bilingual({
     ],
     experiencesTitle: "के गर्ने?",
     experiences: [
-      { title: "पैदल यात्रा", body: "गाउँका गोरेटो हुँदै दृश्यस्थलसम्म हिँड्नुहोस्।" },
+      { title: "पैदल यात्रा", body: "गाउँका गोरेटोमा हिँड्नुहोस्।" },
       { title: "धार्मिक र ऐतिहासिक स्थल", body: "चोर्तेन, माने र प्रार्थना झण्डा।" },
       { title: "स्थानीय खाना", body: "गाउँका घरमा पाकेको खाना खानुहोस्।" },
       { title: "चाडपर्व", body: "ल्होसार वा दशैँमा आउनुहोस्, जब गाउँ सबैभन्दा रमाइलो हुन्छ।" },
@@ -62,9 +60,7 @@ export default bilingual({
     lead: "Ghormu is a working village. Visitors walk the trails, have tea in a courtyard and see how the day goes here.",
     whyTitle: "Why Ghormu?",
     why: [
-      { title: "Quiet hills and forest", body: "Forest paths, streams and long views across the valley." },
       { title: "Festivals kept at home", body: "Lhosar and Dashain are celebrated at home, with family and neighbours." },
-      { title: "Paths up to the ridges", body: "Footpaths climb from the village to the viewpoints." },
       { title: "A khata at the door", body: "Guests are welcomed with a khata, the white scarf of greeting." },
     ],
     seasonsTitle: "When to visit",
@@ -78,7 +74,7 @@ export default bilingual({
     ],
     experiencesTitle: "Things to do",
     experiences: [
-      { title: "Walking", body: "Follow the village footpaths up to the viewpoints." },
+      { title: "Walking", body: "Walk the village footpaths." },
       { title: "Religious & historic sites", body: "Chortens, mani walls and prayer flags." },
       { title: "Local food", body: "Eat what's cooked in village homes." },
       { title: "Festivals", body: "Come at Lhosar or Dashain, when the village is at its liveliest." },

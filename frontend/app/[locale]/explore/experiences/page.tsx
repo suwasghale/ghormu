@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: PageProps) {
   return pageMetadata(locale, "/explore/experiences", t.title, t.lead, photos.fields)
 }
 
-const IDEA_PHOTOS: PhotoName[] = ["maizeHouses", "flags", "trail", "greenTerraces"]
+const IDEA_PHOTOS: PhotoName[] = ["maizeHouses", "flags", "terraces", "greenTerraces"]
 
 export default async function ExperiencesPage({ params }: PageProps) {
   const locale = await pageLocale(params)

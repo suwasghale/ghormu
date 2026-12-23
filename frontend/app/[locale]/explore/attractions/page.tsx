@@ -14,7 +14,7 @@ type PageProps = { params: Promise<{ locale: string }> }
 export async function generateMetadata({ params }: PageProps) {
   const locale = await pageLocale(params)
   const t = explore[locale].attractions
-  return pageMetadata(locale, "/explore/attractions", t.title, t.lead, photos.forest)
+  return pageMetadata(locale, "/explore/attractions", t.title, t.lead, photos.goldenTerraces)
 }
 
 export default async function AttractionsPage({ params }: PageProps) {
@@ -25,7 +25,7 @@ export default async function AttractionsPage({ params }: PageProps) {
   return (
     <>
       <PageHero
-        photo={{ photo: photos.forest, locale }}
+        photo={{ photo: photos.goldenTerraces, locale }}
         crumbs={crumbs(locale, [
           [dict.nav.explore, "/explore"],
           [t.attractions.title, "/explore/attractions"],

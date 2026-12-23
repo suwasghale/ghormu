@@ -3,6 +3,7 @@ import Link from "next/link"
 import { Container } from "@/components/site/section"
 import { TransportDirectory } from "@/components/site/transport-directory"
 import { VillageReports } from "@/components/site/village-reports"
+import { WaysToReach } from "@/components/site/ways-to-reach"
 import { getDictionary, localizePath } from "@/lib/i18n"
 import { pageLocale, pageMetadata } from "@/lib/i18n/page"
 
@@ -12,6 +13,8 @@ const lead = {
   ne: "समय नेपालको हो। भाडा एक जनाको एकतर्फी हो। निस्कनुअघि गाडी चल्ने समय र सिटबारे यातायात व्यवसायीसँग बुझ्नुहोस्।",
   en: "Times are local to Nepal. Fares are per person, one way. Confirm the departure and seat availability with the operator before leaving.",
 }
+
+const timetable = { ne: "समयतालिका", en: "Timetable" }
 
 export async function generateMetadata({ params }: Props) {
   const locale = await pageLocale(params)
@@ -29,7 +32,11 @@ export default async function TransportPage({ params }: Props) {
       <h1 className="mt-5 font-display text-4xl font-semibold text-brand sm:text-6xl">{nav.transport}</h1>
       <p className="mt-4 max-w-2xl text-lg">{lead[locale]}</p>
       <div className="mt-10 grid gap-10 lg:grid-cols-[2fr_1fr]">
-        <TransportDirectory locale={locale} />
+        <div className="min-w-0">
+          <WaysToReach locale={locale} heading="h2" />
+          <h2 className="mt-12 mb-4 font-display text-2xl font-semibold">{timetable[locale]}</h2>
+          <TransportDirectory locale={locale} />
+        </div>
         <aside className="self-start bg-mist p-5 sm:p-7">
           <VillageReports locale={locale} travel />
           <Link href={localizePath(locale, "/contact")} className="block py-3 text-brand underline underline-offset-4">

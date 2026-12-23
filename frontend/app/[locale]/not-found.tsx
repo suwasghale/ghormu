@@ -34,7 +34,7 @@ export default function NotFound() {
   return (
     <LostPage
       locale={locale}
-      photo={photos.trail}
+      photo={photos.village}
       code={t.code}
       title={t.title}
       body={t.body}

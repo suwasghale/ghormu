@@ -27,7 +27,7 @@ export default function GlobalNotFound() {
       <body className="min-h-full bg-snow">
         <main className="flex min-h-full flex-col">
           <div className="relative h-56 shrink-0 sm:h-72">
-            <PhotoImage photo={photos.trail} locale="en" fill priority sizes="100vw" />
+            <PhotoImage photo={photos.village} locale="en" fill priority sizes="100vw" />
           </div>
 
           <div className="mx-auto grid w-full max-w-4xl flex-1 gap-12 px-6 py-14 sm:grid-cols-2 sm:py-20">

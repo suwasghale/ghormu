@@ -18,6 +18,7 @@ import {
 import { Faq } from "@/components/site/faq"
 import { PageHero } from "@/components/site/page-hero"
 import { buttonStyles, Section, SectionHeader } from "@/components/site/section"
+import { WaysToReach } from "@/components/site/ways-to-reach"
 import { WeatherPanel } from "@/components/site/weather-panel"
 import { directionsUrl, ghormu, openStreetMapUrl } from "@/config/place"
 import { VillageReports } from "@/components/site/village-reports"
@@ -104,6 +105,9 @@ export default async function TravelGuidePage({ params }: PageProps) {
         <div className="grid gap-12 lg:grid-cols-2 lg:gap-16">
           <div>
             <SectionHeader id="route-title" title={t.route.title} />
+            <div className="mt-8">
+              <WaysToReach locale={locale} />
+            </div>
             {t.route.steps.length > 0 ? (
               <ol className="mt-8 flex flex-col gap-6">
                 {t.route.steps.map((step, index) => (

@@ -43,5 +43,5 @@ it("retries a failed request and distinguishes an empty directory", async () => 
   vi.stubGlobal("fetch", vi.fn().mockRejectedValueOnce(new Error()).mockResolvedValue(response([])))
   render(<TransportDirectory locale="en" />)
   fireEvent.click(await screen.findByText("Try again"))
-  expect(await screen.findByText(/No bus or jeep/)).toBeVisible()
+  expect(await screen.findByText(/No other departures/)).toBeVisible()
 })

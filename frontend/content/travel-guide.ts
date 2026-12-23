@@ -3,10 +3,12 @@ import { bilingual } from "./bilingual"
 /**
  * Travel Guide copy.
  *
- * `route.steps` is empty on purpose: add the confirmed way to Ghormu (bus
- * or jeep from where, roughly how long, where to get off) and the section
- * shows it. Until then the page relies on live Google Maps directions.
+ * `route.ways` holds only what the site's owner confirmed; update `asOf`
+ * with it. `route.steps` is empty on purpose: add the places along the road,
+ * in order, once they are confirmed, and the section shows them.
  */
+type Way = { title: string; facts: [label: string, value: string][] }
+
 export default bilingual({
   ne: {
     title: "यात्रा निर्देशिका",
@@ -66,6 +68,24 @@ export default bilingual({
 
     route: {
       title: "कसरी पुग्ने",
+      distance: "काठमाडौँबाट घोर्मु करिब ८० किलोमिटर टाढा छ। बाटो धेरैजसो पिच छ।",
+      ways: [
+        {
+          title: "बस",
+          facts: [
+            ["चढ्ने ठाउँ", "नयाँ बसपार्क, काठमाडौँ"],
+            ["छुट्ने समय", "प्रायः बिहान ८:२० बजे"],
+            ["लाग्ने समय", "करिब ६ घण्टा"],
+            ["भाडा", "रु. ६५०"],
+            ["बस संख्या", "एउटा मात्र"],
+          ],
+        },
+        {
+          title: "मोटरसाइकल",
+          facts: [["लाग्ने समय", "३ देखि ४ घण्टा, चलाइअनुसार"]],
+        },
+      ] as Way[],
+      asOf: "समय र भाडा २०८३ पुसको हो। फेरिन सक्छ, त्यसैले निस्कनुअघि बुझ्नुहोस्।",
       steps: [] as { title: string; body: string }[],
       schedule: "घोर्मु जाने र फर्कने गाडीको समय, भाडा र चढ्ने ठाउँ हेर्नुहोस्।",
       tipsTitle: "बाटोमा ध्यान दिनुपर्ने कुरा",
@@ -180,6 +200,24 @@ export default bilingual({
 
     route: {
       title: "Getting there",
+      distance: "Ghormu is about 80 km from Kathmandu. Most of the road is paved.",
+      ways: [
+        {
+          title: "Bus",
+          facts: [
+            ["Board at", "New Bus Park (Naya Buspark), Kathmandu"],
+            ["Leaves", "Usually 8:20 in the morning"],
+            ["Takes", "About 6 hours"],
+            ["Fare", "Rs. 650"],
+            ["Buses", "Only one"],
+          ],
+        },
+        {
+          title: "Motorcycle",
+          facts: [["Takes", "3 to 4 hours, depending on how you ride"]],
+        },
+      ] as Way[],
+      asOf: "Time and fare are from December 2026. They can change, so check before you leave.",
       steps: [] as { title: string; body: string }[],
       schedule: "Check departure times, fares and boarding points for both directions.",
       tipsTitle: "Things to keep in mind on the way",

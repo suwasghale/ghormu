@@ -26,7 +26,7 @@ export default bilingual({
       ideas: [
         { title: "गाउँको खाना", body: "घरमै पाकेका परम्परागत परिकार चाख्नुहोस् र पकाउने तरिका सिक्नुहोस्।" },
         { title: "चाडपर्वमा सहभागिता", body: "ल्होसार वा दशैँजस्ता चाडमा गाउँको रमझमसँग जोडिनुहोस्।" },
-        { title: "पैदल यात्रा", body: "स्थानीय जानकारसँग गाउँका गोरेटो र दृश्यस्थल घुम्नुहोस्।" },
+        { title: "पैदल यात्रा", body: "बाटो चिनेको मान्छेसँग गाउँका गोरेटोमा हिँड्नुहोस्।" },
         { title: "दैनिक जीवन", body: "घाँस, खेत, भान्सा: गाउँको एक दिनको काममा साथ दिनुहोस्।" },
       ],
       hosts: [] as { name: string; offer: string; contact: string }[],
@@ -57,7 +57,7 @@ export default bilingual({
       ideas: [
         { title: "Village food", body: "Taste traditional dishes cooked at home, and learn how they're made." },
         { title: "Joining a festival", body: "Be part of the village's celebrations at Lhosar or Dashain." },
-        { title: "Walking", body: "Explore the village paths and viewpoints with someone who knows them." },
+        { title: "Walking", body: "Walk the village paths with someone who knows them." },
         { title: "Everyday life", body: "Fodder, fields, cooking: spend a day alongside the work." },
       ],
       hosts: [] as { name: string; offer: string; contact: string }[],

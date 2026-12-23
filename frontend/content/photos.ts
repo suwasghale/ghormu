@@ -71,8 +71,6 @@ export const photos = {
   village: photo("lwnf-5974", ...LANDSCAPE, "हिउँ परेको डाँडामुनि पहाडको भिरमा फैलिएको घोर्मु गाउँ", "Ghormu spread across the hillside below a snow-dusted ridge"),
   welcome: photo("lwnf-5218", ...LANDSCAPE, "गाउँकी महिलाले पाहुनालाई खादा ओढाउँदै", "A village woman welcomes a guest with a khata scarf"),
   hillsideChildren: photo("lwnf-5267", ...LANDSCAPE, "गराको डिलमाथि बसेका गाउँका केटाकेटी", "Village children sitting above the terraced hillside"),
-  forest: photo("lwnf-5538", ...LANDSCAPE, "डाँडामाथिको वन", "Forest on the ridge"),
-  trail: photo("lwnf-5927", ...LANDSCAPE, "पहाडको छेउ हुँदै जाने पैदल बाटो", "A footpath along the mountainside"),
   chorten: photo("ply-01", ...TALL, "प्रार्थना झण्डासहितको चोर्तेन", "A chorten with prayer flags"),
   terraces: photo("ply-02", ...TALL, "पहाडको भिरमा गराहरू र गाउँका घरहरू", "Terraced fields and village houses on the hillside"),
   football: photo("ply-03", ...WIDE, "उपत्यकामाथिको चौरमा फुटबल खेल्दै केटाकेटी", "Children playing football on a ground above the valley"),
@@ -106,7 +104,7 @@ export type PhotoName = keyof typeof photos
  */
 export const galleryOrder: PhotoName[] = [
   "goldenTerraces", "snowRidge", "greenTerraces", "village", "longHouse", "maizeHouses", "terraces",
-  "chorten", "drySlope", "fields", "flags", "trail", "forest",
+  "chorten", "drySlope", "fields", "flags",
 ]
 
 const creditWord: Record<Locale, string> = { ne: "तस्बिर", en: "Photo" }

@@ -16,10 +16,10 @@ type PageProps = { params: Promise<{ locale: string }> }
 
 export async function generateMetadata({ params }: PageProps) {
   const locale = await pageLocale(params)
-  return pageMetadata(locale, "/explore", tourism[locale].title, tourism[locale].lead, photos.trail)
+  return pageMetadata(locale, "/explore", tourism[locale].title, tourism[locale].lead, photos.village)
 }
 
-const WHY_PHOTOS: PhotoName[] = ["forest", "chorten", "trail", "maizeHouses"]
+const WHY_PHOTOS: PhotoName[] = ["chorten", "longHouse"]
 
 export default async function TourismPage({ params }: PageProps) {
   const locale = await pageLocale(params)
@@ -38,7 +38,7 @@ export default async function TourismPage({ params }: PageProps) {
         }}
       />
       <PageHero
-        photo={{ photo: photos.trail, locale }}
+        photo={{ photo: photos.village, locale }}
         crumbs={crumbs(locale, [
           [dict.nav.explore, "/explore"],
         ])}
@@ -50,12 +50,12 @@ export default async function TourismPage({ params }: PageProps) {
       {/* Why visit */}
       <Section labelledBy="why-title">
         <SectionHeader id="why-title" title={t.whyTitle} />
-        <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <ul className="mt-12 grid gap-4 sm:grid-cols-2">
           {t.why.map((item, index) => {
             return (
               <li key={item.title} className="overflow-hidden rounded-2xl border border-border">
                 <div className="relative aspect-[4/3]">
-                  <PhotoImage photo={photos[WHY_PHOTOS[index]]} locale={locale} fill sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw" />
+                  <PhotoImage photo={photos[WHY_PHOTOS[index]]} locale={locale} fill sizes="(min-width: 640px) 50vw, 100vw" />
                 </div>
                 <div className="p-6">
                   <h3 className="font-display text-xl font-semibold">{item.title}</h3>
@@ -66,11 +66,6 @@ export default async function TourismPage({ params }: PageProps) {
           })}
         </ul>
       </Section>
-
-      {/* Scenic break: the village on its hillside */}
-      <div className="relative h-64 overflow-hidden sm:h-[28rem]">
-        <PhotoImage photo={photos.village} locale={locale} fill sizes="100vw" />
-      </div>
 
       {/* Seasons */}
       <Section tone="mist" labelledBy="seasons-title">
