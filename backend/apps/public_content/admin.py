@@ -18,6 +18,7 @@ from apps.public_content.models import (
     Post,
     Project,
     ProjectFinance,
+    ProjectUpdate,
     TransportService,
     VillageIssue,
     VillageUpdate,
@@ -42,6 +43,20 @@ class PostAdmin(admin.ModelAdmin):
 class EventAdmin(admin.ModelAdmin):
     list_display = ("title_ne", "category", "starts_on", "ends_on", "status")
     list_filter = ("category", "status")
+    search_fields = ("title_ne", "title_en")
+
+
+@admin.register(ProjectUpdate)
+class ProjectUpdateAdmin(admin.ModelAdmin):
+    list_display = (
+        "title_ne",
+        "project",
+        "update_type",
+        "recorded_on",
+        "progress",
+        "status",
+    )
+    list_filter = ("project", "update_type", "status")
     search_fields = ("title_ne", "title_en")
 
 

@@ -22,6 +22,7 @@ from apps.public_content.models import (
     Post,
     Project,
     ProjectFinance,
+    ProjectUpdate,
     TeamMembership,
 )
 
@@ -65,7 +66,14 @@ def published_projects(*, stage: str | None = None) -> QuerySet[Project]:
             "finance_entries",
             queryset=ProjectFinance.objects.published(),
             to_attr="published_finances",
-        )
+        ),
+        Prefetch(
+            "updates",
+            queryset=ProjectUpdate.objects.published().filter(
+                Q(consent_confirmed=True) | Q(photo_url="", before_url="")
+            ),
+            to_attr="published_updates",
+        ),
     )
 
     if stage:

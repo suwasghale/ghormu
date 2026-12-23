@@ -24,6 +24,7 @@ from apps.public_content.models import (
     Post,
     Project,
     ProjectFinance,
+    ProjectUpdate,
     TeamDepartment,
     TeamMembership,
     youtube_id,
@@ -102,7 +103,30 @@ class FinanceEntrySerializer(serializers.ModelSerializer):
         )
 
 
+class TimelineEntrySerializer(serializers.ModelSerializer):
+    title = LocalizedField()
+    details = LocalizedField()
+
+    class Meta:
+        model = ProjectUpdate
+        fields = (
+            "id",
+            "title",
+            "details",
+            "update_type",
+            "recorded_on",
+            "target_date",
+            "progress",
+            "photo_url",
+            "before_url",
+            "before_date",
+        )
+
+
 class ProjectSerializer(serializers.ModelSerializer):
+    timeline = TimelineEntrySerializer(
+        source="published_updates", many=True, read_only=True, default=list
+    )
     finances = FinanceEntrySerializer(
         source="published_finances", many=True, read_only=True, default=list
     )
@@ -118,6 +142,7 @@ class ProjectSerializer(serializers.ModelSerializer):
             "title",
             "summary",
             "funding",
+            "timeline",
             "finances",
             "budget_npr",
             "spent_npr",
@@ -342,3 +367,10 @@ class ProjectFinanceAdminSerializer(_AdminBase):
 
     class Meta(_AdminBase.Meta):
         model = ProjectFinance
+
+
+class ProjectUpdateAdminSerializer(_AdminBase):
+    project_label = serializers.CharField(source="project.title_ne", read_only=True)
+
+    class Meta(_AdminBase.Meta):
+        model = ProjectUpdate

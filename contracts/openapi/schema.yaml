@@ -877,6 +877,143 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/admin/project-updates/:
+    get:
+      operationId: admin_project_updates_list
+      description: Dated project updates.
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - admin
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedProjectUpdateAdminList'
+          description: ''
+    post:
+      operationId: admin_project_updates_create
+      description: Dated project updates.
+      tags:
+      - admin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectUpdateAdminRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ProjectUpdateAdminRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ProjectUpdateAdminRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectUpdateAdmin'
+          description: ''
+  /api/v1/admin/project-updates/{id}/:
+    get:
+      operationId: admin_project_updates_retrieve
+      description: One timeline entry.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - admin
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectUpdateAdmin'
+          description: ''
+    patch:
+      operationId: admin_project_updates_partial_update
+      description: One timeline entry.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - admin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedProjectUpdateAdminRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedProjectUpdateAdminRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedProjectUpdateAdminRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectUpdateAdmin'
+          description: ''
+    delete:
+      operationId: admin_project_updates_destroy
+      description: One timeline entry.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - admin
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/admin/projects/:
     get:
       operationId: admin_projects_list
@@ -6726,6 +6863,301 @@ components:
       - recorded_on
       - reference
       - source_ne
+    UpdateTypeEnum:
+      enum:
+      - progress
+      - milestone
+      - delay
+      - resumed
+      type: string
+      description: |-
+        * `progress` - Progress
+        * `milestone` - Milestone
+        * `delay` - Delay
+        * `resumed` - Work resumed
+    TimelineEntry:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        title:
+          type: string
+          readOnly: true
+        details:
+          type: string
+          readOnly: true
+        update_type:
+          $ref: '#/components/schemas/UpdateTypeEnum'
+        recorded_on:
+          type: string
+          format: date
+        target_date:
+          type: string
+          format: date
+          nullable: true
+        progress:
+          type: integer
+          maximum: 100
+          minimum: 0
+          nullable: true
+        photo_url:
+          type: string
+          title: Photo on the update date
+          maxLength: 500
+        before_url:
+          type: string
+          title: Earlier comparison photo
+          maxLength: 500
+        before_date:
+          type: string
+          format: date
+          nullable: true
+      required:
+      - details
+      - id
+      - recorded_on
+      - title
+      - update_type
+    PaginatedProjectUpdateAdminList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProjectUpdateAdmin'
+    PatchedProjectUpdateAdminRequest:
+      type: object
+      description: |-
+        Run the model's own ``clean()`` before saving.
+
+        DRF does not call it, so rules that live on the model (no reserved
+        slug, consent before publishing, a credit on satellite images) would be
+        enforced in the Django admin and silently skipped here.
+      properties:
+        status:
+          $ref: '#/components/schemas/PublicationStatusEnum'
+        published_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When this becomes publicly visible. Leave empty to publish
+            as soon as the status is set to published.
+        update_type:
+          $ref: '#/components/schemas/UpdateTypeEnum'
+        recorded_on:
+          type: string
+          format: date
+        title_ne:
+          type: string
+          minLength: 1
+          maxLength: 160
+        title_en:
+          type: string
+          maxLength: 160
+        details_ne:
+          type: string
+          minLength: 1
+          maxLength: 1500
+        details_en:
+          type: string
+          maxLength: 1500
+        progress:
+          type: integer
+          maximum: 100
+          minimum: 0
+          nullable: true
+        target_date:
+          type: string
+          format: date
+          nullable: true
+        photo_url:
+          type: string
+          title: Photo on the update date
+          maxLength: 500
+        before_url:
+          type: string
+          title: Earlier comparison photo
+          maxLength: 500
+        before_date:
+          type: string
+          format: date
+          nullable: true
+        consent_confirmed:
+          type: boolean
+        project:
+          type: string
+          format: uuid
+    ProjectUpdateAdmin:
+      type: object
+      description: |-
+        Run the model's own ``clean()`` before saving.
+
+        DRF does not call it, so rules that live on the model (no reserved
+        slug, consent before publishing, a credit on satellite images) would be
+        enforced in the Django admin and silently skipped here.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        project_label:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        status:
+          $ref: '#/components/schemas/PublicationStatusEnum'
+        published_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When this becomes publicly visible. Leave empty to publish
+            as soon as the status is set to published.
+        update_type:
+          $ref: '#/components/schemas/UpdateTypeEnum'
+        recorded_on:
+          type: string
+          format: date
+        title_ne:
+          type: string
+          maxLength: 160
+        title_en:
+          type: string
+          maxLength: 160
+        details_ne:
+          type: string
+          maxLength: 1500
+        details_en:
+          type: string
+          maxLength: 1500
+        progress:
+          type: integer
+          maximum: 100
+          minimum: 0
+          nullable: true
+        target_date:
+          type: string
+          format: date
+          nullable: true
+        photo_url:
+          type: string
+          title: Photo on the update date
+          maxLength: 500
+        before_url:
+          type: string
+          title: Earlier comparison photo
+          maxLength: 500
+        before_date:
+          type: string
+          format: date
+          nullable: true
+        consent_confirmed:
+          type: boolean
+        project:
+          type: string
+          format: uuid
+      required:
+      - created_at
+      - details_ne
+      - id
+      - project
+      - project_label
+      - recorded_on
+      - title_ne
+      - update_type
+      - updated_at
+    ProjectUpdateAdminRequest:
+      type: object
+      description: |-
+        Run the model's own ``clean()`` before saving.
+
+        DRF does not call it, so rules that live on the model (no reserved
+        slug, consent before publishing, a credit on satellite images) would be
+        enforced in the Django admin and silently skipped here.
+      properties:
+        status:
+          $ref: '#/components/schemas/PublicationStatusEnum'
+        published_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When this becomes publicly visible. Leave empty to publish
+            as soon as the status is set to published.
+        update_type:
+          $ref: '#/components/schemas/UpdateTypeEnum'
+        recorded_on:
+          type: string
+          format: date
+        title_ne:
+          type: string
+          minLength: 1
+          maxLength: 160
+        title_en:
+          type: string
+          maxLength: 160
+        details_ne:
+          type: string
+          minLength: 1
+          maxLength: 1500
+        details_en:
+          type: string
+          maxLength: 1500
+        progress:
+          type: integer
+          maximum: 100
+          minimum: 0
+          nullable: true
+        target_date:
+          type: string
+          format: date
+          nullable: true
+        photo_url:
+          type: string
+          title: Photo on the update date
+          maxLength: 500
+        before_url:
+          type: string
+          title: Earlier comparison photo
+          maxLength: 500
+        before_date:
+          type: string
+          format: date
+          nullable: true
+        consent_confirmed:
+          type: boolean
+        project:
+          type: string
+          format: uuid
+      required:
+      - details_ne
+      - project
+      - recorded_on
+      - title_ne
+      - update_type
     Project:
       type: object
       properties:
@@ -6743,6 +7175,11 @@ components:
           readOnly: true
         funding:
           type: string
+          readOnly: true
+        timeline:
+          type: array
+          items:
+            $ref: '#/components/schemas/TimelineEntry'
           readOnly: true
         finances:
           type: array
@@ -6796,6 +7233,7 @@ components:
       - funding
       - id
       - summary
+      - timeline
       - title
     ProjectAdmin:
       type: object

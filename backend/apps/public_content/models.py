@@ -1220,3 +1220,68 @@ class ProjectFinance(ContentModel):
                 errors["document_url"] = "Enter a valid PDF address."
         if errors:
             raise ValidationError(errors)
+
+
+class ProjectUpdate(ContentModel):
+    class UpdateType(models.TextChoices):
+        PROGRESS = "progress", "Progress"
+        MILESTONE = "milestone", "Milestone"
+        DELAY = "delay", "Delay"
+        RESUMED = "resumed", "Work resumed"
+
+    project = models.ForeignKey(
+        Project, on_delete=models.PROTECT, related_name="updates"
+    )
+    update_type = models.CharField(max_length=12, choices=UpdateType)
+    recorded_on = models.DateField()
+    title_ne = models.CharField(max_length=160)
+    title_en = models.CharField(max_length=160, blank=True)
+    details_ne = models.TextField(max_length=1500)
+    details_en = models.TextField(max_length=1500, blank=True)
+    progress = models.PositiveSmallIntegerField(
+        null=True, blank=True, validators=[MaxValueValidator(100)]
+    )
+    target_date = models.DateField(null=True, blank=True)
+    photo_url = media_url_field("Photo on the update date")
+    before_url = media_url_field("Earlier comparison photo")
+    before_date = models.DateField(null=True, blank=True)
+    consent_confirmed = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ("-recorded_on", "-created_at", "pk")
+
+    def __str__(self):
+        return f"{self.recorded_on} · {self.title_ne}"
+
+    def clean(self):
+        super().clean()
+        errors = {}
+        if self.recorded_on and self.recorded_on > nepal_today():
+            errors["recorded_on"] = (
+                "Use the date work was observed, no later than today."
+            )
+        if (
+            self.recorded_on
+            and self.target_date
+            and self.target_date < self.recorded_on
+        ):
+            errors["target_date"] = (
+                "The expected completion cannot precede this update."
+            )
+        if self.before_url:
+            if not self.photo_url or self.photo_url == self.before_url:
+                errors["photo_url"] = "Choose a different photo for the update date."
+            if not self.before_date or (
+                self.recorded_on and self.before_date >= self.recorded_on
+            ):
+                errors["before_date"] = "Enter a date earlier than the update."
+        elif self.before_date:
+            errors["before_date"] = "Attach an earlier photo or clear this date."
+        if (
+            self.status == "published"
+            and (self.photo_url or self.before_url)
+            and not self.consent_confirmed
+        ):
+            errors["consent_confirmed"] = "Confirm permission before publishing photos."
+        if errors:
+            raise ValidationError(errors)

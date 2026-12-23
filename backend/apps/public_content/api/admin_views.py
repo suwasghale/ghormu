@@ -24,6 +24,7 @@ from apps.public_content.api.serializers import (
     PostAdminSerializer,
     ProjectAdminSerializer,
     ProjectFinanceAdminSerializer,
+    ProjectUpdateAdminSerializer,
     TeamDepartmentAdminSerializer,
     TeamMembershipAdminSerializer,
 )
@@ -38,6 +39,7 @@ from apps.public_content.models import (
     Post,
     Project,
     ProjectFinance,
+    ProjectUpdate,
     TeamDepartment,
     TeamMembership,
 )
@@ -127,7 +129,7 @@ class ProjectAdminDetailAPIView(_ProjectConfig, AdminDetailAPIView):
             return super().delete(request, *args, **kwargs)
         except ProtectedError as exc:
             raise ValidationError(
-                "This project has financial records. Archive the project instead."
+                "This project has linked records. Archive the project instead."
             ) from exc
 
 
@@ -297,3 +299,23 @@ class FinanceListAPIView(_FinanceConfig, AdminListCreateAPIView):
 
 class FinanceDetailAPIView(_FinanceConfig, AdminDetailAPIView):
     """One financial record."""
+
+
+class _UpdateConfig:
+    model = ProjectUpdate
+    select_related = ("project",)
+    serializer_class = ProjectUpdateAdminSerializer
+    search_fields = ("title_ne", "title_en", "project__title_ne", "project__title_en")
+    filter_fields = ("update_type", "status")
+    ordering_fields = ("recorded_on", "progress", "created_at")
+    default_ordering = ("-recorded_on", "-created_at")
+    revalidate_tag = "projects"
+    revalidate_extra_paths = ("/updates/development",)
+
+
+class ProjectUpdateListAPIView(_UpdateConfig, AdminListCreateAPIView):
+    """Dated project updates."""
+
+
+class ProjectUpdateDetailAPIView(_UpdateConfig, AdminDetailAPIView):
+    """One timeline entry."""

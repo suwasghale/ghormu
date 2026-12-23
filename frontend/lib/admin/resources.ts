@@ -315,6 +315,43 @@ export const RESOURCES: Record<string, ResourceDef> = {
     ],
   },
 
+  "project-updates": {
+    key: "project-updates",
+    label: "Project updates",
+    labelSingular: "Project update",
+    icon: CalendarDays,
+    description: "Add dated observations, milestones and delays. Update the current project summary separately.",
+    titleField: "title_ne",
+    searchPlaceholder: "Search by project or update title.",
+    columns: [
+      { name: "title_ne", label: "Update" },
+      { name: "project_label", label: "Project" },
+      { name: "recorded_on", label: "Observed", type: "date" },
+      { name: "update_type", label: "Type", type: "badge" },
+      { name: "status", label: "Status", type: "status" },
+    ],
+    filters: [STATUS_FILTER],
+    fields: [
+      { name: "project", label: "Project", type: "relation", relation: { resource: "projects", labelFields: ["title_ne", "title_en"] }, required: true, group: "Observation" },
+      { name: "update_type", label: "Update type", type: "select", options: [
+        { value: "progress", label: "Progress" }, { value: "milestone", label: "Milestone" },
+        { value: "delay", label: "Delay" }, { value: "resumed", label: "Work resumed" },
+      ], required: true, group: "Observation" },
+      { name: "recorded_on", label: "Observation date", type: "date", required: true, group: "Observation" },
+      { name: "progress", label: "Completion on this date (%)", type: "number", group: "Observation", help: "Leave blank if unknown." },
+      { name: "target_date", label: "Expected completion at the time", type: "date", group: "Observation" },
+      { name: "title_ne", label: "Title (Nepali)", type: "text", required: true, group: "Nepali" },
+      { name: "details_ne", label: "What changed or caused the delay (Nepali)", type: "textarea", required: true, group: "Nepali" },
+      { name: "title_en", label: "Title (English)", type: "text", group: "English" },
+      { name: "details_en", label: "What changed or caused the delay (English)", type: "textarea", group: "English" },
+      { name: "photo_url", label: "Photo taken on the observation date", type: "image", group: "Photographs", help: "Obtain permission before uploading. Uploaded files may have public addresses even in drafts." },
+      { name: "before_url", label: "Earlier photo of the same site", type: "image", group: "Photographs" },
+      { name: "before_date", label: "Earlier photo date", type: "date", group: "Photographs" },
+      { name: "consent_confirmed", label: "I have permission to publish these photographs", type: "boolean", group: "Photographs" },
+      ...PUBLISHING,
+    ],
+  },
+
   "project-finances": {
     key: "project-finances",
     label: "Project finances",
@@ -810,7 +847,7 @@ export const RESOURCES: Record<string, ResourceDef> = {
 /** The menu, grouped by what someone came to do. */
 export const NAV_GROUPS: { label: string; keys: string[] }[] = [
   { label: "Culture and history", keys: ["archive", "places"] },
-  { label: "News", keys: ["posts", "events", "projects", "project-finances"] },
+  { label: "News", keys: ["posts", "events", "projects", "project-updates", "project-finances"] },
   { label: "People", keys: ["people", "memberships", "team-departments"] },
   { label: "Contributions", keys: ["contributions", "credits", "contribution-categories"] },
   { label: "Accounts", keys: ["users"] },
