@@ -300,6 +300,14 @@ class FinanceListAPIView(_FinanceConfig, AdminListCreateAPIView):
 class FinanceDetailAPIView(_FinanceConfig, AdminDetailAPIView):
     """One financial record."""
 
+    def delete(self, request, *args, **kwargs):
+        try:
+            return super().delete(request, *args, **kwargs)
+        except ProtectedError as exc:
+            raise ValidationError(
+                "Archive this entry to preserve the receipt and sync history."
+            ) from exc
+
 
 class _UpdateConfig:
     model = ProjectUpdate

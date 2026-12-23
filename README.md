@@ -97,6 +97,35 @@ A previously loaded page can show saved public results offline. Submissions
 and votes require a connection to confirm eligibility and voting status.
 The offline snapshot excludes private submissions and voter identities.
 
+## Offline project finance recorder (4.6)
+
+Apply public_content migration 0016_finance_submission. Use a trusted browser
+profile for one staff account. Sign in online, open **Updates → Development**
+with at least one published project and reload once with the production service
+worker active. Expand **Staff · Record project funding or expenses**. Set a
+separate passphrase of at least 12 characters. Before leaving coverage, check
+that the page reopens offline. Keep the passphrase safe. Unsynced records
+cannot be recovered after browser data loss or a forgotten passphrase.
+
+- Choose an expense or funding received (including donations). Enter whole NPR,
+  the Gregorian date and a unique public reference within the project. The
+  source and description go into the Nepali fields. Omit private details.
+- Optionally attach a receipt photo. The browser resizes it before saving the
+  record in encrypted IndexedDB. Wait until it appears under Pending sync or
+  the recorder confirms upload. Lock the recorder before leaving the device.
+- Sync runs on save, unlock and reconnect while unlocked. With the recorder
+  closed, reopen it and unlock to resume. Use the original staff account.
+  Retries retain the same submission ID. If a record is rejected, check the
+  reference against Project finances and verify the date and project. Keep
+  the original receipt until confirmed. Discard only removes the local copy.
+- Review drafts under **News → Project finances**. Staff with finance view
+  permission in Django admin can download the private photo from the entry.
+  It stays in the database and never becomes the public PDF. Include the
+  database in access-controlled backups. Archive synced entries to retain
+  the receipt and prevent duplicate retries.
+- Publishing adds transactions to the annual Excel and printable reports.
+  Maintain the official dated spending total separately as described in 4.2.
+
 ## Buses and jeeps
 
 Open /ne/explore/transport or /en/explore/transport. In Django admin, add one Transport service per departure and direction. Enter the other endpoint, boarding point, operating days and operator. Use Nepal time and the one-way fare per seat in NPR. Leave the time or fare blank if unconfirmed. Keep private numbers out of public text. Confirm permission again on each save to display a phone number.

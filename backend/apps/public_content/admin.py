@@ -9,7 +9,10 @@ from django import forms
 from django.contrib import admin
 from django.core.exceptions import ValidationError
 from django.db.models import Count
+from django.http import Http404, HttpResponse
+from django.urls import path, reverse
 from django.utils import timezone
+from django.utils.html import format_html
 
 from apps.public_content.models import (
     ArchiveItem,
@@ -65,6 +68,49 @@ class ProjectUpdateAdmin(admin.ModelAdmin):
 
 @admin.register(ProjectFinance)
 class ProjectFinanceAdmin(admin.ModelAdmin):
+    readonly_fields = ("private_proof",)
+
+    def get_urls(self):
+        return [
+            path(
+                "<uuid:pk>/receipt/",
+                self.admin_site.admin_view(self.receipt),
+                name="finance-receipt",
+            )
+        ] + super().get_urls()
+
+    @admin.display(description="Field recorder")
+    def private_proof(self, obj):
+        if not obj or not hasattr(obj, "financesubmission"):
+            return "—"
+        proof = obj.financesubmission
+        if not proof.receipt:
+            return f"{proof.recorder} (no photo)"
+        return format_html(
+            '{} · <a href="{}">Download private receipt</a>',
+            proof.recorder,
+            reverse("admin:finance-receipt", args=[obj.pk]),
+        )
+
+    def receipt(self, request, pk):
+        entry = self.get_object(request, str(pk))
+        if (
+            not entry
+            or not self.has_view_permission(request, entry)
+            or not hasattr(entry, "financesubmission")
+            or not entry.financesubmission.receipt
+        ):
+            raise Http404
+        return HttpResponse(
+            bytes(entry.financesubmission.receipt),
+            content_type="image/jpeg",
+            headers={
+                "Content-Disposition": 'attachment; filename="receipt.jpg"',
+                "Cache-Control": "private, no-store",
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
+
     list_display = (
         "reference",
         "project",

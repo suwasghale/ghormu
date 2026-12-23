@@ -1,6 +1,7 @@
 import { CalendarCheck2, CalendarClock, Construction, HandCoins, Wallet } from "lucide-react"
 
 import { DevelopmentFinances } from "@/components/site/development-finances"
+import { FinanceRecorder } from "@/components/site/finance-recorder"
 import { VillageProposals } from "@/components/site/village-proposals"
 import { ProjectTimeline } from "@/components/site/project-timeline"
 import { ProjectHistory } from "@/components/site/project-history"
@@ -62,6 +63,8 @@ export default async function DevelopmentPage({ params }: PageProps) {
         <SubNav label={dict.nav.updates} links={updatesTabs(locale)} current={localizePath(locale, "/updates/development")} />
 
         <VillageProposals locale={locale} />
+        {ok && items.length > 0 && <FinanceRecorder locale={locale}
+          projects={items.map(({ id, title }) => ({ id, title }))} />}
 
         {!ok && <LoadFailed message={t.loadFailed} />}
 

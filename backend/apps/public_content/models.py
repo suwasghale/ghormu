@@ -1338,3 +1338,22 @@ class ProposalVote(models.Model):
 
     def __str__(self):
         return f"Vote on {self.proposal_id}"
+
+
+class FinanceSubmission(UUIDModel, TimeStampedModel):
+    """Private proof and retry identity, separate from public finance fields."""
+
+    entry = models.OneToOneField(ProjectFinance, on_delete=models.PROTECT)
+    recorder = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL
+    )
+    submission_id = models.UUIDField()
+    fingerprint = models.CharField(max_length=64)
+    receipt = models.BinaryField(blank=True, default=bytes)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["recorder", "submission_id"], name="unique_finance_upload"
+            )
+        ]

@@ -3237,6 +3237,45 @@ paths:
               schema:
                 $ref: '#/components/schemas/VillageIssue'
           description: ''
+  /api/v1/content/finance-recorder/:
+    get:
+      operationId: content_finance_recorder_retrieve
+      tags:
+      - content
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecorderIdentity'
+          description: ''
+    post:
+      operationId: content_finance_recorder_create
+      tags:
+      - content
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FinanceInputRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/FinanceInputRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/FinanceInputRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinanceAcknowledgement'
+          description: ''
   /api/v1/content/proposals/:
     get:
       operationId: content_proposals_list
@@ -8253,6 +8292,81 @@ components:
       - location
       - submission_id
       - title
+    FinanceAcknowledgement:
+      type: object
+      properties:
+        submission_id:
+          type: string
+          format: uuid
+        entry:
+          type: string
+          format: uuid
+      required:
+      - entry
+      - submission_id
+    FinanceInputRequest:
+      type: object
+      properties:
+        account:
+          type: string
+          minLength: 1
+        submission_id:
+          type: string
+          format: uuid
+        project:
+          type: string
+          format: uuid
+        transaction_kind:
+          $ref: '#/components/schemas/TransactionKindEnum'
+        recorded_on:
+          type: string
+          format: date
+        amount_npr:
+          type: integer
+          maximum: 9007199254740991
+          minimum: 1
+          format: int64
+        reference:
+          type: string
+          minLength: 1
+          maxLength: 100
+        source_ne:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description_ne:
+          type: string
+          minLength: 1
+          maxLength: 300
+        receipt:
+          type: string
+          default: ''
+          maxLength: 900000
+      required:
+      - account
+      - amount_npr
+      - description_ne
+      - project
+      - recorded_on
+      - reference
+      - source_ne
+      - submission_id
+      - transaction_kind
+    RecorderIdentity:
+      type: object
+      properties:
+        account:
+          type: string
+      required:
+      - account
+    TransactionKindEnum:
+      enum:
+      - expense
+      - funding
+      type: string
+      description: |-
+        * `expense` - expense
+        * `funding` - funding
     VillageProposalSummary:
       type: object
       properties:

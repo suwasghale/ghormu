@@ -6,6 +6,7 @@ from django.urls import path
 
 from apps.public_content.api import admin_views, people, views
 from apps.public_content.emergency import EmergencyDirectoryView
+from apps.public_content.finance import FinanceRecorder
 from apps.public_content.issues import MyIssues
 from apps.public_content.proposals import ProposalBoard, ResidentProposals, Vote
 from apps.public_content.push import VillageAlerts
@@ -13,6 +14,7 @@ from apps.public_content.today import TodayView
 from apps.public_content.transport import TransportView
 
 public_urlpatterns = [
+    path("finance-recorder/", FinanceRecorder.as_view(), name="finance-recorder"),
     path("proposals/", ProposalBoard.as_view(), name="village-proposals"),
     path("proposals/mine/", ResidentProposals.as_view(), name="resident-proposals"),
     path("proposals/<uuid:pk>/vote/", Vote.as_view(), name="proposal-vote"),
