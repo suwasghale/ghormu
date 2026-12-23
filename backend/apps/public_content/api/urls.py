@@ -17,7 +17,7 @@ public_urlpatterns = [
     path("finance-recorder/", FinanceRecorder.as_view(), name="finance-recorder"),
     path("proposals/", ProposalBoard.as_view(), name="village-proposals"),
     path("proposals/mine/", ResidentProposals.as_view(), name="resident-proposals"),
-    path("proposals/<uuid:pk>/vote/", Vote.as_view(), name="proposal-vote"),
+    path("proposals/<uuid:id>/vote/", Vote.as_view(), name="proposal-vote"),
     path("alerts/", VillageAlerts.as_view(), name="village-alerts"),
     path("issues/", MyIssues.as_view(), name="my-village-issues"),
     path("emergency/", EmergencyDirectoryView.as_view(), name="emergency"),
@@ -34,6 +34,7 @@ public_urlpatterns = [
         name="archive-detail",
     ),
     path("places/", views.MapPlaceListAPIView.as_view(), name="place-list"),
+    path("home-photos/", views.HomePhotoListAPIView.as_view(), name="home-photo-list"),
     path("team/", people.TeamAPIView.as_view(), name="team"),
     path(
         "contributors/",
@@ -111,6 +112,16 @@ admin_urlpatterns = [
         "places/<uuid:id>/",
         admin_views.MapPlaceAdminDetailAPIView.as_view(),
         name="admin-place-detail",
+    ),
+    path(
+        "home-photos/",
+        admin_views.HomePhotoAdminListAPIView.as_view(),
+        name="admin-home-photo-list",
+    ),
+    path(
+        "home-photos/<uuid:id>/",
+        admin_views.HomePhotoAdminDetailAPIView.as_view(),
+        name="admin-home-photo-detail",
     ),
     path(
         "people/",

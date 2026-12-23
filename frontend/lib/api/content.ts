@@ -25,6 +25,7 @@ export const CONTENT_TAGS = {
   archive: "archive",
   places: "places",
   people: "people",
+  homePhotos: "home-photos",
 } as const
 
 export type Post = {
@@ -189,6 +190,9 @@ export type MapPlace = {
   image_url: string
 }
 
+/** A photograph chosen in the admin for the top of the home page. */
+export type HomePhoto = { id: string; image_url: string; alt: string; credit: string }
+
 export type ListResult<T> = { items: T[]; ok: boolean }
 
 type Query = Record<string, string | undefined>
@@ -303,4 +307,8 @@ export async function getContributor(locale: Locale, slug: string): Promise<Cont
 
 export function listPlaces(locale: Locale) {
   return list<MapPlace>("places/", locale, CONTENT_TAGS.places)
+}
+
+export function listHomePhotos(locale: Locale) {
+  return list<HomePhoto>("home-photos/", locale, CONTENT_TAGS.homePhotos)
 }

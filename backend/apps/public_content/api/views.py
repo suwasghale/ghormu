@@ -8,6 +8,7 @@ Public, read-only content for the website.
     GET /api/v1/content/archive/?kind=photo|video|audio|...&decade=1990
     GET /api/v1/content/archive/<slug>/
     GET /api/v1/content/places/?category=school|sacred|...
+    GET /api/v1/content/home-photos/
 
 Anonymous, cacheable and language-aware (``?lang=ne|en``); see
 ``core.api.public``.
@@ -23,6 +24,7 @@ from apps.public_content.api.serializers import (
     ArchiveItemDetailSerializer,
     ArchiveItemSerializer,
     EventSerializer,
+    HomePhotoSerializer,
     MapPlaceSerializer,
     PostDetailSerializer,
     PostListSerializer,
@@ -188,3 +190,14 @@ class MapPlaceListAPIView(_ListView):
                 self.request.query_params.get("category"), MapPlaceCategoryChoices
             )
         )
+
+
+class HomePhotoListAPIView(_ListView):
+    serializer_class = HomePhotoSerializer
+
+    @extend_schema(parameters=[PublicContentAPIView.language_parameter()])
+    def get(self, request, *args, **kwargs):
+        return super().get(request, *args, **kwargs)
+
+    def get_queryset(self):
+        return selectors.published_home_photos()

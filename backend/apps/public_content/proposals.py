@@ -139,12 +139,12 @@ class Vote(generics.GenericAPIView):
 
     @extend_schema(responses={204: None})
     @transaction.atomic
-    def post(self, request, pk):
+    def post(self, request, id):
         verify_membership(request.user)
         form = self.get_serializer(data=request.data)
         form.is_valid(raise_exception=True)
         row = get_object_or_404(
-            ProjectProposal.objects.select_for_update(), pk=pk, decision="open"
+            ProjectProposal.objects.select_for_update(), pk=id, decision="open"
         )
         if form.validated_data["support"]:
             ProposalVote.objects.get_or_create(proposal=row, voter=request.user)

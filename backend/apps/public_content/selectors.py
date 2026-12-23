@@ -17,6 +17,7 @@ from apps.public_content.models import (
     ContributionCategory,
     ContributionCredit,
     Event,
+    HomePhoto,
     MapPlace,
     Person,
     Post,
@@ -118,6 +119,18 @@ def published_places(*, category: str | None = None) -> QuerySet[MapPlace]:
         queryset = queryset.filter(category=category)
 
     return queryset.order_by("sort_order", "name_ne")
+
+
+#: More than this and nobody reaches the last one.
+MAX_HOME_PHOTOS = 6
+
+
+def published_home_photos() -> QuerySet[HomePhoto]:
+    return (
+        HomePhoto.objects.published()
+        .exclude(image_url="")
+        .order_by("sort_order", "created_at")[:MAX_HOME_PHOTOS]
+    )
 
 
 # =============================================================================

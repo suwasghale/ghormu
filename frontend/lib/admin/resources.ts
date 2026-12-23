@@ -1,4 +1,4 @@
-import { Wallet, Archive, BadgeCheck, Building2, CalendarDays, Construction, HandHeart, Inbox, LayoutDashboard, MapPin, Network, Newspaper, Tags, UserRound, Users, type LucideIcon } from "lucide-react"
+import { Wallet, Archive, BadgeCheck, Building2, CalendarDays, Construction, HandHeart, Images, Inbox, LayoutDashboard, MapPin, Network, Newspaper, Tags, UserRound, Users, type LucideIcon } from "lucide-react"
 
 export type FieldType =
   | "text"
@@ -512,6 +512,32 @@ export const RESOURCES: Record<string, ResourceDef> = {
     ],
   },
 
+  "home-photos": {
+    key: "home-photos",
+    label: "Home page photos",
+    labelSingular: "Home page photo",
+    icon: Images,
+    description: "The large photo at the top of the home page. With more than one, visitors can turn through them. While none is published, the site shows its own village photos.",
+    titleField: "alt_ne",
+    searchPlaceholder: "Search by description or credit…",
+    columns: [
+      { name: "image_url", label: "", type: "image", className: "w-16" },
+      { name: "alt_ne", label: "What it shows" },
+      { name: "credit", label: "Credit" },
+      { name: "sort_order", label: "Order", type: "number", className: "w-24" },
+      { name: "status", label: "Status", type: "status", className: "w-32" },
+    ],
+    filters: [STATUS_FILTER],
+    fields: [
+      { name: "image_url", label: "Photo", type: "image", required: true, group: "Photo", help: "A wide photo, at least 1600 pixels across, looks sharp on a big screen. Send the original file, not a copy from Facebook or Messenger." },
+      { name: "credit", label: "Credit", type: "text", required: true, group: "Photo", help: "Who took or gave the photo. Shown on it." },
+      { name: "sort_order", label: "Order", type: "number", group: "Photo", help: "The lowest number is the photo visitors see first. The first six are shown." },
+      { name: "alt_ne", label: "What it shows (Nepali)", type: "text", required: true, group: "Description", help: "One short sentence, read aloud to people who cannot see the photo." },
+      { name: "alt_en", label: "What it shows (English)", type: "text", group: "Description" },
+      ...PUBLISHING,
+    ],
+  },
+
   messages: {
     key: "messages",
     label: "Messages",
@@ -846,6 +872,7 @@ export const RESOURCES: Record<string, ResourceDef> = {
 }
 /** The menu, grouped by what someone came to do. */
 export const NAV_GROUPS: { label: string; keys: string[] }[] = [
+  { label: "Home page", keys: ["home-photos"] },
   { label: "Culture and history", keys: ["archive", "places"] },
   { label: "News", keys: ["posts", "events", "projects", "project-updates", "project-finances"] },
   { label: "People", keys: ["people", "memberships", "team-departments"] },

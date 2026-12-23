@@ -644,6 +644,57 @@ class MapPlace(ContentModel):
 
 
 # =============================================================================
+# Home page photos
+# =============================================================================
+
+
+class HomePhoto(ContentModel):
+    """
+    A photograph at the top of the home page.
+
+    While at least one is published they are shown, in order, instead of the
+    photographs that came with the site.
+    """
+
+    image_url = media_url_field("Photo")
+
+    alt_ne = models.CharField(
+        max_length=200,
+        help_text="What the photo shows, read aloud to people who cannot see it.",
+        verbose_name="What it shows (Nepali)",
+    )
+    alt_en = models.CharField(
+        max_length=200, blank=True, verbose_name="What it shows (English)"
+    )
+
+    credit = models.CharField(
+        max_length=120,
+        help_text="Who took or gave the photo. Shown on it.",
+        verbose_name="Credit",
+    )
+
+    sort_order = models.PositiveSmallIntegerField(
+        default=0,
+        help_text="The lowest number is the photo visitors see first.",
+        verbose_name="Order",
+    )
+
+    class Meta:
+        ordering = ("sort_order", "created_at")
+        verbose_name = "home page photo"
+        verbose_name_plural = "home page photos"
+
+    def __str__(self) -> str:
+        return self.alt_en or self.alt_ne
+
+    def clean(self) -> None:
+        super().clean()
+
+        if self.status == "published" and not self.image_url:
+            raise ValidationError({"image_url": "Add the photo before publishing."})
+
+
+# =============================================================================
 # People: the team, and everyone who contributed
 # =============================================================================
 

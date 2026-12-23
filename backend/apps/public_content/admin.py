@@ -18,6 +18,7 @@ from apps.public_content.models import (
     ArchiveItem,
     EmergencyContact,
     Event,
+    HomePhoto,
     MapPlace,
     Post,
     Project,
@@ -142,6 +143,13 @@ class MapPlaceAdmin(admin.ModelAdmin):
     list_display = ("name_ne", "name_en", "category", "latitude", "longitude", "status")
     list_filter = ("category", "status")
     search_fields = ("name_ne", "name_en")
+
+
+@admin.register(HomePhoto)
+class HomePhotoAdmin(admin.ModelAdmin):
+    list_display = ("alt_ne", "credit", "sort_order", "status")
+    list_filter = ("status",)
+    search_fields = ("alt_ne", "alt_en", "credit")
 
 
 class UpdateForm(forms.ModelForm):

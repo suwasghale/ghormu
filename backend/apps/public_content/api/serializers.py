@@ -19,6 +19,7 @@ from apps.public_content.models import (
     ContributionCategory,
     ContributionCredit,
     Event,
+    HomePhoto,
     MapPlace,
     Person,
     Post,
@@ -225,6 +226,14 @@ class MapPlaceSerializer(serializers.ModelSerializer):
         )
 
 
+class HomePhotoSerializer(serializers.ModelSerializer):
+    alt = LocalizedField()
+
+    class Meta:
+        model = HomePhoto
+        fields = ("id", "image_url", "alt", "credit")
+
+
 # =============================================================================
 # Admin
 # =============================================================================
@@ -285,6 +294,11 @@ class ArchiveItemAdminSerializer(_AdminBase):
 class MapPlaceAdminSerializer(_AdminBase):
     class Meta(_AdminBase.Meta):
         model = MapPlace
+
+
+class HomePhotoAdminSerializer(_AdminBase):
+    class Meta(_AdminBase.Meta):
+        model = HomePhoto
 
 
 # People ----------------------------------------------------------------------

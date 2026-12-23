@@ -4,7 +4,8 @@ Staff endpoints for the website's content.
     GET|POST         /api/v1/admin/<resource>/
     GET|PATCH|DELETE /api/v1/admin/<resource>/<id>/
 
-for ``posts``, ``events``, ``projects``, ``archive`` and ``places``. Every write
+for ``posts``, ``events``, ``projects``, ``archive``, ``places``,
+``home-photos`` and the people behind it all. Every write
 rebuilds the affected pages on the frontend (see ``core.api.admin``).
 """
 
@@ -19,6 +20,7 @@ from apps.public_content.api.serializers import (
     ContributionCategoryAdminSerializer,
     ContributionCreditAdminSerializer,
     EventAdminSerializer,
+    HomePhotoAdminSerializer,
     MapPlaceAdminSerializer,
     PersonAdminSerializer,
     PostAdminSerializer,
@@ -34,6 +36,7 @@ from apps.public_content.models import (
     ContributionCategory,
     ContributionCredit,
     Event,
+    HomePhoto,
     MapPlace,
     Person,
     Post,
@@ -101,6 +104,17 @@ class _MapPlaceConfig:
     revalidate_extra_paths = ("/explore/map",)
 
 
+class _HomePhotoConfig:
+    model = HomePhoto
+    serializer_class = HomePhotoAdminSerializer
+    search_fields = ("alt_ne", "alt_en", "credit")
+    filter_fields = ("status",)
+    ordering_fields = ("sort_order", "created_at")
+    default_ordering = ("sort_order", "created_at")
+    revalidate_tag = "home-photos"
+    revalidate_extra_paths = ("/",)
+
+
 class PostAdminListAPIView(_PostConfig, AdminListCreateAPIView):
     """News and announcements."""
 
@@ -147,6 +161,14 @@ class MapPlaceAdminListAPIView(_MapPlaceConfig, AdminListCreateAPIView):
 
 class MapPlaceAdminDetailAPIView(_MapPlaceConfig, AdminDetailAPIView):
     """One map place."""
+
+
+class HomePhotoAdminListAPIView(_HomePhotoConfig, AdminListCreateAPIView):
+    """Photographs at the top of the home page."""
+
+
+class HomePhotoAdminDetailAPIView(_HomePhotoConfig, AdminDetailAPIView):
+    """One home page photograph."""
 
 
 # People ----------------------------------------------------------------------
