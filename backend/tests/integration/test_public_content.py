@@ -10,7 +10,14 @@ import pytest
 from django.utils import timezone
 
 from apps.public_content.api.serializers import ProjectAdminSerializer
-from apps.public_content.models import ArchiveItem, Event, MapPlace, Post, Project
+from apps.public_content.models import (
+    ArchiveItem,
+    Event,
+    MapPlace,
+    Post,
+    Project,
+    ProjectFinance,
+)
 from tests.factories import StaffUserFactory, UserFactory
 
 pytestmark = pytest.mark.django_db
@@ -413,3 +420,70 @@ def test_staff_can_add_a_place(api_client):
 
     assert response.status_code == 201, response.content
     assert MapPlace.objects.published().filter(name_en="Water tap").exists()
+
+
+def test_finance_records_are_project_scoped_and_public_only_after_review(api_client):
+    project = Project.objects.create(title_ne="Water", **PUBLISHED)
+    other = Project.objects.create(title_ne="Draft")
+    url = "/api/v1/admin/project-finances/"
+    public = "/api/v1/content/projects/?lang=en"
+    data = {
+        "project": str(project.pk),
+        "entry_type": "expense",
+        "reference": "E1",
+        "recorded_on": "2025-01-12",
+        "amount_npr": 150,
+        "description_ne": "पाइप",
+        "description_en": "Pipes",
+        "source_ne": "गाउँ",
+        "source_en": "Community",
+        "document_url": "/api/media/public/test.pdf",
+        "status": "draft",
+    }
+    api_client.force_authenticate(UserFactory())
+    assert api_client.post(url, data, format="json").status_code == 403
+    api_client.force_authenticate(StaffUserFactory())
+    for bad in [
+        {"amount_npr": 0},
+        {"recorded_on": "2099-01-01"},
+        {"document_url": "https://example.org/a.mp3"},
+    ]:
+        assert api_client.post(url, {**data, **bad}, format="json").status_code == 400
+    res = api_client.post(url, data, format="json")
+    assert res.status_code == 201, res.data
+    assert api_client.post(url, data, format="json").status_code == 400
+    assert (
+        api_client.post(
+            url,
+            {**data, "project": str(other.pk), "status": "published"},
+            format="json",
+        ).status_code
+        == 201
+    )
+    assert _results(api_client.get(public))[0]["finances"] == []
+    assert api_client.delete(f"/api/v1/admin/projects/{project.pk}/").status_code == 400
+    entry = ProjectFinance.objects.get(project=project)
+    path = f"{url}{entry.pk}/"
+    assert api_client.patch(path, PUBLISHED, format="json").status_code == 200
+    assert (
+        api_client.post(
+            url,
+            {
+                **data,
+                **PUBLISHED,
+                "entry_type": "report",
+                "amount_npr": 0,
+                "reference": "R1",
+                "recorded_on": "2025-01-01",
+            },
+            format="json",
+        ).status_code
+        == 201
+    )
+    rows = _results(api_client.get(public))[0]["finances"]
+    assert [row["reference"] for row in rows] == ["E1", "R1"]
+    assert rows[0]["description"] == "Pipes"
+    assert rows[0]["source"] == "Community"
+    assert rows[0]["document_url"] == data["document_url"]
+    assert api_client.patch(path, {"status": "draft"}, format="json").status_code == 200
+    assert len(_results(api_client.get(public))[0]["finances"]) == 1

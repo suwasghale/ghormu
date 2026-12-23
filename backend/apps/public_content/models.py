@@ -1161,3 +1161,62 @@ class VillageSubscription(models.Model):
 
     def __str__(self):
         return f"Village alerts #{self.pk}"
+
+
+class ProjectFinance(ContentModel):
+    class EntryType(models.TextChoices):
+        FUNDING = "funding", "Funding received"
+        EXPENSE = "expense", "Expenditure"
+        REPORT = "report", "Cumulative spending report"
+
+    project = models.ForeignKey(
+        Project, on_delete=models.PROTECT, related_name="finance_entries"
+    )
+    entry_type = models.CharField(max_length=12, choices=EntryType)
+    recorded_on = models.DateField()
+    reference = models.CharField(max_length=100)
+    description_ne = models.CharField(max_length=300)
+    description_en = models.CharField(max_length=300, blank=True)
+    source_ne = models.CharField(max_length=200)
+    source_en = models.CharField(max_length=200, blank=True)
+    amount_npr = models.PositiveBigIntegerField(
+        validators=[MaxValueValidator(9007199254740991)]
+    )
+    document_url = media_url_field("Public PDF")
+
+    class Meta:
+        ordering = ("-recorded_on", "reference")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["project", "reference"], name="project_finance_reference"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(amount_npr__gt=0) | models.Q(entry_type="report"),
+                name="positive_project_transaction",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.reference} · {self.description_ne}"
+
+    def clean(self):
+        super().clean()
+        errors = {}
+        if self.recorded_on and self.recorded_on > nepal_today():
+            errors["recorded_on"] = "Use a date no later than today in Nepal."
+        if self.amount_npr == 0 and self.entry_type != self.EntryType.REPORT:
+            errors["amount_npr"] = "Transactions must be above zero."
+        if self.document_url:
+            try:
+                parts = urlsplit(self.document_url)
+                permitted = (
+                    parts.scheme == "https" and parts.hostname and not parts.username
+                ) or self.document_url.startswith("/api/media/")
+                if not permitted or not parts.path.lower().endswith(".pdf"):
+                    errors["document_url"] = (
+                        "Use a public HTTPS PDF or an uploaded PDF."
+                    )
+            except ValueError:
+                errors["document_url"] = "Enter a valid PDF address."
+        if errors:
+            raise ValidationError(errors)

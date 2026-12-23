@@ -10,6 +10,9 @@ rebuilds the affected pages on the frontend (see ``core.api.admin``).
 
 from __future__ import annotations
 
+from django.db.models.deletion import ProtectedError
+from rest_framework.exceptions import ValidationError
+
 from apps.public_content.api.serializers import (
     ArchiveItemAdminSerializer,
     ContributionAdminSerializer,
@@ -20,6 +23,7 @@ from apps.public_content.api.serializers import (
     PersonAdminSerializer,
     PostAdminSerializer,
     ProjectAdminSerializer,
+    ProjectFinanceAdminSerializer,
     TeamDepartmentAdminSerializer,
     TeamMembershipAdminSerializer,
 )
@@ -33,6 +37,7 @@ from apps.public_content.models import (
     Person,
     Post,
     Project,
+    ProjectFinance,
     TeamDepartment,
     TeamMembership,
 )
@@ -116,6 +121,14 @@ class ProjectAdminListAPIView(_ProjectConfig, AdminListCreateAPIView):
 
 class ProjectAdminDetailAPIView(_ProjectConfig, AdminDetailAPIView):
     """One project."""
+
+    def delete(self, request, *args, **kwargs):
+        try:
+            return super().delete(request, *args, **kwargs)
+        except ProtectedError as exc:
+            raise ValidationError(
+                "This project has financial records. Archive the project instead."
+            ) from exc
 
 
 class ArchiveAdminListAPIView(_ArchiveConfig, AdminListCreateAPIView):
@@ -258,3 +271,29 @@ class CreditAdminListAPIView(_CreditConfig, AdminListCreateAPIView):
 
 class CreditAdminDetailAPIView(_CreditConfig, AdminDetailAPIView):
     """One credit."""
+
+
+class _FinanceConfig:
+    model = ProjectFinance
+    select_related = ("project",)
+    serializer_class = ProjectFinanceAdminSerializer
+    search_fields = (
+        "reference",
+        "description_ne",
+        "description_en",
+        "project__title_ne",
+        "project__title_en",
+    )
+    filter_fields = ("entry_type", "status")
+    ordering_fields = ("recorded_on", "amount_npr", "created_at")
+    default_ordering = ("-recorded_on", "reference")
+    revalidate_tag = "projects"
+    revalidate_extra_paths = ("/updates/development",)
+
+
+class FinanceListAPIView(_FinanceConfig, AdminListCreateAPIView):
+    """Project funding, spending and reporting history."""
+
+
+class FinanceDetailAPIView(_FinanceConfig, AdminDetailAPIView):
+    """One financial record."""

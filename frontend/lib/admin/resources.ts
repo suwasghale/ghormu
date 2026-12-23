@@ -1,4 +1,4 @@
-import { Archive, BadgeCheck, Building2, CalendarDays, Construction, HandHeart, Inbox, LayoutDashboard, MapPin, Network, Newspaper, Tags, UserRound, Users, type LucideIcon } from "lucide-react"
+import { Wallet, Archive, BadgeCheck, Building2, CalendarDays, Construction, HandHeart, Inbox, LayoutDashboard, MapPin, Network, Newspaper, Tags, UserRound, Users, type LucideIcon } from "lucide-react"
 
 export type FieldType =
   | "text"
@@ -311,6 +311,42 @@ export const RESOURCES: Record<string, ResourceDef> = {
       { name: "summary_en", label: "Summary (English)", type: "textarea", rows: 4, group: "English" },
       { name: "funding_en", label: "Funding (English)", type: "text", group: "English" },
       { name: "image_url", label: "Image", type: "image", group: "Media" },
+      ...PUBLISHING,
+    ],
+  },
+
+  "project-finances": {
+    key: "project-finances",
+    label: "Project finances",
+    labelSingular: "Financial record",
+    icon: Wallet,
+    description: "Record money received, payments and dated reports. Published entries appear under the project.",
+    titleField: "reference",
+    searchPlaceholder: "Search by project, description or reference.",
+    columns: [
+      { name: "reference", label: "Reference" },
+      { name: "project_label", label: "Project" },
+      { name: "recorded_on", label: "Date", type: "date" },
+      { name: "entry_type", label: "Type", type: "badge" },
+      { name: "amount_npr", label: "NPR", type: "number" },
+      { name: "status", label: "Status", type: "status" },
+    ],
+    filters: [STATUS_FILTER],
+    fields: [
+      { name: "project", label: "Project", type: "relation", relation: { resource: "projects", labelFields: ["title_ne", "title_en"] }, required: true, group: "Record" },
+      { name: "entry_type", label: "Record type", type: "select", options: [
+        { value: "funding", label: "Funding received" },
+        { value: "expense", label: "Expenditure" },
+        { value: "report", label: "Cumulative spending report" },
+      ], required: true, group: "Record" },
+      { name: "reference", label: "Public reference", type: "text", required: true, group: "Record", help: "Unique within this project. Use a separate reference for each line." },
+      { name: "recorded_on", label: "Payment or reporting date", type: "date", required: true, group: "Record" },
+      { name: "amount_npr", label: "Amount (NPR)", type: "number", required: true, group: "Record", help: "Whole rupees. Cumulative reports are excluded from transaction totals." },
+      { name: "description_ne", label: "Description (Nepali)", type: "text", required: true, group: "Nepali" },
+      { name: "source_ne", label: "Funding source (Nepali)", type: "text", required: true, group: "Nepali" },
+      { name: "description_en", label: "Description (English)", type: "text", group: "English" },
+      { name: "source_en", label: "Funding source (English)", type: "text", group: "English" },
+      { name: "document_url", label: "Supporting PDF", type: "file", group: "Evidence", help: "Upload only a redacted public PDF. Files can be accessed directly even while this record is a draft." },
       ...PUBLISHING,
     ],
   },
@@ -774,7 +810,7 @@ export const RESOURCES: Record<string, ResourceDef> = {
 /** The menu, grouped by what someone came to do. */
 export const NAV_GROUPS: { label: string; keys: string[] }[] = [
   { label: "Culture and history", keys: ["archive", "places"] },
-  { label: "News", keys: ["posts", "events", "projects"] },
+  { label: "News", keys: ["posts", "events", "projects", "project-finances"] },
   { label: "People", keys: ["people", "memberships", "team-departments"] },
   { label: "Contributions", keys: ["contributions", "credits", "contribution-categories"] },
   { label: "Accounts", keys: ["users"] },

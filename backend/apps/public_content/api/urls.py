@@ -57,6 +57,16 @@ admin_urlpatterns = [
         name="admin-event-detail",
     ),
     path(
+        "project-finances/",
+        admin_views.FinanceListAPIView.as_view(),
+        name="admin-finance-list",
+    ),
+    path(
+        "project-finances/<uuid:id>/",
+        admin_views.FinanceDetailAPIView.as_view(),
+        name="admin-finance-detail",
+    ),
+    path(
         "projects/",
         admin_views.ProjectAdminListAPIView.as_view(),
         name="admin-project-list",

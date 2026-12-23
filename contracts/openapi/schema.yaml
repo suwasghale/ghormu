@@ -740,6 +740,143 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/v1/admin/project-finances/:
+    get:
+      operationId: admin_project_finances_list
+      description: Project funding, spending and reporting history.
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - admin
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedProjectFinanceAdminList'
+          description: ''
+    post:
+      operationId: admin_project_finances_create
+      description: Project funding, spending and reporting history.
+      tags:
+      - admin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectFinanceAdminRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ProjectFinanceAdminRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ProjectFinanceAdminRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectFinanceAdmin'
+          description: ''
+  /api/v1/admin/project-finances/{id}/:
+    get:
+      operationId: admin_project_finances_retrieve
+      description: One financial record.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - admin
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectFinanceAdmin'
+          description: ''
+    patch:
+      operationId: admin_project_finances_partial_update
+      description: One financial record.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - admin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedProjectFinanceAdminRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedProjectFinanceAdminRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedProjectFinanceAdminRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectFinanceAdmin'
+          description: ''
+    delete:
+      operationId: admin_project_finances_destroy
+      description: One financial record.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - admin
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/admin/projects/:
     get:
       operationId: admin_projects_list
@@ -6335,6 +6472,260 @@ components:
           nullable: true
       required:
       - timezone
+    EntryTypeEnum:
+      enum:
+      - funding
+      - expense
+      - report
+      type: string
+      description: |-
+        * `funding` - Funding received
+        * `expense` - Expenditure
+        * `report` - Cumulative spending report
+    FinanceEntry:
+      type: object
+      properties:
+        reference:
+          type: string
+          maxLength: 100
+        entry_type:
+          $ref: '#/components/schemas/EntryTypeEnum'
+        recorded_on:
+          type: string
+          format: date
+        amount_npr:
+          type: integer
+          maximum: 9007199254740991
+          minimum: 0
+          format: int64
+        description:
+          type: string
+          readOnly: true
+        source:
+          type: string
+          readOnly: true
+        document_url:
+          type: string
+          title: Public PDF
+          maxLength: 500
+      required:
+      - amount_npr
+      - description
+      - entry_type
+      - recorded_on
+      - reference
+      - source
+    PaginatedProjectFinanceAdminList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProjectFinanceAdmin'
+    PatchedProjectFinanceAdminRequest:
+      type: object
+      description: |-
+        Run the model's own ``clean()`` before saving.
+
+        DRF does not call it, so rules that live on the model (no reserved
+        slug, consent before publishing, a credit on satellite images) would be
+        enforced in the Django admin and silently skipped here.
+      properties:
+        status:
+          $ref: '#/components/schemas/PublicationStatusEnum'
+        published_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When this becomes publicly visible. Leave empty to publish
+            as soon as the status is set to published.
+        entry_type:
+          $ref: '#/components/schemas/EntryTypeEnum'
+        recorded_on:
+          type: string
+          format: date
+        reference:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description_ne:
+          type: string
+          minLength: 1
+          maxLength: 300
+        description_en:
+          type: string
+          maxLength: 300
+        source_ne:
+          type: string
+          minLength: 1
+          maxLength: 200
+        source_en:
+          type: string
+          maxLength: 200
+        amount_npr:
+          type: integer
+          maximum: 9007199254740991
+          minimum: 0
+          format: int64
+        document_url:
+          type: string
+          title: Public PDF
+          maxLength: 500
+        project:
+          type: string
+          format: uuid
+    ProjectFinanceAdmin:
+      type: object
+      description: |-
+        Run the model's own ``clean()`` before saving.
+
+        DRF does not call it, so rules that live on the model (no reserved
+        slug, consent before publishing, a credit on satellite images) would be
+        enforced in the Django admin and silently skipped here.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        project_label:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        status:
+          $ref: '#/components/schemas/PublicationStatusEnum'
+        published_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When this becomes publicly visible. Leave empty to publish
+            as soon as the status is set to published.
+        entry_type:
+          $ref: '#/components/schemas/EntryTypeEnum'
+        recorded_on:
+          type: string
+          format: date
+        reference:
+          type: string
+          maxLength: 100
+        description_ne:
+          type: string
+          maxLength: 300
+        description_en:
+          type: string
+          maxLength: 300
+        source_ne:
+          type: string
+          maxLength: 200
+        source_en:
+          type: string
+          maxLength: 200
+        amount_npr:
+          type: integer
+          maximum: 9007199254740991
+          minimum: 0
+          format: int64
+        document_url:
+          type: string
+          title: Public PDF
+          maxLength: 500
+        project:
+          type: string
+          format: uuid
+      required:
+      - amount_npr
+      - created_at
+      - description_ne
+      - entry_type
+      - id
+      - project
+      - project_label
+      - recorded_on
+      - reference
+      - source_ne
+      - updated_at
+    ProjectFinanceAdminRequest:
+      type: object
+      description: |-
+        Run the model's own ``clean()`` before saving.
+
+        DRF does not call it, so rules that live on the model (no reserved
+        slug, consent before publishing, a credit on satellite images) would be
+        enforced in the Django admin and silently skipped here.
+      properties:
+        status:
+          $ref: '#/components/schemas/PublicationStatusEnum'
+        published_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When this becomes publicly visible. Leave empty to publish
+            as soon as the status is set to published.
+        entry_type:
+          $ref: '#/components/schemas/EntryTypeEnum'
+        recorded_on:
+          type: string
+          format: date
+        reference:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description_ne:
+          type: string
+          minLength: 1
+          maxLength: 300
+        description_en:
+          type: string
+          maxLength: 300
+        source_ne:
+          type: string
+          minLength: 1
+          maxLength: 200
+        source_en:
+          type: string
+          maxLength: 200
+        amount_npr:
+          type: integer
+          maximum: 9007199254740991
+          minimum: 0
+          format: int64
+        document_url:
+          type: string
+          title: Public PDF
+          maxLength: 500
+        project:
+          type: string
+          format: uuid
+      required:
+      - amount_npr
+      - description_ne
+      - entry_type
+      - project
+      - recorded_on
+      - reference
+      - source_ne
     Project:
       type: object
       properties:
@@ -6352,6 +6743,11 @@ components:
           readOnly: true
         funding:
           type: string
+          readOnly: true
+        finances:
+          type: array
+          items:
+            $ref: '#/components/schemas/FinanceEntry'
           readOnly: true
         budget_npr:
           type: integer
@@ -6396,6 +6792,7 @@ components:
           title: Image
           maxLength: 500
       required:
+      - finances
       - funding
       - id
       - summary

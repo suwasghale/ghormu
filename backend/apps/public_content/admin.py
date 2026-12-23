@@ -17,6 +17,7 @@ from apps.public_content.models import (
     MapPlace,
     Post,
     Project,
+    ProjectFinance,
     TransportService,
     VillageIssue,
     VillageUpdate,
@@ -42,6 +43,20 @@ class EventAdmin(admin.ModelAdmin):
     list_display = ("title_ne", "category", "starts_on", "ends_on", "status")
     list_filter = ("category", "status")
     search_fields = ("title_ne", "title_en")
+
+
+@admin.register(ProjectFinance)
+class ProjectFinanceAdmin(admin.ModelAdmin):
+    list_display = (
+        "reference",
+        "project",
+        "entry_type",
+        "recorded_on",
+        "amount_npr",
+        "status",
+    )
+    list_filter = ("status", "project", "entry_type")
+    search_fields = ("reference", "description_ne", "description_en")
 
 
 @admin.register(Project)

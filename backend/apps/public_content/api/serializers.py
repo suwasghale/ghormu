@@ -23,6 +23,7 @@ from apps.public_content.models import (
     Person,
     Post,
     Project,
+    ProjectFinance,
     TeamDepartment,
     TeamMembership,
     youtube_id,
@@ -84,7 +85,27 @@ class EventSerializer(serializers.ModelSerializer):
         )
 
 
+class FinanceEntrySerializer(serializers.ModelSerializer):
+    description = LocalizedField()
+    source = LocalizedField()
+
+    class Meta:
+        model = ProjectFinance
+        fields = (
+            "reference",
+            "entry_type",
+            "recorded_on",
+            "amount_npr",
+            "description",
+            "source",
+            "document_url",
+        )
+
+
 class ProjectSerializer(serializers.ModelSerializer):
+    finances = FinanceEntrySerializer(
+        source="published_finances", many=True, read_only=True, default=list
+    )
     title = LocalizedField()
     summary = LocalizedField()
     funding = LocalizedField()
@@ -97,6 +118,7 @@ class ProjectSerializer(serializers.ModelSerializer):
             "title",
             "summary",
             "funding",
+            "finances",
             "budget_npr",
             "spent_npr",
             "spending_as_of",
@@ -313,3 +335,10 @@ class ContributionCreditAdminSerializer(_AdminPlain):
 
     def get_contribution_label(self, obj) -> str:
         return _label(obj.contribution)
+
+
+class ProjectFinanceAdminSerializer(_AdminBase):
+    project_label = serializers.CharField(source="project.title_ne", read_only=True)
+
+    class Meta(_AdminBase.Meta):
+        model = ProjectFinance

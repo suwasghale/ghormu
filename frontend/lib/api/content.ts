@@ -61,6 +61,7 @@ export type Project = {
   title: string
   summary: string
   funding: string
+  finances?: ProjectFinance[]
   budget_npr: number | null
   spent_npr: number | null
   spending_as_of: string | null
@@ -69,6 +70,16 @@ export type Project = {
   started_on: string | null
   completed_on: string | null
   image_url: string
+}
+
+export type ProjectFinance = {
+  reference: string
+  entry_type: "funding" | "expense" | "report"
+  recorded_on: string
+  amount_npr: number
+  source: string
+  description: string
+  document_url: string
 }
 
 export type ArchiveKind = "photo" | "video" | "audio" | "document" | "map" | "satellite"

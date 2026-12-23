@@ -7,7 +7,7 @@ scheduled for later is never returned, whoever asks.
 
 from __future__ import annotations
 
-from django.db.models import Q, QuerySet
+from django.db.models import Prefetch, Q, QuerySet
 from django.utils import timezone
 
 from apps.public_content.choices import ArchiveKindChoices, RecognitionChoices
@@ -21,6 +21,7 @@ from apps.public_content.models import (
     Person,
     Post,
     Project,
+    ProjectFinance,
     TeamMembership,
 )
 
@@ -59,7 +60,13 @@ def published_events(*, when: str | None = None) -> QuerySet[Event]:
 
 
 def published_projects(*, stage: str | None = None) -> QuerySet[Project]:
-    queryset = Project.objects.published()
+    queryset = Project.objects.published().prefetch_related(
+        Prefetch(
+            "finance_entries",
+            queryset=ProjectFinance.objects.published(),
+            to_attr="published_finances",
+        )
+    )
 
     if stage:
         queryset = queryset.filter(stage=stage)

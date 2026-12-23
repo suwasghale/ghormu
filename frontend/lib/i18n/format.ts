@@ -24,7 +24,7 @@ export function formatClock(locale: Locale, localDateTime: string): string {
 }
 
 /** Rupees with South Asian grouping: नेरू २५,००,००० / NPR 25,00,000. */
-export function formatRupees(locale: Locale, amount: number): string {
+export function formatRupees(locale: Locale, amount: number | bigint): string {
   return new Intl.NumberFormat(locale === "ne" ? "ne-NP" : "en-IN", {
     style: "currency",
     currency: "NPR",

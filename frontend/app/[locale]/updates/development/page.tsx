@@ -1,5 +1,6 @@
 import { CalendarCheck2, CalendarClock, Construction, HandCoins, Wallet } from "lucide-react"
 
+import { ProjectHistory } from "@/components/site/project-history"
 import { ContentImage, EmptyState, LoadFailed } from "@/components/site/content-ui"
 import { PageHero } from "@/components/site/page-hero"
 import { Section } from "@/components/site/section"
@@ -147,6 +148,7 @@ function ProjectCard({ project, locale, t }: { project: Project; locale: Locale;
           {project.started_on && <Fact icon={CalendarClock} label={t.started} value={day(project.started_on)} />}
           {project.completed_on && <Fact icon={CalendarCheck2} label={t.completed} value={day(project.completed_on)} />}
         </dl>
+        <ProjectHistory entries={project.finances ?? []} locale={locale} />
       </div>
     </article>
   )

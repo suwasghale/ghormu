@@ -45,6 +45,18 @@ The worker checks current published updates every minute. A new subscription can
 
 After deployment, check that `/api/village-push` returns a nonempty public key. Subscribe a test device and close the tab. Verify the next genuine published update arrives, opens the correct language page and stops after unsubscribe. Network outages and device settings can delay delivery. Expired reports should never be relied on for travel decisions.
 
+## Project financial history (4.2)
+
+Apply the public content migration `0013_project_finance`. In the staff dashboard, open **News → Project finances** and select a development project. Use a unique public reference for each entry within the project. Enter the date, whole rupees, funding source and description. Nepali is required and English is optional.
+
+- **Funding received** records money actually received from a named source.
+- **Expenditure** records an individual payment. Split payments across funding sources into separate lines with distinct references.
+- **Cumulative spending report** records a published total as of a date. Enter zero only when the source confirms no spending.
+
+Attach a public PDF if available. Remove private details before uploading. A direct file link may work before the entry is published and after it is withdrawn. Save as a draft until reviewed. Both the project and its financial entry must be published before the public development page lists the entry.
+
+Open **Funding, expenses and reports** under the project. The English page groups by Gregorian calendar year and the Nepali page uses Bikram Sambat where supported. Yearly totals include only published payments and receipts. They exclude cumulative reports. The project budget and dated spending summary remain separately maintained figures, so a partial transaction history cannot overwrite the official summary. Archive a project with financial records to remove it from public view.
+
 ## Buses and jeeps
 
 Open /ne/explore/transport or /en/explore/transport. In Django admin, add one Transport service per departure and direction. Enter the other endpoint, boarding point, operating days and operator. Use Nepal time and the one-way fare per seat in NPR. Leave the time or fare blank if unconfirmed. Keep private numbers out of public text. Confirm permission again on each save to display a phone number.
