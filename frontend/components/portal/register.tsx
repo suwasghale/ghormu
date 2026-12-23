@@ -179,6 +179,10 @@ function Register({ community, t }: { community: Community; t: Translate }) {
   const list = families.data
   const ceremony = ceremonies.data.find(e => String(e.id) === selected) ?? ceremonies.data[0]
   return <>
+    <a className="block py-3 font-semibold underline underline-offset-4 print:hidden"
+      href={`/recorder/meetings.html?community=${encodeURIComponent(community.slug)}&lang=${t("ne","en")}`}>
+      {t("बैठक, उपस्थिति र निर्णय", "Meetings, attendance and decisions")}
+    </a>
     <FamilyAccounts base={base} families={list} t={t} />
     <section className={card + " print:hidden"}>
       <h2 className={heading}>{t("परिवार दर्ता", "Family register")} · {list.length}</h2>

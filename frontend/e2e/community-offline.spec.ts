@@ -5,7 +5,7 @@ import path from "node:path"
 import type { AddressInfo } from "node:net"
 
 function isAsset(url: string) {
-  return /^\/recorder\/(issues\.js|issues\.html|family\.html|family\.js|family\.webmanifest|device\.js|index\.html|worker\.js|recorder\.js|history\.js|corrections\.js|exports\.js|workbook\.js|manifest\.webmanifest)$/.test(url) ||
+  return /^\/recorder\/(meetings\.html|meetings\.js|issues\.js|issues\.html|family\.html|family\.js|family\.webmanifest|device\.js|index\.html|worker\.js|recorder\.js|history\.js|corrections\.js|exports\.js|workbook\.js|manifest\.webmanifest)$/.test(url) ||
     /^\/icons\/web-app-manifest-(192x192|512x512)\.png$/.test(url)
 }
 
@@ -259,7 +259,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v6")
+      const cache = await caches.open("ceremony-recorder-shell-v7")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")
@@ -482,6 +482,83 @@ test("village report survives offline restart and syncs only under its original 
     await page.locator("#sync").click()
     await expect(page.locator("#reports")).toContainText("Awaiting review")
     expect(rows).toHaveLength(1)
+  } finally {
+    server.closeAllConnections()
+    await new Promise<void>(resolve => server.close(() => resolve()))
+  }
+})
+
+test("meeting roll survives offline reload and syncs once before the vote", async ({ context, page }) => {
+  const owner = "3dc7111a-c023-4bb9-a74a-ce75d85cf5d9"
+  const meeting = {
+    id: 4, title: "Water supply", starts_at: "2026-01-01T05:00:00Z", venue: "Hall",
+    agenda: "Fix tap", minutes: "", revision: 0, attendance: [] as number[], resolutions: [] as object[],
+  }
+  const uploads: object[] = []
+  const server = createServer(async (req, res) => {
+    const url = new URL(req.url!, "http://localhost").pathname
+    if (isAsset(url)) {
+      res.setHeader("Content-Type", assetType(url))
+      res.end(await readFile(path.join(process.cwd(), "public", url)))
+      return
+    }
+    res.setHeader("Content-Type", "application/json")
+    const json = (value: unknown) => res.end(JSON.stringify(value))
+    if (url === "/api/proxy/auth/me") return json({ data: { id: owner } })
+    if (url.endsWith("/families")) return json([{ id: 1, code: "GH001", representative: "Family" }])
+    if (url.endsWith("/meetings")) return json([meeting])
+    const chunks = []
+    for await (const chunk of req) chunks.push(chunk)
+    if (url.endsWith("/4/attendance")) {
+      const body = JSON.parse(Buffer.concat(chunks).toString())
+      uploads.push(body)
+      meeting.attendance = body.families
+      return json(meeting)
+    }
+    if (url.endsWith("/4/resolutions")) {
+      const body = JSON.parse(Buffer.concat(chunks).toString())
+      meeting.resolutions.push({ ...body, id: 1, votes: { yes: 1, no: 0, abstain: 0 } })
+      return json(meeting)
+    }
+    res.writeHead(404).end()
+  })
+  await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve))
+  const origin = "http://127.0.0.1:" + (server.address() as AddressInfo).port
+  try {
+    await page.setViewportSize({ width: 375, height: 760 })
+    await page.goto(origin + "/recorder/meetings.html?community=ghale&lang=en")
+    await page.getByLabel("Device passphrase").fill("private meeting key")
+    await page.getByText("Enable offline attendance").click()
+    await expect(page.getByRole("status")).toHaveText("Up to date.")
+    await context.setOffline(true)
+    await page.getByText("Record attendance").click()
+    await page.getByRole("checkbox").check()
+    await page.getByText("Confirm attendance").click()
+    await expect(page.getByRole("status")).toContainText("Attendance saved")
+    await page.reload()
+    await page.getByLabel("Device passphrase").fill("private meeting key")
+    await page.getByText("Unlock").click()
+    await expect(page.locator("#report")).toContainText("GH001 · Family · Pending sync")
+    expect(uploads).toHaveLength(0)
+    await context.setOffline(false)
+    await expect(page.getByRole("status")).toHaveText("Up to date.")
+    expect(uploads).toEqual([{ owner, families: [1] }])
+    await page.getByText("Record a vote and decision").click()
+    await page.getByLabel("Motion").fill("Repair the tap")
+    await page.getByRole("combobox", { name: "GH001 · Family" }).selectOption("yes")
+    await page.getByLabel("Agreed outcome").selectOption("adopted")
+    await page.getByLabel("Responsible household").selectOption("1")
+    await page.getByLabel("Deadline").fill("2026-01-09")
+    page.once("dialog", d => d.accept())
+    await page.getByText("Save decision").click()
+    await expect(page.locator("#report")).toContainText("Repair the tap · Adopted")
+    await expect(page.getByText("Open follow-ups · 1")).toBeVisible()
+    expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
+    const download = page.waitForEvent("download")
+    await page.getByText("Download Excel").click()
+    const file = await download
+    expect(file.suggestedFilename()).toBe("ghale-meeting-4.xlsx")
+    expect((await readFile(await file.path())).toString()).toContain("Repair the tap")
   } finally {
     server.closeAllConnections()
     await new Promise<void>(resolve => server.close(() => resolve()))

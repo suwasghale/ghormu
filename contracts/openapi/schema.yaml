@@ -2091,6 +2091,212 @@ paths:
           description: Requested resource was not found.
         '429':
           description: Too many requests.
+  /api/v1/communities/{slug}/meetings/:
+    get:
+      operationId: communities_meetings_list
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MeetingDetails'
+          description: ''
+    post:
+      operationId: communities_meetings_create
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MeetingDetailsRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MeetingDetailsRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MeetingDetailsRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingDetails'
+          description: ''
+  /api/v1/communities/{slug}/meetings/{meeting}/attendance/:
+    post:
+      operationId: communities_meetings_attendance_create
+      parameters:
+      - in: path
+        name: meeting
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttendanceBatchRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AttendanceBatchRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AttendanceBatchRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingDetails'
+          description: ''
+  /api/v1/communities/{slug}/meetings/{meeting}/minutes/:
+    post:
+      operationId: communities_meetings_minutes_create
+      parameters:
+      - in: path
+        name: meeting
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MinutesInputRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MinutesInputRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MinutesInputRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingDetails'
+          description: ''
+  /api/v1/communities/{slug}/meetings/{meeting}/resolutions/:
+    post:
+      operationId: communities_meetings_resolutions_create
+      parameters:
+      - in: path
+        name: meeting
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecisionInputRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DecisionInputRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DecisionInputRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingDetails'
+          description: ''
+  /api/v1/communities/{slug}/meetings/{meeting}/resolutions/{resolution}/complete/:
+    post:
+      operationId: communities_meetings_resolutions_complete_create
+      parameters:
+      - in: path
+        name: meeting
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: resolution
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompletionInputRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CompletionInputRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CompletionInputRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingDetails'
+          description: ''
   /api/v1/communities/{slug}/accounts/:
     get:
       operationId: communities_accounts_retrieve
@@ -8367,6 +8573,227 @@ components:
       description: |-
         * `expense` - expense
         * `funding` - funding
+    AttendanceBatchRequest:
+      type: object
+      properties:
+        owner:
+          type: string
+          format: uuid
+        families:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          maxItems: 500
+      required:
+      - families
+      - owner
+    ChoiceEnum:
+      enum:
+      - 'yes'
+      - 'no'
+      - abstain
+      type: string
+      description: |-
+        * `yes` - Yes
+        * `no` - No
+        * `abstain` - Abstain
+    CompletionInputRequest:
+      type: object
+      properties:
+        completion_note:
+          type: string
+          minLength: 1
+          maxLength: 500
+      required:
+      - completion_note
+    DecisionInputRequest:
+      type: object
+      properties:
+        motion:
+          type: string
+          minLength: 1
+          maxLength: 800
+        outcome:
+          $ref: '#/components/schemas/OutcomeEnum'
+        assigned_to:
+          type: integer
+          minimum: 1
+          nullable: true
+        deadline:
+          type: string
+          format: date
+          nullable: true
+        votes:
+          type: array
+          items:
+            $ref: '#/components/schemas/HouseholdBallotRequest'
+      required:
+      - motion
+      - outcome
+      - votes
+    HouseholdBallotRequest:
+      type: object
+      properties:
+        family:
+          type: integer
+          minimum: 1
+        choice:
+          $ref: '#/components/schemas/ChoiceEnum'
+      required:
+      - choice
+      - family
+    MeetingDetails:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          maxLength: 160
+        venue:
+          type: string
+          maxLength: 160
+        starts_at:
+          type: string
+          format: date-time
+        agenda:
+          type: string
+          maxLength: 4000
+        minutes:
+          type: string
+          readOnly: true
+        revision:
+          type: integer
+          readOnly: true
+        attendance:
+          type: array
+          items:
+            type: integer
+          readOnly: true
+        resolutions:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecordedDecision'
+          readOnly: true
+      required:
+      - agenda
+      - attendance
+      - id
+      - minutes
+      - resolutions
+      - revision
+      - starts_at
+      - title
+      - venue
+    MeetingDetailsRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 160
+        venue:
+          type: string
+          minLength: 1
+          maxLength: 160
+        starts_at:
+          type: string
+          format: date-time
+        agenda:
+          type: string
+          minLength: 1
+          maxLength: 4000
+      required:
+      - agenda
+      - starts_at
+      - title
+      - venue
+    MinutesInputRequest:
+      type: object
+      properties:
+        revision:
+          type: integer
+          minimum: 0
+        minutes:
+          type: string
+          minLength: 1
+          maxLength: 12000
+      required:
+      - minutes
+      - revision
+    OutcomeEnum:
+      enum:
+      - adopted
+      - rejected
+      - deferred
+      type: string
+      description: |-
+        * `adopted` - Adopted
+        * `rejected` - Rejected
+        * `deferred` - Deferred
+    RecordedDecision:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        motion:
+          type: string
+          maxLength: 800
+        outcome:
+          $ref: '#/components/schemas/OutcomeEnum'
+        assigned_to:
+          type: integer
+          nullable: true
+        deadline:
+          type: string
+          format: date
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        completion_note:
+          type: string
+          maxLength: 500
+        votes:
+          type: object
+          additionalProperties:
+            type: integer
+          readOnly: true
+      required:
+      - id
+      - motion
+      - outcome
+      - votes
+    RecordedDecisionRequest:
+      type: object
+      properties:
+        motion:
+          type: string
+          minLength: 1
+          maxLength: 800
+        outcome:
+          $ref: '#/components/schemas/OutcomeEnum'
+        assigned_to:
+          type: integer
+          nullable: true
+        deadline:
+          type: string
+          format: date
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        completion_note:
+          type: string
+          maxLength: 500
+      required:
+      - motion
+      - outcome
     VillageProposalSummary:
       type: object
       properties:

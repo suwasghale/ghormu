@@ -126,6 +126,33 @@ cannot be recovered after browser data loss or a forgotten passphrase.
 - Publishing adds transactions to the annual Excel and printable reports.
   Maintain the official dated spending total separately as described in 4.2.
 
+## Community meetings (4.7)
+
+Apply communities migration 0007_meetings. A community administrator opens
+**Portal → Meetings, attendance and decisions**. The meeting register belongs
+to the selected community. Household access alone does not grant access.
+
+1. Schedule the meeting online with a venue, Nepal time and agenda. On a trusted
+   device, enable offline attendance while online, choose a separate passphrase
+   and bookmark the recorder. Refresh after adding meetings or households.
+2. Confirm present households in batches of up to 500. Confirmed check-ins are
+   additive. Check selections before saving. A check-in is counted once per
+   meeting even across retries and devices. Offline attendance is encrypted
+   locally. Keep the passphrase and browser data until the queue is empty.
+3. Unlock online or use **Sync now** with the original administrator account.
+   Check the roll before voting. Record an open household vote, including
+   abstentions, and the outcome agreed at the meeting. Individual ballots are
+   stored in the database. The register and reports show totals. There is no
+   automatic majority or quorum rule. Saved decisions are permanent.
+4. Save minutes online. If another editor has updated them, copy your changes,
+   refresh and reconcile. Assign a household and deadline when recording a
+   decision. **Open follow-ups** lists outstanding assignments by deadline.
+   Mark each complete with a note.
+5. Print or download the selected meeting as PDF through the print dialog, or
+   use the Excel download. Exports contain household names and are private.
+   Saved copies can still be unlocked offline after access changes. Remove
+   local copies before handing over the device.
+
 ## Buses and jeeps
 
 Open /ne/explore/transport or /en/explore/transport. In Django admin, add one Transport service per departure and direction. Enter the other endpoint, boarding point, operating days and operator. Use Nepal time and the one-way fare per seat in NPR. Leave the time or fare blank if unconfirmed. Keep private numbers out of public text. Confirm permission again on each save to display a phone number.

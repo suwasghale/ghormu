@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ne">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Ghormu · बैठक</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#193c31;background:#f9f8f2;font:1rem/1.55 system-ui,sans-serif}
+main{max-width:46rem;margin:auto;padding:1.4rem 1rem 4rem;overflow-wrap:anywhere}h1,h2,p{margin:.6rem 0}
+nav,.tools{display:flex;gap:.8rem;align-items:center;flex-wrap:wrap}nav{justify-content:space-between}
+button,input,select,textarea{font:inherit;color:inherit;border:1px solid #708579;border-radius:.3rem;padding:.55rem;min-height:44px;background:white;max-width:100%}
+button{padding-inline:.85rem;cursor:pointer}button[type=submit],#view{background:#214f3d;color:white}
+a{color:inherit;text-underline-offset:.2rem}input,select,textarea{display:block;width:100%;min-width:0}
+form,label,details,section{margin:.8rem 0}summary{cursor:pointer;text-decoration:underline;padding:.5rem 0}
+.filters,dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.8rem}
+.filters label{margin:0;min-width:0}dl{background:#e5eee5;padding:1rem}dd{margin:0;font-weight:650;font-size:1.35rem;font-variant-numeric:tabular-nums}
+article,aside{border-top:1px solid #a7b7ac;padding:1rem 0}article h2{font-size:1.1rem}
+#status{color:#733a09}#stamp{font-size:.94rem}button:disabled{opacity:.6}
+[hidden]{display:none!important}
+
+h1{font-family:Georgia,serif;font-size:2.1rem}
+h2{font-size:1.25rem}h3{margin-bottom:.2rem}
+pre{white-space:pre-wrap;font:inherit;margin:.3rem 0}
+small{display:block;color:#52635c}
+.roll{display:flex;gap:.65rem;align-items:center;min-height:44px;margin:.2rem 0;border-bottom:1px solid #dce0d8}
+.roll input{width:1.2rem;min-height:auto;height:1.2rem;accent-color:#214f3d}
+.roll select{width:auto;margin-left:auto}
+#status{position:sticky;top:0;background:#f9f8f2;z-index:1}
+#status:not(:empty){padding:.7rem 0;border-bottom:1px solid #c9d3cb}
+#openTasks{padding-left:1.2rem}li{margin-bottom:.6rem}
+@media print{nav,form,button,details,.tools,#status,#overview,#actions{display:none!important}body{background:white;color:black}article{break-inside:avoid}}
+</style>
+<script type="module" src="./meetings.js"></script>
+</head>
+<body>
+<main>
+<nav><a id="back" href="/portal"></a><a id="lang"></a></nav>
+<h1 id="heading"></h1>
+<p id="status" role="status"></p>
+<section id="gate" hidden></section>
+<div id="desk" hidden>
+<div id="overview"></div>
+<section id="report"></section>
+<section id="actions"></section>
+</div>
+</main>
+</body>
+</html>

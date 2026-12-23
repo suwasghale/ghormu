@@ -166,3 +166,100 @@ class FamilyProposal(models.Model):
                 name="pending_family_proposal",
             )
         ]
+
+
+class Meeting(models.Model):
+    def __str__(self):
+        return self.title
+
+    community = models.ForeignKey(Community, on_delete=models.PROTECT)
+    title = models.CharField(max_length=160)
+    venue = models.CharField(max_length=160)
+    starts_at = models.DateTimeField()
+    agenda = models.TextField(max_length=4000)
+    minutes = models.TextField(max_length=12000, blank=True)
+    revision = models.PositiveIntegerField(default=0)
+    organizer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+
+    class Meta:
+        ordering = ["-starts_at", "-pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["community", "title", "starts_at"], name="meeting_time_title"
+            )
+        ]
+
+
+class MeetingAttendance(models.Model):
+    def __str__(self):
+        return f"{self.meeting_id} / {self.family_id}"
+
+    meeting = models.ForeignKey(
+        Meeting, related_name="attendance", on_delete=models.PROTECT
+    )
+    family = models.ForeignKey(Family, on_delete=models.PROTECT)
+    recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    recorded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["meeting", "family"], name="one_meeting_household"
+            )
+        ]
+
+
+class Resolution(models.Model):
+    def __str__(self):
+        return self.motion
+
+    meeting = models.ForeignKey(
+        Meeting, related_name="resolutions", on_delete=models.PROTECT
+    )
+    motion = models.CharField(max_length=800)
+    outcome = models.CharField(
+        max_length=12,
+        choices=[
+            ("adopted", "Adopted"),
+            ("rejected", "Rejected"),
+            ("deferred", "Deferred"),
+        ],
+    )
+    assigned_to = models.ForeignKey(
+        Family, null=True, blank=True, on_delete=models.PROTECT
+    )
+    deadline = models.DateField(null=True, blank=True)
+    recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    completed_at = models.DateTimeField(null=True)
+    completed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, related_name="+", on_delete=models.PROTECT
+    )
+    completion_note = models.CharField(max_length=500, blank=True)
+
+    class Meta:
+        ordering = ["pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["meeting", "motion"], name="one_meeting_motion"
+            ),
+        ]
+
+
+class MeetingBallot(models.Model):
+    def __str__(self):
+        return f"{self.resolution_id} / {self.attendee_id}"
+
+    resolution = models.ForeignKey(
+        Resolution, related_name="ballots", on_delete=models.PROTECT
+    )
+    attendee = models.ForeignKey(MeetingAttendance, on_delete=models.PROTECT)
+    choice = models.CharField(
+        max_length=8, choices=[("yes", "Yes"), ("no", "No"), ("abstain", "Abstain")]
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["resolution", "attendee"], name="one_motion_ballot"
+            )
+        ]
