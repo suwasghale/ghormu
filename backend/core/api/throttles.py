@@ -12,9 +12,10 @@ to reset the bucket.
 
 from __future__ import annotations
 
+from rest_framework.permissions import SAFE_METHODS
 from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
 
-from core.security.request_meta import get_client_ip
+from core.security.request_meta import came_through_proxy, get_client_ip
 
 
 class TrustedIPAnonThrottle(AnonRateThrottle):
@@ -38,9 +39,21 @@ class TrustedIPAnonThrottle(AnonRateThrottle):
 class PublicThrottle(TrustedIPAnonThrottle):
     """
     Generic throttle for public endpoints.
+
+    The frontend server's own reads are not counted. It rebuilds every
+    page from this API, so it would spend one visitor's budget on behalf
+    of all of them, and a refused rebuild shows "could not load" to
+    everyone. A visitor's request always arrives through the proxy, which
+    stamps an address on it, or with that address passed on by the
+    frontend.
     """
 
     scope = "public"
+
+    def allow_request(self, request, view) -> bool:
+        if request.method in SAFE_METHODS and not came_through_proxy(request):
+            return True
+        return super().allow_request(request, view)
 
 
 class SubmissionThrottle(TrustedIPAnonThrottle):

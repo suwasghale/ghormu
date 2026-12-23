@@ -67,6 +67,22 @@ def get_client_ip(request) -> str | None:
     return chain[index]
 
 
+def came_through_proxy(request) -> bool:
+    """
+    Whether a visitor sent this request, rather than our own frontend.
+
+    The proxy adds ``X-Forwarded-For`` to everything it forwards, and the
+    API port is reachable only on the private network, so a request without
+    it can only come from inside. With no trusted proxy configured there is
+    nothing to tell the two apart, and every request counts as a visitor's.
+    """
+
+    if getattr(settings, "TRUSTED_PROXY_COUNT", 0) <= 0:
+        return True
+
+    return bool(request.META.get("HTTP_X_FORWARDED_FOR"))
+
+
 # ------------------------------------------------------------------------------
 # User agent
 # ------------------------------------------------------------------------------

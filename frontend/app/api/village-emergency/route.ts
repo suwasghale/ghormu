@@ -1,5 +1,5 @@
 import { publicFeed } from "@/lib/api/public-feed"
 
-export function GET() {
-  return publicFeed("emergency")
+export function GET(request: Request) {
+  return publicFeed("emergency", request)
 }

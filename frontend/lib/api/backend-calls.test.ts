@@ -32,12 +32,16 @@ it("marks public page reads as HTTPS and keeps their cache tags", async () => {
   expect(sentProto()).toBe("https")
 })
 
-it("marks the live feeds as HTTPS", async () => {
+it("marks the live feeds as HTTPS and passes on who is asking", async () => {
+  vi.stubEnv("TRUST_EDGE_PROXY_HEADERS", "1")
   fetcher.mockResolvedValue(Response.json({ data: [] }))
   const { publicFeed } = await import("./public-feed")
+  const request = new Request("https://ghormu.com/api/village-today", { headers: { "X-Real-IP": "203.0.113.7" } })
 
-  expect((await publicFeed("today")).status).toBe(200)
+  expect((await publicFeed("today", request)).status).toBe(200)
   expect(sentProto()).toBe("https")
+  // Without it every visitor would share one rate limit.
+  expect(new Headers(fetcher.mock.calls[0][1].headers).get("X-Forwarded-For")).toBe("203.0.113.7")
 })
 
 it("gives an uploaded picture an address the browser can open", async () => {
