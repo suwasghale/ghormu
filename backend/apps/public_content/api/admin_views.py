@@ -5,7 +5,7 @@ Staff endpoints for the website's content.
     GET|PATCH|DELETE /api/v1/admin/<resource>/<id>/
 
 for ``posts``, ``events``, ``projects``, ``archive``, ``places``,
-``home-photos`` and the people behind it all. Every write
+``home-photos``, ``culture`` and the people behind it all. Every write
 rebuilds the affected pages on the frontend (see ``core.api.admin``).
 """
 
@@ -19,6 +19,7 @@ from apps.public_content.api.serializers import (
     ContributionAdminSerializer,
     ContributionCategoryAdminSerializer,
     ContributionCreditAdminSerializer,
+    CultureEntryAdminSerializer,
     EventAdminSerializer,
     HomePhotoAdminSerializer,
     MapPlaceAdminSerializer,
@@ -35,6 +36,7 @@ from apps.public_content.models import (
     Contribution,
     ContributionCategory,
     ContributionCredit,
+    CultureEntry,
     Event,
     HomePhoto,
     MapPlace,
@@ -115,6 +117,17 @@ class _HomePhotoConfig:
     revalidate_extra_paths = ("/",)
 
 
+class _CultureEntryConfig:
+    model = CultureEntry
+    serializer_class = CultureEntryAdminSerializer
+    search_fields = ("name_ne", "name_en", "name_tamang")
+    filter_fields = ("section", "status")
+    ordering_fields = ("sort_order", "created_at")
+    default_ordering = ("section", "sort_order", "created_at")
+    revalidate_tag = "culture"
+    revalidate_extra_paths = ("/about/culture",)
+
+
 class PostAdminListAPIView(_PostConfig, AdminListCreateAPIView):
     """News and announcements."""
 
@@ -169,6 +182,14 @@ class HomePhotoAdminListAPIView(_HomePhotoConfig, AdminListCreateAPIView):
 
 class HomePhotoAdminDetailAPIView(_HomePhotoConfig, AdminDetailAPIView):
     """One home page photograph."""
+
+
+class CultureEntryAdminListAPIView(_CultureEntryConfig, AdminListCreateAPIView):
+    """What the Customs and festivals page lists."""
+
+
+class CultureEntryAdminDetailAPIView(_CultureEntryConfig, AdminDetailAPIView):
+    """One entry on the Customs and festivals page."""
 
 
 # People ----------------------------------------------------------------------

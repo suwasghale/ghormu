@@ -35,6 +35,11 @@ public_urlpatterns = [
     ),
     path("places/", views.MapPlaceListAPIView.as_view(), name="place-list"),
     path("home-photos/", views.HomePhotoListAPIView.as_view(), name="home-photo-list"),
+    path(
+        "culture/",
+        views.CultureEntryListAPIView.as_view(),
+        name="culture-list",
+    ),
     path("team/", people.TeamAPIView.as_view(), name="team"),
     path(
         "contributors/",
@@ -122,6 +127,16 @@ admin_urlpatterns = [
         "home-photos/<uuid:id>/",
         admin_views.HomePhotoAdminDetailAPIView.as_view(),
         name="admin-home-photo-detail",
+    ),
+    path(
+        "culture/",
+        admin_views.CultureEntryAdminListAPIView.as_view(),
+        name="admin-culture-list",
+    ),
+    path(
+        "culture/<uuid:id>/",
+        admin_views.CultureEntryAdminDetailAPIView.as_view(),
+        name="admin-culture-detail",
     ),
     path(
         "people/",

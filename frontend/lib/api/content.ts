@@ -27,6 +27,7 @@ export const CONTENT_TAGS = {
   places: "places",
   people: "people",
   homePhotos: "home-photos",
+  culture: "culture",
 } as const
 
 export type Post = {
@@ -194,6 +195,15 @@ export type MapPlace = {
 /** A photograph chosen in the admin for the top of the home page. */
 export type HomePhoto = { id: string; image_url: string; alt: string; credit: string }
 
+/** One item in a list on the Customs and festivals page. */
+export type CultureEntry = {
+  id: string
+  section: "ceremony" | "festival" | "community" | "heritage"
+  name: string
+  name_tamang: string
+  description: string
+}
+
 export type ListResult<T> = { items: T[]; ok: boolean }
 
 type Query = Record<string, string | undefined>
@@ -314,4 +324,8 @@ export function listPlaces(locale: Locale) {
 
 export function listHomePhotos(locale: Locale) {
   return list<HomePhoto>("home-photos/", locale, CONTENT_TAGS.homePhotos)
+}
+
+export function listCulture(locale: Locale) {
+  return list<CultureEntry>("culture/", locale, CONTENT_TAGS.culture)
 }

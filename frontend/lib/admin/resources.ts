@@ -1,4 +1,4 @@
-import { Wallet, Archive, BadgeCheck, Building2, CalendarDays, Construction, HandHeart, Images, Inbox, LayoutDashboard, MapPin, Network, Newspaper, Tags, UserRound, Users, type LucideIcon } from "lucide-react"
+import { Wallet, Archive, BadgeCheck, Building2, CalendarDays, Construction, HandHeart, Images, Inbox, LayoutDashboard, MapPin, Network, Newspaper, ScrollText, Tags, UserRound, Users, type LucideIcon } from "lucide-react"
 
 export type FieldType =
   | "text"
@@ -117,6 +117,13 @@ const STATUS_OPTIONS: Option[] = [
 const POST_KINDS: Option[] = [
   { value: "news", label: "News" },
   { value: "announcement", label: "Announcement" },
+]
+
+const CULTURE_SECTIONS: Option[] = [
+  { value: "ceremony", label: "Life ceremony" },
+  { value: "festival", label: "Festival" },
+  { value: "community", label: "Community" },
+  { value: "heritage", label: "Living heritage" },
 ]
 
 const EVENT_CATEGORIES: Option[] = [
@@ -538,6 +545,34 @@ export const RESOURCES: Record<string, ResourceDef> = {
     ],
   },
 
+  culture: {
+    key: "culture",
+    label: "Customs and festivals",
+    labelSingular: "Entry",
+    icon: ScrollText,
+    description: "The communities, festivals, life ceremonies and living heritage on the Customs and festivals page.",
+    titleField: "name_ne",
+    searchPlaceholder: "Search by name…",
+    columns: [
+      { name: "name_ne", label: "Name" },
+      { name: "name_en", label: "English name" },
+      { name: "section", label: "Section", type: "badge", className: "w-40" },
+      { name: "sort_order", label: "Order", type: "number", className: "w-24" },
+      { name: "status", label: "Status", type: "status", className: "w-32" },
+    ],
+    filters: [{ name: "section", label: "Section", options: CULTURE_SECTIONS }, STATUS_FILTER],
+    fields: [
+      { name: "section", label: "Section", type: "select", options: CULTURE_SECTIONS, required: true, group: "Name", help: "Which list on the page it belongs to." },
+      { name: "name_ne", label: "Name (Nepali)", type: "text", required: true, group: "Name" },
+      { name: "name_en", label: "Name (English)", type: "text", group: "Name" },
+      { name: "name_tamang", label: "Name in Tamang", type: "text", group: "Name", showWhen: { field: "section", in: ["ceremony", "festival"] }, help: "Shown under the name in both languages. Leave empty if it has no separate name." },
+      { name: "sort_order", label: "Order", type: "number", group: "Name", help: "Lower numbers come first within the section. They go up in tens, so a new one fits between." },
+      { name: "description_ne", label: "Description (Nepali)", type: "textarea", rows: 4, required: true, group: "Description" },
+      { name: "description_en", label: "Description (English)", type: "textarea", rows: 4, group: "Description", help: "Without it, English visitors see the Nepali text." },
+      ...PUBLISHING,
+    ],
+  },
+
   messages: {
     key: "messages",
     label: "Messages",
@@ -873,7 +908,7 @@ export const RESOURCES: Record<string, ResourceDef> = {
 /** The menu, grouped by what someone came to do. */
 export const NAV_GROUPS: { label: string; keys: string[] }[] = [
   { label: "Home page", keys: ["home-photos"] },
-  { label: "Culture and history", keys: ["archive", "places"] },
+  { label: "Culture and history", keys: ["archive", "culture", "places"] },
   { label: "News", keys: ["posts", "events", "projects", "project-updates", "project-finances"] },
   { label: "People", keys: ["people", "memberships", "team-departments"] },
   { label: "Contributions", keys: ["contributions", "credits", "contribution-categories"] },

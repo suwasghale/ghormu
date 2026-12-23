@@ -16,6 +16,7 @@ from apps.public_content.models import (
     Contribution,
     ContributionCategory,
     ContributionCredit,
+    CultureEntry,
     Event,
     HomePhoto,
     MapPlace,
@@ -131,6 +132,10 @@ def published_home_photos() -> QuerySet[HomePhoto]:
         .exclude(image_url="")
         .order_by("sort_order", "created_at")[:MAX_HOME_PHOTOS]
     )
+
+
+def published_culture_entries() -> QuerySet[CultureEntry]:
+    return CultureEntry.objects.published().order_by("sort_order", "created_at")
 
 
 # =============================================================================

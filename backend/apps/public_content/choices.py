@@ -60,6 +60,15 @@ class ArchiveThemeChoices(models.TextChoices):
     PLACE = "place", "Place or building"
 
 
+class CultureSectionChoices(models.TextChoices):
+    """The lists on the Customs and festivals page."""
+
+    CEREMONY = "ceremony", "Life ceremony"
+    FESTIVAL = "festival", "Festival"
+    COMMUNITY = "community", "Community"
+    HERITAGE = "heritage", "Living heritage"
+
+
 class MapPlaceCategoryChoices(models.TextChoices):
     """What a pin on the village map marks; each has its own colour."""
 

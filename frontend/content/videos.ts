@@ -116,7 +116,7 @@ export const videos: Video[] = [
   video("U6JZB13frx0", U6JZB13frx0, "syabru", "jambuling", "Kangde Tempe Chila Chhyapa Ye", undefined, 451),
   video("HfZLfVYj9Ds", HfZLfVYj9Ds, "syabru", "jambuling", "Menchyung Bome", undefined, 130),
   video("1uvDLMrajbQ", t1uvDLMrajbQ, "syabru", "himal", "Cultural Syabru dance", "सांस्कृतिक स्याब्रु नाच", 212),
-  video("PqawqBSSng0", PqawqBSSng0, "syabru", "himal", "Syabru at a wedding", "बिहेमा स्याब्रु नाच", 228),
+  video("PqawqBSSng0", PqawqBSSng0, "syabru", "himal", "Syabru dance", "स्याब्रु नाच", 228),
   // Other dances
   video("VDB7trm7C2M", VDB7trm7C2M, "dance", "himal", "Maghe Sankranti fair", "माघे सङ्क्रान्तिको जात्रा", 5),
   video("dOqHJfPorpo", dOqHJfPorpo, "dance", "jambuling", "Damu Kesha"),

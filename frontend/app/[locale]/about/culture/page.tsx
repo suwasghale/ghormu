@@ -7,6 +7,7 @@ import { buttonStyles, Section, SectionHeader } from "@/components/site/section"
 import culture from "@/content/culture"
 import { photos } from "@/content/photos"
 import { videos } from "@/content/videos"
+import { type CultureEntry, listCulture } from "@/lib/api/content"
 import { getDictionary, localizePath } from "@/lib/i18n"
 import { crumbs, pageLocale, pageMetadata } from "@/lib/i18n/page"
 
@@ -24,6 +25,18 @@ export default async function CulturePage({ params }: PageProps) {
   const locale = await pageLocale(params)
   const t = culture[locale]
   const dict = getDictionary(locale)
+  const culturePage = await listCulture(locale)
+  // From the admin; the page's own copy only when that cannot be read.
+  const entries = (section: CultureEntry["section"], copy: { name: string; tamang?: string; body: string }[]) =>
+    culturePage.ok
+      ? culturePage.items
+          .filter((item) => item.section === section)
+          .map((item) => ({ name: item.name, tamang: item.name_tamang, body: item.description }))
+      : copy
+  const communities = entries("community", t.communities)
+  const festivals = entries("festival", t.festivals)
+  const rites = entries("ceremony", t.rites)
+  const heritage = entries("heritage", t.heritage)
 
   return (
     <>
@@ -46,10 +59,10 @@ export default async function CulturePage({ params }: PageProps) {
           <div>
             <SectionHeader id="communities-title" title={t.communitiesTitle} lead={t.communitiesLead} />
             <div className="mt-12 flex flex-col divide-y divide-border border-y border-border">
-              {t.communities.map((community) => (
+              {communities.map((community) => (
                 <article key={community.name} className="py-8">
                   <h3 className="font-display text-2xl font-semibold sm:text-3xl">{community.name}</h3>
-                  <p className="mt-3 max-w-xl text-lg leading-relaxed text-muted-foreground">{community.body}</p>
+                  <p className="mt-3 max-w-xl text-lg leading-relaxed whitespace-pre-line text-muted-foreground">{community.body}</p>
                 </article>
               ))}
             </div>
@@ -78,45 +91,63 @@ export default async function CulturePage({ params }: PageProps) {
       </Section>
 
       {/* Festivals */}
-      <Section labelledBy="festivals-title">
-        <SectionHeader id="festivals-title" title={t.festivalsTitle} />
-        <div className="mt-12 grid gap-10 md:grid-cols-2">
-          {t.festivals.map((festival) => (
-            <article key={festival.name} className="border-t-2 border-brand pt-5">
-              <h3 className="font-display text-3xl font-semibold">{festival.name}</h3>
-              <p className="mt-3 max-w-lg text-lg leading-relaxed text-muted-foreground">{festival.body}</p>
-            </article>
-          ))}
-        </div>
-      </Section>
+      {festivals.length > 0 && (
+        <Section labelledBy="festivals-title">
+          <SectionHeader id="festivals-title" title={t.festivalsTitle} />
+          <div className="mt-12 grid gap-10 md:grid-cols-2">
+            {festivals.map((festival) => (
+              <article key={festival.name} className="border-t-2 border-brand pt-5">
+                <h3 className="font-display text-3xl font-semibold">{festival.name}</h3>
+                {festival.tamang && (
+                  <p className="mt-1 text-muted-foreground">
+                    {t.inTamang} {festival.tamang}
+                  </p>
+                )}
+                <p className="mt-3 max-w-lg text-lg leading-relaxed whitespace-pre-line text-muted-foreground">{festival.body}</p>
+              </article>
+            ))}
+          </div>
+        </Section>
+      )}
 
-      {/* Rites of passage */}
-      <Section tone="mist" labelledBy="rites-title">
-        <div className="grid gap-10 lg:grid-cols-[4fr_7fr] lg:gap-20">
-          <SectionHeader id="rites-title" title={t.ritesTitle} lead={t.ritesLead} />
-          <dl className="border-t border-border">
-            {t.rites.map((rite) => (
-              <div key={rite.name} className="grid gap-2 border-b border-border py-7 sm:grid-cols-[10rem_1fr] sm:gap-8">
-                <dt className="font-display text-2xl font-semibold">{rite.name}</dt>
-                <dd className="leading-relaxed text-muted-foreground sm:pt-1.5">{rite.body}</dd>
+      {/* Life ceremonies */}
+      {rites.length > 0 && (
+        <Section tone="mist" labelledBy="rites-title">
+          <div className="grid gap-10 lg:grid-cols-[4fr_7fr] lg:gap-20">
+            <SectionHeader id="rites-title" title={t.ritesTitle} lead={t.ritesLead} />
+            <dl className="border-t border-border">
+              {rites.map((rite) => (
+                <div key={rite.name} className="grid gap-2 border-b border-border py-7 sm:grid-cols-[12rem_1fr] sm:gap-8">
+                  <dt className="font-display text-2xl font-semibold">
+                    {rite.name}
+                    {rite.tamang && (
+                      <span className="mt-1 block font-sans text-base font-normal text-muted-foreground">
+                        {t.inTamang} {rite.tamang}
+                      </span>
+                    )}
+                  </dt>
+                  <dd className="leading-relaxed whitespace-pre-line text-muted-foreground sm:pt-1.5">{rite.body}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </Section>
+      )}
+
+      {/* Living heritage */}
+      {heritage.length > 0 && (
+        <Section tone="brand" labelledBy="heritage-title">
+          <SectionHeader id="heritage-title" title={t.heritageTitle} lead={t.heritageLead} />
+          <dl className="mt-12 grid gap-x-12 border-t border-brand/15 md:grid-cols-2">
+            {heritage.map((item) => (
+              <div key={item.name} className="flex flex-col gap-1 border-b border-brand/15 py-6 sm:flex-row sm:gap-6">
+                <dt className="font-display text-lg font-semibold sm:w-40 sm:shrink-0">{item.name}</dt>
+                <dd className="leading-relaxed text-muted-foreground">{item.body}</dd>
               </div>
             ))}
           </dl>
-        </div>
-      </Section>
-
-      {/* Living heritage */}
-      <Section tone="brand" labelledBy="heritage-title">
-        <SectionHeader id="heritage-title" title={t.heritageTitle} lead={t.heritageLead} />
-        <dl className="mt-12 grid gap-x-12 border-t border-brand/15 md:grid-cols-2">
-          {t.heritage.map((item) => (
-            <div key={item.name} className="flex flex-col gap-1 border-b border-brand/15 py-6 sm:flex-row sm:gap-6">
-              <dt className="font-display text-lg font-semibold sm:w-40 sm:shrink-0">{item.name}</dt>
-              <dd className="leading-relaxed text-muted-foreground">{item.body}</dd>
-            </div>
-          ))}
-        </dl>
-      </Section>
+        </Section>
+      )}
 
       {/* Contribute */}
       <Section labelledBy="share-title">

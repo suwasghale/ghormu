@@ -32,6 +32,7 @@ from apps.public_content.choices import (
     ArchiveKindChoices,
     ArchiveThemeChoices,
     CreditRoleChoices,
+    CultureSectionChoices,
     EventCategoryChoices,
     MapPlaceCategoryChoices,
     PersonKindChoices,
@@ -692,6 +693,53 @@ class HomePhoto(ContentModel):
 
         if self.status == "published" and not self.image_url:
             raise ValidationError({"image_url": "Add the photo before publishing."})
+
+
+class CultureEntry(ContentModel):
+    """
+    One item on the Customs and festivals page: a life ceremony, a festival,
+    a community or a piece of living heritage.
+    """
+
+    section = models.CharField(
+        max_length=20,
+        choices=CultureSectionChoices.choices,
+        db_index=True,
+        help_text="Which list on the page it belongs to.",
+        verbose_name="Section",
+    )
+
+    name_ne = models.CharField(max_length=120, verbose_name="Name (Nepali)")
+    name_en = models.CharField(
+        max_length=120, blank=True, verbose_name="Name (English)"
+    )
+    name_tamang = models.CharField(
+        max_length=120,
+        blank=True,
+        help_text="What it is called in Tamang. Shown in both languages.",
+        verbose_name="Name in Tamang",
+    )
+
+    description_ne = models.TextField(
+        max_length=1000, verbose_name="Description (Nepali)"
+    )
+    description_en = models.TextField(
+        max_length=1000, blank=True, verbose_name="Description (English)"
+    )
+
+    sort_order = models.PositiveSmallIntegerField(
+        default=0,
+        help_text="Lower numbers come first.",
+        verbose_name="Order",
+    )
+
+    class Meta:
+        ordering = ("sort_order", "created_at")
+        verbose_name = "culture page entry"
+        verbose_name_plural = "culture page entries"
+
+    def __str__(self) -> str:
+        return self.name_en or self.name_ne
 
 
 # =============================================================================

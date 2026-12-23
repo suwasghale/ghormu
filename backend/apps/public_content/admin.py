@@ -16,6 +16,7 @@ from django.utils.html import format_html
 
 from apps.public_content.models import (
     ArchiveItem,
+    CultureEntry,
     EmergencyContact,
     Event,
     HomePhoto,
@@ -150,6 +151,13 @@ class HomePhotoAdmin(admin.ModelAdmin):
     list_display = ("alt_ne", "credit", "sort_order", "status")
     list_filter = ("status",)
     search_fields = ("alt_ne", "alt_en", "credit")
+
+
+@admin.register(CultureEntry)
+class CultureEntryAdmin(admin.ModelAdmin):
+    list_display = ("name_ne", "name_en", "section", "sort_order", "status")
+    list_filter = ("section", "status")
+    search_fields = ("name_ne", "name_en", "name_tamang")
 
 
 class UpdateForm(forms.ModelForm):

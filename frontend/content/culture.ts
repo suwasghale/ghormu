@@ -1,9 +1,9 @@
 import { bilingual } from "./bilingual"
 
 /**
- * Culture & Heritage. Draft from the project plan; descriptions are kept
- * general on purpose. Elders and community members should deepen each one
- * with Ghormu's own practice before launch.
+ * Customs and festivals. The four lists (communities, festivals, rites and
+ * heritage) are edited in the admin under "Customs and festivals"; the copies
+ * here show only while the API cannot be reached.
  */
 export default bilingual({
   ne: {
@@ -25,19 +25,38 @@ export default bilingual({
     songsLead: "स्याब्रु र अरू तामाङ गीत-नाचमा घोर्मुका दिदीबहिनी र दाजुभाइको आसपासका गाउँमा पनि नाम छ।",
     songsAll: "सबै गीत र नाच हेर्नुहोस्",
     ritesTitle: "जीवन संस्कार",
+    inTamang: "तामाङमा:",
     ritesLead: "जीवनका महत्त्वपूर्ण चरणमा गरिने संस्कारमा पूरै समुदाय जुट्छ, र सबैले आ-आफ्नो सहयोग पुर्‍याउँछन्।",
     rites: [
       {
+        name: "न्वारन",
+        tamang: "",
+        body: "बच्चा जन्मेपछि गरिने पहिलो संस्कार, जसमा बच्चाको नाम राखिन्छ।",
+      },
+      {
         name: "छेवर",
+        tamang: "",
         body: "बालकको पहिलो पटक कपाल काट्ने संस्कार। आफन्त र गाउँलेहरू बालकलाई आशीर्वाद दिन जम्मा हुन्छन्।",
       },
       {
-        name: "गुफा बस्ने",
-        body: "किशोरीको जीवनको नयाँ चरणलाई सम्मान गर्ने परम्परागत संस्कार, जसमा परिवार र समुदायको सहभागिता हुन्छ।",
+        name: "विवाह",
+        tamang: "",
+        body: "दुई परिवार जोडिन्छन्, र गाउँभरका परिवार आ-आफ्नो सहयोग लिएर आइपुग्छन्।",
       },
       {
-        name: "विवाह",
-        body: "दुई परिवार जोडिन्छन्, र गाउँभरका परिवार आ-आफ्नो सहयोग लिएर आइपुग्छन्।",
+        name: "गुफा बस्ने",
+        tamang: "Chham Tipala",
+        body: "यो लामाहरूले मात्र गर्ने संस्कार हो।",
+      },
+      {
+        name: "मित/मितिनी लगाउने",
+        tamang: "",
+        body: "दुई जनाले एकअर्कालाई मित वा मितिनी बनाएर आफन्तजस्तै नाता गाँस्ने चलन।",
+      },
+      {
+        name: "मृत्यु संस्कार",
+        tamang: "",
+        body: "कसैको मृत्यु हुँदा गरिने अन्तिम संस्कार। आफन्त र गाउँलेहरू शोकमा परेको परिवारलाई साथ दिन जम्मा हुन्छन्।",
       },
     ],
     festivalsTitle: "चाडपर्व",
@@ -88,19 +107,38 @@ export default bilingual({
     songsLead: "Ghormu's singers and dancers are known in the villages around for Syabru and other Tamang songs and dances.",
     songsAll: "See all songs and dances",
     ritesTitle: "Rites of passage",
+    inTamang: "In Tamang:",
     ritesLead: "The whole community gathers for the rites that mark life's important stages, and everyone contributes their share.",
     rites: [
       {
+        name: "Nwaran",
+        tamang: "",
+        body: "The first ceremony after a birth, when the baby is given a name.",
+      },
+      {
         name: "Chhewar",
+        tamang: "",
         body: "A boy's first haircut. Relatives and villagers gather to give the child their blessings.",
       },
       {
-        name: "Gufa Basne",
-        body: "A traditional rite honouring a girl's passage into a new stage of life, with the family and community taking part.",
+        name: "Marriage",
+        tamang: "",
+        body: "Two families are joined, and families from across the village come with their share of help.",
       },
       {
-        name: "Marriage",
-        body: "Two families are joined, and families from across the village come with their share of help.",
+        name: "Gufa Basne",
+        tamang: "Chham Tipala",
+        body: "This ceremony is only for Lamas.",
+      },
+      {
+        name: "Mit and Mitini",
+        tamang: "",
+        body: "Two people become mit (men) or mitini (women) to each other, a bond of friendship kept like family.",
+      },
+      {
+        name: "Death rites",
+        tamang: "",
+        body: "The last rites when someone dies. Relatives and villagers gather to stand by the grieving family.",
       },
     ],
     festivalsTitle: "Festivals",
