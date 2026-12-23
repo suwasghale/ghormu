@@ -80,7 +80,9 @@ async function forward(request: Request, path: string[]) {
     const payload = JSON.parse(body)
     if (payload.data?.url) {
       const url = new URL(payload.data.url, API_BASE)
-      if (url.origin === new URL(API_BASE).origin) payload.data.url = `/api/media${url.pathname.replace(/^\/media/, '')}`
+      // Compared by host: Django builds an https:// address here because the
+      // call is marked as HTTPS, while API_BASE is plain http inside Docker.
+      if (url.host === new URL(API_BASE).host) payload.data.url = `/api/media${url.pathname.replace(/^\/media/, '')}`
     }
     body = JSON.stringify(payload)
   }

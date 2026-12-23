@@ -3,6 +3,7 @@ import "server-only"
 import type { Locale } from "@/lib/i18n/config"
 
 import { API_BASE } from "./server-config"
+import { backendFetch } from "./transport"
 
 /**
  * Read-only access to the public content API, for server components.
@@ -206,7 +207,9 @@ async function request<T>(path: string, locale: Locale, tags: string[], query: Q
   }
 
   try {
-    const response = await fetch(url, {
+    // backendFetch, not fetch: production Django redirects any call that is
+    // not marked as HTTPS, which left every page showing its empty state.
+    const response = await backendFetch(url.toString(), {
       headers: { Accept: "application/json" },
       next: { revalidate: CONTENT_REVALIDATE_SECONDS, tags },
       signal: AbortSignal.timeout(8000),

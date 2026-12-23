@@ -12,7 +12,7 @@ it("loads all project pages for village reporting", async () => {
   const fetcher = vi.fn().mockResolvedValueOnce(page(1, "a")).mockResolvedValueOnce(page(2,"b"))
   vi.stubGlobal("fetch",fetcher)
   expect(await listProjects("en")).toEqual({items:[{id:"a"},{id:"b"}],ok:true})
-  expect(fetcher.mock.calls[1][0].searchParams.get("page")).toBe("2")
+  expect(new URL(fetcher.mock.calls[1][0]).searchParams.get("page")).toBe("2")
 })
 
 it("does not display a partial or duplicated total", async () => {
