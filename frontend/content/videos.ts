@@ -6,12 +6,15 @@ import type { Locale } from "@/lib/i18n/config"
 import t4ljT6KgSh08 from "@/assets/videos/4ljT6KgSh08.jpg"
 import aqhAumLg3sc from "@/assets/videos/aqhAumLg3sc.jpg"
 import dbqCNBnp3eY from "@/assets/videos/dbqCNBnp3eY.jpg"
+import t1uvDLMrajbQ from "@/assets/videos/1uvDLMrajbQ.jpg"
 import DcSiMZ_6iuo from "@/assets/videos/DcSiMZ_6iuo.jpg"
 import dOqHJfPorpo from "@/assets/videos/dOqHJfPorpo.jpg"
 import HfZLfVYj9Ds from "@/assets/videos/HfZLfVYj9Ds.jpg"
 import OsWd7rpJ_ik from "@/assets/videos/OsWd7rpJ-ik.jpg"
+import PqawqBSSng0 from "@/assets/videos/PqawqBSSng0.jpg"
 import RJaDjdguFuo from "@/assets/videos/RJaDjdguFuo.jpg"
 import U6JZB13frx0 from "@/assets/videos/U6JZB13frx0.jpg"
+import VDB7trm7C2M from "@/assets/videos/VDB7trm7C2M.jpg"
 import XFF99gTABH0 from "@/assets/videos/XFF99gTABH0.jpg"
 import Y6E_WJQ4DOE from "@/assets/videos/Y6E_WJQ4DOE.jpg"
 
@@ -28,6 +31,7 @@ import Y6E_WJQ4DOE from "@/assets/videos/Y6E_WJQ4DOE.jpg"
 export const videoChannels = {
   jambuling: { name: "Jambuling Films", url: "https://www.youtube.com/@jambulingfilms" },
   chyangba: { name: "Chyangba Dai", url: "https://www.youtube.com/@Chyangbadai" },
+  himal: { name: "Himal Lopchan Tamang", url: "https://www.youtube.com/@HimalLopchanTamang" },
   roman: { name: "Roman Thokra", url: "https://www.youtube.com/@romanthokra143" },
   lmc: { name: "LMC Digital Media", url: "https://www.youtube.com/@lhapsangkarpo" },
 } as const
@@ -111,7 +115,10 @@ export const videos: Video[] = [
   video("RJaDjdguFuo", RJaDjdguFuo, "syabru", "jambuling", "Niraang Yusunda"),
   video("U6JZB13frx0", U6JZB13frx0, "syabru", "jambuling", "Kangde Tempe Chila Chhyapa Ye", undefined, 451),
   video("HfZLfVYj9Ds", HfZLfVYj9Ds, "syabru", "jambuling", "Menchyung Bome", undefined, 130),
+  video("1uvDLMrajbQ", t1uvDLMrajbQ, "syabru", "himal", "Cultural Syabru dance", "सांस्कृतिक स्याब्रु नाच", 212),
+  video("PqawqBSSng0", PqawqBSSng0, "syabru", "himal", "Syabru at a wedding", "बिहेमा स्याब्रु नाच", 228),
   // Other dances
+  video("VDB7trm7C2M", VDB7trm7C2M, "dance", "himal", "Maghe Sankranti fair", "माघे सङ्क्रान्तिको जात्रा", 5),
   video("dOqHJfPorpo", dOqHJfPorpo, "dance", "jambuling", "Damu Kesha"),
   video("4ljT6KgSh08", t4ljT6KgSh08, "tamangDance", "jambuling", "Syaar Dinchen Nema"),
   video("dbqCNBnp3eY", dbqCNBnp3eY, "tamangDance", "chyangba", "A new Tamang dance", "नयाँ तामाङ नाच"),
