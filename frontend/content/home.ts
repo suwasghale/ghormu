@@ -61,7 +61,7 @@ export default bilingual({
       archive: "पुराना तस्बिर र कागजात",
       askTitle: "हजुरबा-हजुरआमालाई सोध्नुहोस्",
       questions: [
-        "हाम्रो परिवार घोर्मुमा कहिलेदेखि बस्दै आएको हो?",
+        "घोर्मुको नाम कसरी रह्यो?",
         "तपाईं सानो छँदा गाउँमा के-के थिए, के थिएनन्?",
         "पहिले ल्होसार र बिहे कसरी मनाइन्थ्यो?",
         "स्याब्रु गीत र नाच कसबाट सिक्नुभयो?",
@@ -73,14 +73,14 @@ export default bilingual({
     views: {
       title: "गाउँ र गराहरू",
       lead: [
-        "भिरमा घरहरू एकअर्कासँग जोडिएर बसेका छन्, तल गराहरू फैलिएका छन्। खेत कहिले हरियो, कहिले सुनौलो हुन्छ, र जाडोमा माथिको डाँडामा हिउँ पर्छ।",
+        "घरहरू एकअर्कासँग जोडिएर बसेका छन्, तल गराहरू फैलिएका छन्। खेत कहिले हरियो, कहिले सुनौलो हुन्छ, र जाडोमा माथिको डाँडामा हिउँ पर्छ।",
         "यहाँ घले, गोङ्बा, नेगी, लोप्चन र थिङ परिवार पुस्तौँदेखि सँगै बस्छन्।",
       ],
       moments: [
         { label: "डाँडामा हिउँ", caption: "गाउँमाथिको डाँडा सेताम्मे हुन्छ।" },
-        { label: "हरिया गरा", caption: "बाली उम्रेपछि पूरै भिर हरियो देखिन्छ।" },
+        { label: "हरिया गरा", caption: "बाली उम्रेपछि सबै गरा हरिया देखिन्छन्।" },
         { label: "मकैबारी", caption: "घरको छेउछाउमै मकै हुर्किन्छ।" },
-        { label: "भिरका घर", caption: "घरबाट पारिका डाँडा देखिन्छन्।" },
+        { label: "गाउँका घर", caption: "घरबाट पारिका डाँडा देखिन्छन्।" },
       ],
       about: "गाउँबारे थप",
       photos: "थप तस्बिर",
@@ -151,7 +151,7 @@ export default bilingual({
       archive: "Old photos and papers",
       askTitle: "Questions to ask your grandparents",
       questions: [
-        "Since when has our family lived in Ghormu?",
+        "How did Ghormu get its name?",
         "What did the village have when you were small, and what didn't it have?",
         "How were Lhosar and weddings celebrated back then?",
         "Who taught you the Syabru songs and dances?",
