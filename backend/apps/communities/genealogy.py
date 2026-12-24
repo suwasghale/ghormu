@@ -216,7 +216,8 @@ class FamilyTree(AssignedCommunityMixin, generics.GenericAPIView):
             "community": slug,
             "as_of": timezone.now(),
             "sagun": SagunNotice.objects.filter(host__community=self.community)
-            .prefetch_related("invitations")
+            .select_related("ceremony")
+            .prefetch_related("invitations", "records", "ceremony__contribution_set")
             .order_by("-updated_at"),
             "contacts": HouseholdContact.objects.filter(
                 family__community=self.community

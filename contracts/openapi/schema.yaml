@@ -2833,6 +2833,90 @@ paths:
               schema:
                 $ref: '#/components/schemas/InvitationRecord'
           description: ''
+  /api/v1/communities/{slug}/tree/attendance/:
+    post:
+      operationId: communities_tree_attendance_create
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: '#/components/schemas/AttendanceFormRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              type: array
+              items:
+                $ref: '#/components/schemas/AttendanceFormRequest'
+          multipart/form-data:
+            schema:
+              type: array
+              items:
+                $ref: '#/components/schemas/AttendanceFormRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AttendanceRecord'
+          description: ''
+  /api/v1/communities/my/households/{link}/reply/:
+    post:
+      operationId: communities_my_households_reply_create
+      parameters:
+      - in: path
+        name: link
+        schema:
+          type: integer
+        required: true
+      tags:
+      - communities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttendanceFormRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AttendanceFormRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AttendanceFormRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberReply'
+          description: ''
   /api/v1/communities/{slug}/tree/sagun/:
     post:
       operationId: communities_tree_sagun_create
@@ -4550,6 +4634,10 @@ components:
     HouseholdSnapshot:
       type: object
       properties:
+        invitations:
+          type: array
+          items:
+            $ref: '#/components/schemas/MemberInvitation'
         assistance:
           type: array
           items:
@@ -4574,6 +4662,7 @@ components:
       - entries
       - family
       - id
+      - invitations
       - requests
     ProposalInputRequest:
       type: object
@@ -10723,6 +10812,154 @@ components:
       - id
       - state
       - wave
+    AttendanceRecord:
+      type: object
+      properties:
+        notice:
+          type: string
+          format: uuid
+          readOnly: true
+        invitation:
+          type: integer
+          readOnly: true
+          nullable: true
+        section:
+          type: string
+          readOnly: true
+        answer:
+          type: string
+          readOnly: true
+        representative:
+          type: string
+          readOnly: true
+        checks:
+          type: array
+          items:
+            type: string
+          readOnly: true
+        revision:
+          type: integer
+          readOnly: true
+        submission_id:
+          type: string
+          format: uuid
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_by:
+          type: string
+          format: uuid
+          description: Unique identifier for the user.
+          readOnly: true
+      required:
+      - answer
+      - checks
+      - invitation
+      - notice
+      - representative
+      - revision
+      - section
+      - submission_id
+      - updated_at
+      - updated_by
+    AttendanceFormRequest:
+      type: object
+      properties:
+        owner:
+          type: string
+          format: uuid
+        notice:
+          type: string
+          format: uuid
+        invitation:
+          type: integer
+          minimum: 1
+          nullable: true
+        section:
+          type: string
+          minLength: 1
+        answer:
+          type: string
+          default: ''
+        representative:
+          type: string
+          default: ''
+          maxLength: 120
+        checks:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          maxItems: 5
+        revision:
+          type: integer
+          minimum: 0
+        submission_id:
+          type: string
+          format: uuid
+      required:
+      - invitation
+      - notice
+      - owner
+      - revision
+      - section
+      - submission_id
+    MemberInvitation:
+      type: object
+      properties:
+        id:
+          type: integer
+        notice:
+          type: string
+          format: uuid
+        host:
+          $ref: '#/components/schemas/HouseholdLabel'
+        recipient:
+          type: string
+        kind:
+          type: string
+        venue:
+          type: string
+        starts_at:
+          type: string
+          format: time
+        day:
+          type: string
+          readOnly: true
+        reply:
+          allOf:
+          - $ref: '#/components/schemas/MemberReply'
+          nullable: true
+          readOnly: true
+      required:
+      - day
+      - host
+      - id
+      - kind
+      - notice
+      - recipient
+      - reply
+      - starts_at
+      - venue
+    MemberReply:
+      type: object
+      properties:
+        answer:
+          type: string
+        representative:
+          type: string
+        revision:
+          type: integer
+        submission_id:
+          type: string
+          format: uuid
+      required:
+      - answer
+      - representative
+      - revision
+      - submission_id
     SagunFormRequest:
       type: object
       properties:
@@ -10846,6 +11083,19 @@ components:
           items:
             $ref: '#/components/schemas/InvitationRecord'
           readOnly: true
+        records:
+          type: array
+          items:
+            $ref: '#/components/schemas/AttendanceRecord'
+          readOnly: true
+        contributed:
+          type: array
+          items:
+            type: integer
+          readOnly: true
+        closed:
+          type: boolean
+          readOnly: true
         revision:
           type: integer
           readOnly: true
@@ -10864,6 +11114,8 @@ components:
           readOnly: true
       required:
       - ceremony
+      - closed
+      - contributed
       - date
       - host
       - id
@@ -10875,6 +11127,7 @@ components:
       - receiver_label
       - receiving_family
       - recipient
+      - records
       - revision
       - starts_at
       - submission_id

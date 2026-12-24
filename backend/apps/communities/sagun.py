@@ -8,6 +8,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
 from .api import AssignedCommunityMixin
+from .attendance import AttendanceRecord
 from .invitations import InvitationRecord, schedule_invitations
 from .models import Ceremony, Community, Family, FamilyPerson, SagunNotice
 
@@ -17,6 +18,18 @@ PRIVATE = {"Cache-Control": "private, no-store"}
 
 class SagunRecord(serializers.ModelSerializer):
     kind = serializers.CharField(read_only=True)
+    records = AttendanceRecord(many=True, read_only=True)
+    contributed = serializers.SerializerMethodField()
+    closed = serializers.SerializerMethodField()
+
+    def get_contributed(self, obj) -> list[int]:
+        if not obj.ceremony_id:
+            return []
+        return [c.family_id for c in obj.ceremony.contribution_set.all()]
+
+    def get_closed(self, obj) -> bool:
+        return bool(obj.ceremony_id and obj.ceremony.finalized_at)
+
     invitations = InvitationRecord(many=True, read_only=True)
 
     class Meta:
@@ -30,6 +43,9 @@ class SagunRecord(serializers.ModelSerializer):
             "receiver_label",
             "ceremony",
             "invitations",
+            "records",
+            "contributed",
+            "closed",
             "revision",
             "submission_id",
             "updated_at",

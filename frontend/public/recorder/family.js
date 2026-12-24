@@ -12,6 +12,7 @@ const status = message => { el("status").textContent = message }
 const kinds = { marriage: t("विवाह", "Marriage"), chhewar: t("छेवर", "Chhewar"), gufa_basne: t("गुफा बस्ने", "Gufa Basne"), other: t("अन्य", "Other") }
 const decisions = { pending: t("समीक्षामा", "Pending review"), approved: t("स्वीकृत", "Approved"), declined: t("अस्वीकृत", "Declined") }
 const labels = {
+  inviteLabel:t("निमन्त्रणा","Invitations"),
   title: t("मेरो परिवारको पासबुक","My household passbook"),
   historyLabel: t("समारोह योगदान","Ceremony history"),
   aidLabel: t("प्राप्त सहायता","Assistance received"),
@@ -26,7 +27,7 @@ const labels = {
   givenLabel: t("दिएको जम्मा", "Total given"), receivedLabel: t("पाएको जम्मा", "Total received"),
   saveLabel: t("अफलाइन हेर्न राख्नुहोस्", "Save for offline use"),
   newLabel: t("नयाँ गोप्य वाक्यांश (कम्तीमा १० अक्षर)", "New passphrase (at least 10 characters)"),
-  warning: t("निजी उपकरणमा मात्र राख्नुहोस्। सबै जोडिएका घरको योगदान, प्राप्त सहायता र सच्याउने अनुरोध सुरक्षित हुन्छन्। पहुँच हटेपछि पनि अद्यावधिक नगरेसम्म हेर्न मिल्छ।","Use a private device. This saves contributions, assistance receipts and correction requests for all linked households. Offline copies remain readable until refreshed after access ends."),
+  warning: t("निजी उपकरणमा मात्र राख्नुहोस्। सबै जोडिएका घरको योगदान, प्राप्त सहायता र सच्याउने अनुरोध सुरक्षित हुन्छन्। पहुँच हटेपछि पनि अद्यावधिक नगरेसम्म हेर्न मिल्छ।","Use a private device. This saves invitations, contributions, assistance receipts and correction requests for all linked households. Offline copies remain readable until refreshed after access ends."),
   store: t("सुरक्षित गर्नुहोस्", "Save encrypted copy"), remove: t("फोनबाट हटाउनुहोस्", "Remove saved copy"),
 }
 document.documentElement.lang = t("ne","en")
@@ -82,7 +83,7 @@ function assistance(account) {
 function corrections(account) {
   const area=el("requests")
   area.replaceChildren()
-  const local=queued().filter(q=>q.link===account.id)
+  const local=queued().filter(q=>!q.invitation && q.link===account.id)
   for (const request of [...local,...account.requests]) {
     const entry=account.entries.find(r=>r.id===request.contribution)
     const item=add(area,"article","")
@@ -160,8 +161,64 @@ function proposal(article, account, row) {
     })
   }
 }
+function invitations(account) {
+  const panel=el("invites")
+  panel.replaceChildren()
+  const local=queued().filter(q=>q.link===account.id && q.invitation)
+  el("inviteLabel").textContent=labels.inviteLabel+(local.length?" ("+local.length+")":"")
+  const options={acknowledged:t("निमन्त्रणा पाएँ","Acknowledged"),attending:t("आउने","Attending"),absent:t("आउन नसक्ने","Absent"),undecided:t("अनिश्चित","Undecided")}
+  for(const q of local) {
+    const row=add(panel,"article","")
+    add(row,"p",[q.title,options[q.answer],q.representative,q.blocked?t("जवाफ परिवर्तन भयो वा समारोह बन्द भयो।","Reply changed or ceremony closed."):waiting].filter(Boolean).join(" · "))
+    add(row,"button",t("स्थानीय जवाफ हटाउनुहोस्","Discard local reply")).onclick=()=>run(async()=>{
+      if(!confirm(t("यो फोनको जवाफ हटाउने?","Discard this device reply?"))) return
+      await persist({...data,queue:queued().filter(item=>item.submission_id!==q.submission_id)})
+      show()
+      status("")
+    })
+  }
+  for(const i of account.invitations??[]) {
+    const row=add(panel,"article","")
+    const title=i.recipient+" · "+kinds[i.kind]+" · "+i.day
+    add(row,"strong",title)
+    add(row,"p",[name(i.host),i.venue,i.starts_at.slice(0,5)+" NPT"].join(" · "))
+    if(i.reply) add(row,"p",[t("जवाफ","Reply"),options[i.reply.answer],i.reply.representative].filter(Boolean).join(" · "))
+    if(local.some(q=>q.invitation===i.id)) continue
+    const form=add(row,"form","")
+    const answer=add(add(form,"label",t("निमन्त्रणाको जवाफ","Invitation reply")),"select","")
+    for(const [key,text] of Object.entries(options)) answer.add(new Option(text,key))
+    answer.value=i.reply?.answer??"acknowledged"
+    const person=add(add(form,"label",t("आउने प्रतिनिधि","Expected representative")),"input","")
+    person.maxLength=120
+    person.value=i.reply?.representative??""
+    answer.onchange=()=>{person.parentElement.hidden=answer.value!=="attending"}
+    answer.onchange()
+    add(form,"button",t("जवाफ सेभ गर्नुहोस्","Save reply")).type="submit"
+    form.onsubmit=e=>{
+      e.preventDefault()
+      run(async()=>{
+        const edit={owner:data.owner,notice:i.notice,invitation:i.id,submission_id:crypto.randomUUID(),
+          section:"reply",revision:i.reply?.revision??0,answer:answer.value,representative:answer.value==="attending"?person.value.trim():""}
+        if(key) {
+          await persist({...data,queue:[...queued(),{...edit,link:account.id,title}]})
+          show()
+          status(waiting)
+          if(navigator.onLine) await refresh()
+        } else {
+          if(await identity()!==data.owner) throw Error()
+          i.reply=await api(base+"/"+account.id+"/reply",edit)
+          render()
+          status(t("जवाफ सेभ भयो।","Reply saved."))
+        }
+      })
+    }
+  }
+  if(!panel.children.length) add(panel,"p",t("आगामी निमन्त्रणा छैन।","No upcoming invitations."))
+}
+
 function render() {
   const account = household()
+  invitations(account)
   assistance(account)
   corrections(account)
   const query = el("find").value.trim().toLowerCase()
@@ -213,6 +270,7 @@ function show() {
     el("entries").replaceChildren()
     el("requests").replaceChildren()
     el("assistance").replaceChildren()
+    el("invites").replaceChildren()
     panel("history")
     el("house").replaceChildren()
     el("peer").replaceChildren()
@@ -253,6 +311,10 @@ async function refresh() {
   const byLink = new Map(latest.households.map(h=>[h.id,h]))
   latest.queue = queued().filter(item => {
     const account = byLink.get(item.link)
+    if(item.invitation) {
+      const invite=account?.invitations?.find(i=>i.id===item.invitation)
+      return account && invite?.reply?.submission_id!==item.submission_id
+    }
     return account && !account.requests.some(r=>r.submission_id===item.submission_id)
   })
   await persist(latest)
@@ -260,6 +322,22 @@ async function refresh() {
   if (!latest.queue.length) return status("")
   for (const item of latest.queue) {
     const account=byLink.get(item.link)
+    if(item.invitation) {
+      const invite=account.invitations?.find(i=>i.id===item.invitation)
+      if(!invite || (invite.reply?.revision??0)!==item.revision){
+        item.blocked=true
+        continue
+      }
+      try {
+        const {owner,notice,invitation,submission_id,section,revision,answer,representative}=item
+        invite.reply=await api(base+"/"+item.link+"/reply",{owner,notice,invitation,submission_id,section,revision,answer,representative})
+        data.queue=data.queue.filter(q=>q.submission_id!==item.submission_id)
+      } catch(error) {
+        if(error.status===400 || error.status===404) item.blocked=true
+        else break
+      }
+      continue
+    }
     const row=account.entries.find(r=>r.id===item.contribution)
     if (!row || row.ceremony.closed || row.revision!==item.expected_revision ||
         account.requests.some(r=>r.contribution===item.contribution && r.decision==="pending")) {
@@ -278,6 +356,7 @@ async function refresh() {
   }
   await persist(data)
   show()
+  if(queued().some(q=>q.invitation && q.blocked)) return status(t("निमन्त्रणा जाँच्नुहोस्।","Review the pending invitation reply."))
   status(queued().some(q=>q.blocked) ? conflict : queued().length ? waiting : "")
 }
 async function run(task) {

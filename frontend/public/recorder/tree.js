@@ -1,3 +1,4 @@
+import { attendance, recordKey, currentRecord } from "./attendance.js"
 import { sagunRegister } from "./sagun.js"
 import { contactRegister } from "./contacts.js"
 import { derive, session } from "./device.js"
@@ -98,6 +99,10 @@ async function refresh() {
   if (await identity()!==data.owner) throw Object.assign(Error(),{status:403})
   const next=await snapshot(data.owner)
   const known=new Set(next.people.map(p=>p.id))
+  next.attendanceQueue=(data.attendanceQueue??[]).filter(edit=>{
+    const record=currentRecord(next,edit)
+    return record?.submission_id!==edit.submission_id || record.updated_by!==next.owner
+  })
   next.contactQueue=(data.contactQueue??[]).filter(edit=>
     !next.contacts?.some(c=>c.family===edit.family && c.submission_id===edit.submission_id))
   next.queue=data.queue.filter(p=>!known.has(p.id))
@@ -123,6 +128,11 @@ async function refresh() {
 async function sync() {
   const token=data.pending?.registration && data.pending.request.submission_id
   await refresh()
+  if(data.attendanceQueue.length) {
+    const edits=data.attendanceQueue.filter(edit=>(currentRecord(data,edit)?.revision??0)===edit.revision)
+    for(let i=0;i<edits.length;i+=60) await api(path+"/attendance",edits.slice(i,i+60))
+    await refresh()
+  }
   if (data.contactQueue.length) {
     for(const edit of data.contactQueue){
       const current=data.contacts?.find(c=>c.family===edit.family)
@@ -162,6 +172,7 @@ async function sync() {
     }
     await refresh()
   }
+  if(data.attendanceQueue?.length) return status(t("उपस्थितिका बाँकी परिवर्तन जाँच्नुहोस्।","Review pending attendance changes."))
   if(data.contactQueue?.length) return status(t("सिङ्क बाँकी सम्पर्क जाँच्नुहोस्।","Review pending contacts. Check for changes or invalid details."))
   const saved=token && data.families.find(f=>f.registration_id===token)
   status(saved ? saved.code+" · "+saved.representative : t("अद्यावधिक भयो।","Up to date."))
@@ -752,13 +763,13 @@ function render() {
     return sync()
   })
   button(controls,t("बन्द गर्नुहोस्","Lock"),()=>location.reload())
-  const contactCount=data.contactQueue?.length??0
+  const queuedCount=(data.contactQueue?.length??0)+(data.attendanceQueue?.length??0)
   if (key) button(controls,t("स्थानीय प्रति हटाउनुहोस्","Remove saved copy"),async ()=>{
-    if (contactCount || data.pending || data.queue.length || !confirm(t("उपकरणबाट हटाउने?","Remove this device copy?"))) return status("")
+    if (queuedCount || data.pending || data.queue.length || !confirm(t("उपकरणबाट हटाउने?","Remove this device copy?"))) return status("")
     await archive("remove",key,null,slot)
     location.reload()
-  }).disabled=!!contactCount || !!data.queue.length || !!data.pending
-  add(overview,"small",t("अन्तिम अद्यावधिक","Last refresh")+" · "+when(data.as_of)+" · "+waiting+" "+(contactCount+data.queue.length+Number(!!data.pending)))
+  }).disabled=!!queuedCount || !!data.queue.length || !!data.pending
+  add(overview,"small",t("अन्तिम अद्यावधिक","Last refresh")+" · "+when(data.as_of)+" · "+waiting+" "+(queuedCount+data.queue.length+Number(!!data.pending)))
   if (data.pending) {
     add(overview,"p",[data.pending.summary,data.pending.request.reason].filter(Boolean).join(" · "))
     button(overview,t("स्थानीय अनुरोध हटाउनुहोस्","Discard pending household change"),async()=>{
@@ -780,6 +791,20 @@ function render() {
     }).disabled=used
     if (used) add(item,"small",t("पहिले सम्बन्धित दर्ता पठाउनुहोस्।","Another queued person depends on this record."))
   }
+  if(data.sagun) attendance(overview,data,{
+    t,add,button,field,choice,submit,status,dirty:()=>{dirty=true},
+    change:async(edit,discard=false)=>{
+      const queue=(data.attendanceQueue??[]).filter(q=>recordKey(q)!==recordKey(edit))
+      if(!discard) {
+        if(!key && !navigator.onLine) return status(t("पहिले अफलाइन सुविधा खोल्नुहोस्।","Enable offline storage first."))
+        queue.push(edit)
+      }
+      await save({...data,attendanceQueue:queue})
+      render()
+      if(navigator.onLine && !discard) await sync()
+      else status(queue.length?waiting:"")
+    }
+  })
   const localDraft=data.pending?.sagun && !data.pending.attempted && !data.pending.request.confirm
     ? data.pending.request : null
   if(data.sagun) sagunRegister(overview,data,{

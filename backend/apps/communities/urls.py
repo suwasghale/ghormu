@@ -2,6 +2,7 @@ from django.urls import path
 
 from . import (
     api,
+    attendance,
     audit,
     branches,
     contacts,
@@ -15,6 +16,8 @@ from . import (
 )
 
 urlpatterns = [
+    path("<slug:slug>/tree/attendance/", attendance.Attendance.as_view()),
+    path("my/households/<int:link>/reply/", households.Reply.as_view()),
     path("<slug:slug>/tree/contacted/", invitations.Contacted.as_view()),
     path("<slug:slug>/tree/sagun/", sagun.SagunUpdate.as_view()),
     path("<slug:slug>/tree/contacts/", contacts.ContactUpdate.as_view()),

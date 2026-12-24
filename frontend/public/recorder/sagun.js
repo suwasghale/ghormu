@@ -20,7 +20,7 @@ function parts(iso) {
   const month = starts[year].findLastIndex(start => start <= stamp)
   return {year, month, day: (stamp - starts[year][month]) / dayMs + 1}
 }
-function display(iso) {
+export function display(iso) {
   const bs = parts(iso)
   return bs ? digits(bs.day)+" "+months[bs.month]+" "+digits(bs.year)+" ("+iso+")" : iso
 }

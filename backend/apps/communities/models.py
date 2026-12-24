@@ -761,3 +761,35 @@ class CeremonyInvitation(models.Model):
 
     def __str__(self):
         return f"{self.notice_id} · {self.family_id}"
+
+
+class CeremonyRecord(models.Model):
+    notice = models.ForeignKey(
+        SagunNotice, related_name="records", on_delete=models.PROTECT
+    )
+    invitation = models.ForeignKey(
+        CeremonyInvitation, null=True, on_delete=models.PROTECT, related_name="records"
+    )
+    section = models.CharField(max_length=12)
+    answer = models.CharField(max_length=16, blank=True)
+    representative = models.CharField(max_length=120, blank=True)
+    checks = models.JSONField(default=list)
+    revision = models.PositiveIntegerField()
+    submission_id = models.UUIDField()
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["invitation", "section"], name="one_ceremony_record_per_section"
+            ),
+            models.UniqueConstraint(
+                fields=["notice"],
+                condition=models.Q(invitation__isnull=True),
+                name="one_ceremony_checklist",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.notice_id} · {self.section} · {self.invitation_id}"

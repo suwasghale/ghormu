@@ -472,6 +472,30 @@ Verify receipt directly before following up. For phone, missing contacts,
 failed or uncertain sends, use Mark contacted after reaching the family.
 This action can be queued offline in the encrypted tree.
 
+## Ceremony preparation and attendance (5.10)
+
+Apply communities migration 0020. Select a ceremony in the admin register
+and open Preparation and attendance. The roster uses its confirmed sagun
+invitation list. Earlier ceremonies without invitations have no roster.
+Each invitation counts as one household. An acknowledgement or undecided
+reply does not increase expected attendance. A named representative still
+counts once. Mark present uses the representative shown on the button.
+Use Reply or representative to record a different attendee or an absence.
+
+Verified linked households can open Invitations in the passbook once their
+invitation is due or marked contacted. They can acknowledge or change their
+own reply until the ceremony starts. Admins can record telephone replies,
+actual attendance and checklist completion until handover is finalized.
+Attendance grants no handover authority. Area totals use the latest saved
+residence. Contribution comparisons use the last synced ledger and never
+create or modify a payment.
+
+Before leaving coverage, enable encrypted storage and sync the official
+ceremony on each phone. Saved replies and check-ins survive a restart.
+Unlock and sync before finalizing handover. A conflict preserves the device
+edit for comparison while totals use the server version. Review both values,
+discard the local edit, then re-enter the intended change if needed.
+
 ## Buses and jeeps
 
 Open /ne/explore/transport or /en/explore/transport. In Django admin, add one Transport service per departure and direction. Enter the other endpoint, boarding point, operating days and operator. Use Nepal time and the one-way fare per seat in NPR. Leave the time or fare blank if unconfirmed. Keep private numbers out of public text. Confirm permission again on each save to display a phone number.

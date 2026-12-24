@@ -10,6 +10,7 @@ from apps.communities.invitations import starts
 from apps.communities.models import (
     CeremonyInvitation,
     Community,
+    Contribution,
     Family,
     FamilyPerson,
     HouseholdContact,
@@ -193,3 +194,97 @@ def test_no_console_disclosure(setup, settings):
         send.assert_not_called()
     row.refresh_from_db()
     assert row.state == "manual"
+
+
+def test_attendance_batch_conflict_and_checklist(setup, api_client, user, other_user):
+    _, submit, contact = setup
+    notice = submit()
+    first, second = notice.invitations.order_by("wave")
+    url = tree + "attendance/"
+
+    def change(invite, section, answer, **kw):
+        return {
+            "notice": str(notice.pk),
+            "owner": str(user.pk),
+            "invitation": invite,
+            "section": section,
+            "answer": answer,
+            "revision": 0,
+            "submission_id": str(uuid4()),
+            **kw,
+        }
+
+    def send(*rows):
+        return api_client.post(url, list(rows), format="json")
+
+    response = change(first.pk, "reply", "attending", representative="Expected")
+    arrival = change(first.pk, "visit", "present", representative="Actual")
+    plan = change(None, "checklist", "", checks=["venue", "handover"])
+    saved = send(response, arrival, plan)
+    assert len(saved.data) == 3 and "no-store" in saved["Cache-Control"]
+    assert send(response, arrival, plan).data == saved.data
+    conflict = change(first.pk, "visit", "absent")
+    other = change(second.pk, "visit", "absent")
+    assert [r["invitation"] for r in send(conflict, other).data] == [second.pk]
+    assert send(change(None, "checklist", "", checks=["bad"])).status_code == 400
+    assert (
+        send(change(first.pk, "visit", "absent", representative="Invalid")).status_code
+        == 400
+    )
+    assert send(change(999999, "reply", "absent")).data == []
+    Contribution.objects.create(
+        ceremony=notice.ceremony,
+        family=contact.family,
+        recorded_by=user,
+        contributor="Helper",
+        amount=100,
+    )
+    snapshot = api_client.get(tree).json()["sagun"][0]
+    assert snapshot["contributed"] == [first.family_id]
+    assert len(snapshot["records"]) == 4
+    notice.ceremony.finalized_at = timezone.now()
+    notice.ceremony.save()
+    assert send({**conflict, "revision": 1}).data == []
+    api_client.force_authenticate(other_user)
+    assert send(response).status_code == 404
+
+
+def test_household_can_only_reply_for_own_invitation(
+    setup, api_client, user, other_user
+):
+    _, submit, contact = setup
+    notice = submit()
+    first, second = notice.invitations.order_by("wave")
+    grant = api_client.post(
+        "/api/v1/communities/ghale/accounts/",
+        {"family": contact.family_id, "email": other_user.email},
+    )
+    link = grant.data["id"]
+    api_client.force_authenticate(other_user)
+    mine = "/api/v1/communities/my/households/"
+
+    def reply(**kw):
+        data = {
+            "owner": str(other_user.pk),
+            "invitation": first.pk,
+            "notice": str(notice.pk),
+            "section": "reply",
+            "answer": "attending",
+            "representative": "Helper",
+            "revision": 0,
+            "submission_id": str(uuid4()),
+        }
+        return api_client.post(f"{mine}{link}/reply/", {**data, **kw}, format="json")
+
+    assert reply(invitation=second.pk).status_code == 400
+    assert reply(section="visit", answer="present").status_code == 403
+    assert reply().status_code == 200
+    assert reply().status_code == 400
+    snapshot = api_client.get(mine).json()["households"][0]["invitations"]
+    assert len(snapshot) == 1 and snapshot[0]["reply"]["representative"] == "Helper"
+    assert "updated_by" not in snapshot[0]["reply"]
+    assert reply(revision=1, answer="undecided", representative="").status_code == 200
+    api_client.force_authenticate(user)
+    api_client.post(f"/api/v1/communities/ghale/accounts/{link}/revoke/")
+    api_client.force_authenticate(other_user)
+    assert reply(revision=2).status_code == 404

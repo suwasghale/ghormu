@@ -6,15 +6,19 @@ from django.db import transaction
 from django.db.models import F, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import extend_schema, extend_schema_field
 from rest_framework import generics, serializers
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from .api import AssignedCommunityMixin
+from .attendance import AttendanceForm, record, visible
 from .audit import apply_change
+from .calendar_bs import nepali_date
+from .invitations import NEPAL, starts
 from .models import (
     Ceremony,
+    CeremonyInvitation,
     Contribution,
     Family,
     FamilyAccess,
@@ -81,7 +85,35 @@ class AssistanceReceipt(serializers.ModelSerializer):
         fields = ("reference", "date", "amount", "reversed_on")
 
 
+class MemberReply(serializers.Serializer):
+    answer = serializers.CharField()
+    representative = serializers.CharField()
+    revision = serializers.IntegerField()
+    submission_id = serializers.UUIDField()
+
+
+class MemberInvitation(serializers.Serializer):
+    id = serializers.IntegerField()
+    notice = serializers.UUIDField(source="notice_id")
+    host = HouseholdLabel(source="notice.host")
+    recipient = serializers.CharField(source="notice.recipient")
+    kind = serializers.CharField(source="notice.kind")
+    venue = serializers.CharField(source="notice.venue")
+    starts_at = serializers.TimeField(source="notice.starts_at")
+    day = serializers.SerializerMethodField()
+    reply = serializers.SerializerMethodField()
+
+    def get_day(self, obj) -> str:
+        return nepali_date(obj.notice.date)
+
+    @extend_schema_field(MemberReply(allow_null=True))
+    def get_reply(self, obj):
+        row = next((r for r in obj.records.all() if r.section == "reply"), None)
+        return MemberReply(row).data if row else None
+
+
 class HouseholdSnapshot(serializers.Serializer):
+    invitations = MemberInvitation(many=True)
     assistance = AssistanceReceipt(many=True)
     id = serializers.IntegerField()
     community = serializers.CharField(source="family.community.slug")
@@ -132,6 +164,24 @@ class MyHouseholds(generics.GenericAPIView):
         for payment in payments:
             receipts.setdefault(payment.household_id, []).append(payment)
         for link in accounts:
+            invitations = (
+                CeremonyInvitation.objects.filter(
+                    family=link.family,
+                    notice__host__community_id=link.family.community_id,
+                    notice__ceremony__isnull=False,
+                    notice__ceremony__finalized_at=None,
+                    notice__date__gte=timezone.localdate(timezone=NEPAL),
+                )
+                .exclude(state="closed")
+                .select_related("notice__host")
+                .prefetch_related("records")
+                .order_by("notice__date", "notice__starts_at")
+            )
+            link.invitations = [
+                i
+                for i in invitations
+                if visible(i) and starts(i.notice) > timezone.now()
+            ]
             link.assistance = receipts.get(link.family_id, [])
             link.entries = (
                 visible_entries(link.family)
@@ -148,6 +198,23 @@ class MyHouseholds(generics.GenericAPIView):
                 }
             )
         )
+
+
+class Reply(generics.GenericAPIView):
+    serializer_class = AttendanceForm
+
+    @extend_schema(responses=MemberReply)
+    @transaction.atomic
+    def post(self, request, link):
+        access = get_object_or_404(
+            memberships(request.user).select_for_update(), pk=link
+        )
+        form = self.get_serializer(data=request.data)
+        form.is_valid(raise_exception=True)
+        row = record(
+            form.validated_data, request.user, access.family.community, access.family
+        )
+        return private(MemberReply(row))
 
 
 class SubmitProposal(generics.GenericAPIView):

@@ -248,6 +248,9 @@ function Register({ community, t }: { community: Community; t: Translate }) {
       {list.length > 0 ? <a className="inline-block py-3 underline" href={`/recorder/tree.html?community=${encodeURIComponent(community.slug)}&lang=${t("ne","en")}#sagun`}>
         {t("समारोहको सूचना र सगुन दर्ता", "Ceremony notices and sagun")}
       </a> : <p>{t("पहिले आयोजक परिवार दर्ता गर्नुहोस्।", "Register the host family first.")}</p>}
+      {ceremony && <a className="block py-3 underline" href={`/recorder/tree.html?community=${encodeURIComponent(community.slug)}&lang=${t("ne","en")}&event=${ceremony.id}#attendance`}>
+        {t("समारोहको तयारी र उपस्थिति","Preparation and attendance")}
+      </a>}
       {ceremony && <label className="block">{t("समारोह खोल्नुहोस्", "Open ceremony")}<select className={input} value={ceremony.id} onChange={e => setSelected(e.target.value)}>
         {ceremonies.data.map(c => <option key={c.id} value={c.id}>{c.date} · {kindNames(t)[c.kind]} · {c.recipient}</option>)}
       </select></label>}

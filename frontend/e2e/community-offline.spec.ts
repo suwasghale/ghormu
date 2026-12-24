@@ -5,7 +5,7 @@ import path from "node:path"
 import type { AddressInfo } from "node:net"
 
 function isAsset(url: string) {
-  return /^\/recorder\/(tree\.html|tree\.js|contacts\.js|sagun\.js|bs-months\.js|welfare\.html|welfare\.js|treasury\.html|treasury\.js|meetings\.html|meetings\.js|issues\.js|issues\.html|family\.html|family\.js|family\.webmanifest|device\.js|index\.html|worker\.js|recorder\.js|history\.js|corrections\.js|exports\.js|workbook\.js|manifest\.webmanifest)$/.test(url) ||
+  return /^\/recorder\/(tree\.html|tree\.js|contacts\.js|sagun\.js|attendance\.js|bs-months\.js|welfare\.html|welfare\.js|treasury\.html|treasury\.js|meetings\.html|meetings\.js|issues\.js|issues\.html|family\.html|family\.js|family\.webmanifest|device\.js|index\.html|worker\.js|recorder\.js|history\.js|corrections\.js|exports\.js|workbook\.js|manifest\.webmanifest)$/.test(url) ||
     /^\/icons\/web-app-manifest-(192x192|512x512)\.png$/.test(url)
 }
 
@@ -261,7 +261,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v19")
+      const cache = await caches.open("ceremony-recorder-shell-v20")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")
@@ -367,6 +367,7 @@ test("household history stays private offline and refreshes access on reconnect"
   const row = { id: 99, family, ceremony, contributor: "Original", amount: "135.75", revision: 0 }
   const entries = [row, { ...row, id: 101, amount:"5.00", ceremony:{ ...ceremony, id:13, date:"2024-02-02", host:{ ...peer,id:8,code:"GH008" } } }, { ...row, id: 100, family: peer, amount: "200.50", ceremony: { ...ceremony, id: 12, host: family, date: "2025-12-20", closed: true } }]
   let revoked = false
+  let response:Record<string,unknown>|null=null
   const requests: unknown[] = []
   const server = createServer(async (req, res) => {
     const url = new URL(req.url!, "http://localhost").pathname
@@ -379,10 +380,17 @@ test("household history stays private offline and refreshes access on reconnect"
     const json = (value: unknown) => res.end(JSON.stringify(value))
     if (url.endsWith("/auth/me")) return json({ data: { id: owner } })
     if (url.endsWith("/my/households")) return json({ owner, as_of: new Date().toISOString(),
-      households: revoked ? [] : [{ id: 3, community: "ghale", family, entries, requests, assistance: [
+      households: revoked ? [] : [{ id: 3, community: "ghale", family, entries, requests,
+        invitations:[{id:55,notice:owner,host:peer,kind:"marriage",recipient:"Guest",venue:"Hall",starts_at:"10:30",day:"२ माघ २०८३",reply:response}], assistance: [
         { date:"2026-11-08", amount:"123.45", reference:"AID-CONFIRMED", reversed_on:null },
         { date:"2026-11-10", amount:"50.00", reference:"AID-REVERSED", reversed_on:"2026-11-12" },
       ] }] })
+    if(url.endsWith("/my/households/3/reply")){
+      const chunks=[]
+      for await(const chunk of req)chunks.push(chunk)
+      response={...JSON.parse(Buffer.concat(chunks).toString()),revision:1}
+      return json(response)
+    }
     if (/\/my\/households\/3\/entries\/(99|101)\/requests$/.test(url)) {
       const chunks = []
       for await (const chunk of req) chunks.push(chunk)
@@ -430,6 +438,11 @@ test("household history stays private offline and refreshes access on reconnect"
     await expect(page.locator("#gh-receipt")).toContainText("ghale-11-5")
     await page.keyboard.press("Escape")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
+    await page.locator("#inviteLabel").click()
+    await page.getByLabel("Invitation reply").selectOption("attending")
+    await page.getByLabel("Expected representative").fill("Delegate")
+    await page.getByText("Save reply").click()
+    await expect(page.locator("#invites")).toContainText("Pending sync")
     await page.getByText("Assistance received", {exact:true}).click()
     await expect(page.locator("#assistance h2")).toContainText("123.45")
     await expect(page.locator("#assistance")).toContainText("Reversed on · 2026-11-12")
@@ -449,6 +462,7 @@ test("household history stays private offline and refreshes access on reconnect"
     expect(requests).toHaveLength(1)
     await context.setOffline(false)
     await expect.poll(()=>requests.length).toBe(2)
+    expect(response).toMatchObject({answer:"attending",representative:"Delegate"})
     await page.locator("#sync").click()
     await expect(page.locator("#requests")).not.toContainText("Pending sync")
     expect(requests).toHaveLength(2)
@@ -456,6 +470,7 @@ test("household history stays private offline and refreshes access on reconnect"
     await page.locator("#sync").click()
     await expect(page.locator("#status")).toContainText("Ask your community administrator")
     await expect(page.locator("#assistance")).toBeEmpty()
+    await expect(page.locator("#invites")).toBeEmpty()
     await page.reload()
     await expect(page.locator("#view")).toBeVisible()
     await expect(page.locator("#unlock")).toBeHidden()
@@ -1044,6 +1059,7 @@ test("sagun draft survives offline restart and confirmation opens one ceremony",
   const owner="3dc7111a-c023-4bb9-a74a-ce75d85cf5d9"
   const families=[{id:1,code:"GH001",representative:"House A"},{id:2,code:"GH002",representative:"House B"}]
   const sagun:Record<string,unknown>[]=[]
+  const records:Array<Record<string,unknown>>=[]
   const followup={id:7,family:2,wave:3,state:"manual",attempts:0,due_at:"2027-01-15T01:00:00Z"}
   let writes=0
   const server=createServer(async(req,res)=>{
@@ -1058,6 +1074,13 @@ test("sagun draft survives offline restart and confirmation opens one ceremony",
     if(url==="/api/proxy/communities/ghale/tree")return json({
       owner,community:"ghale",as_of:new Date().toISOString(),people:[{id:owner,name:"Receiver",family:2,role:"main",participation:"independent",parents:[],partners:[],children:[]}],sagun,contacts:[],residences:[],families
     })
+    if(url==="/api/proxy/communities/ghale/tree/attendance"){
+      const chunks=[]
+      for await(const chunk of req) chunks.push(chunk)
+      const edits=JSON.parse(Buffer.concat(chunks).toString())
+      for(const edit of edits) records.push({...edit,revision:1,updated_by:owner})
+      return json(records)
+    }
     if(url==="/api/proxy/communities/ghale/tree/contacted"){
       followup.state="done"
       return json(followup)
@@ -1067,7 +1090,7 @@ test("sagun draft survives offline restart and confirmation opens one ceremony",
     for await(const chunk of req)chunks.push(chunk)
     const body=JSON.parse(Buffer.concat(chunks).toString())
     writes++
-    sagun.splice(0,1,{...body,revision:writes,ceremony:body.confirm?42:null,invitations:body.confirm?[followup]:[],receiver_label:"GH002 · Receiver"})
+    sagun.splice(0,1,{...body,revision:writes,ceremony:body.confirm?42:null,contributed:[],records,invitations:body.confirm?[followup]:[],receiver_label:"GH002 · Receiver"})
     return json(sagun.at(-1))
   })
   await new Promise<void>(resolve=>server.listen(0,"127.0.0.1",resolve))
@@ -1128,6 +1151,29 @@ test("sagun draft survives offline restart and confirmation opens one ceremony",
     await expect(page.getByRole("status")).toHaveText("Up to date.")
     await box.getByText(/Official · GH001/).click()
     await expect(box.getByText("Contacted 1",{exact:true})).toBeVisible()
+    const roster=page.locator("#attendance")
+    await roster.getByText("Preparation and attendance",{exact:true}).click()
+    await context.setOffline(true)
+    await roster.getByText(/Preparation checklist/).click()
+    await roster.getByLabel("Venue ready").check()
+    await roster.getByText("Save checklist").click()
+    await expect(roster.getByText(/Preparation checklist/)).toContainText("1/5")
+    await roster.getByText("Reply or representative").click()
+    await roster.getByLabel("Actual attendance").selectOption("present")
+    await roster.getByLabel("Attending representative").fill("Delegate")
+    await roster.getByText("Save attendance").click()
+    await expect(roster).toContainText("Present · Delegate")
+    await page.reload()
+    await page.getByLabel("Device passphrase").fill("sagun test device")
+    await page.getByText("Unlock").click()
+    await expect(roster).toContainText("Present · Delegate")
+    await roster.getByLabel("Show households").selectOption("unpaid")
+    await expect(roster).toContainText("1 / 1")
+    expect(await page.evaluate(()=>document.body.scrollWidth<=innerWidth)).toBe(true)
+    await context.setOffline(false)
+    await expect(page.getByRole("status")).toHaveText("Up to date.")
+    expect(records).toHaveLength(2)
+    await expect(roster).toContainText("Present · Delegate")
   }finally{
     server.closeAllConnections()
     await new Promise<void>(resolve=>server.close(()=>resolve()))
