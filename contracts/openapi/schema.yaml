@@ -2577,6 +2577,57 @@ paths:
               schema:
                 $ref: '#/components/schemas/WelfareRecord'
           description: ''
+  /api/v1/communities/{slug}/tree/:
+    get:
+      operationId: communities_tree_retrieve
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TreeSnapshot'
+          description: ''
+    post:
+      operationId: communities_tree_create
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PersonChangeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PersonChangeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PersonChangeRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonRecord'
+          description: ''
   /api/v1/communities/{slug}/accounts/:
     get:
       operationId: communities_accounts_retrieve
@@ -9745,7 +9796,110 @@ components:
       - approved
       - decision_note
       - owner
-  securitySchemes:
+    PersonChangeRequest:
+      type: object
+      properties:
+        owner:
+          type: string
+          format: uuid
+        id:
+          type: string
+          format: uuid
+        family:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        birth_year:
+          type: integer
+          minimum: 1
+          nullable: true
+        revision:
+          type: integer
+          minimum: 0
+        parents:
+          type: array
+          items:
+            type: string
+            format: uuid
+        partners:
+          type: array
+          items:
+            type: string
+            format: uuid
+      required:
+      - birth_year
+      - family
+      - id
+      - name
+      - owner
+      - parents
+      - partners
+      - revision
+    PersonRecord:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        family:
+          type: integer
+        name:
+          type: string
+          maxLength: 120
+        birth_year:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        parents:
+          type: array
+          items:
+            type: string
+            format: uuid
+        partners:
+          type: array
+          items:
+            type: string
+            format: uuid
+        revision:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+      required:
+      - family
+      - id
+      - name
+    TreeSnapshot:
+      type: object
+      properties:
+        owner:
+          type: string
+          format: uuid
+        community:
+          type: string
+        families:
+          type: array
+          items:
+            $ref: '#/components/schemas/Family'
+        people:
+          type: array
+          items:
+            $ref: '#/components/schemas/PersonRecord'
+        as_of:
+          type: string
+          format: date-time
+      required:
+      - as_of
+      - community
+      - families
+      - owner
+      - people
     VillageProposalSummary:
       type: object
       properties:

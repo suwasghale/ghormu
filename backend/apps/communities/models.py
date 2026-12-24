@@ -1,3 +1,5 @@
+import uuid
+
 from django.conf import settings
 from django.db import models
 
@@ -435,3 +437,25 @@ class WelfareRequest(models.Model):
                 name="welfare_payment_approved",
             ),
         ]
+
+
+class FamilyPerson(models.Model):
+    """An individual, independent of the family register's household branches."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    family = models.ForeignKey(Family, on_delete=models.PROTECT, related_name="people")
+    name = models.CharField(max_length=120)
+    birth_year = models.PositiveSmallIntegerField(null=True, blank=True)
+    parents = models.ManyToManyField(
+        "self", symmetrical=False, related_name="children", blank=True
+    )
+    partners = models.ManyToManyField("self", blank=True)
+    revision = models.PositiveIntegerField(default=1)
+    edited_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return self.name
+
+    class Meta:
+        ordering = ["name", "pk"]

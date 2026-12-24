@@ -1,0 +1,367 @@
+import { derive, session } from "./device.js"
+import { archive } from "./history.js"
+
+const params = new URLSearchParams(location.search)
+const slug = params.get("community")
+const en = params.get("lang") === "en"
+const t = (ne, english) => en ? english : ne
+const el = id => document.getElementById(id)
+const status = message => { el("status").textContent = message }
+const { identity, api } = session(t)
+const slot = "family-tree-" + slug
+const base = "communities/" + slug
+const path = base + "/tree"
+const when = date => new Date(date).toLocaleString(en ? "en-GB" : "ne-NP", {timeZone:"Asia/Kathmandu",dateStyle:"medium",timeStyle:"short"}) + " NPT"
+let data, key, salt, busy = false
+
+document.documentElement.lang = en ? "en" : "ne"
+el("heading").textContent = slug+" · "+t("वंशवृक्ष","Family tree")
+el("back").textContent = t("पोर्टल","Portal")
+el("back").href = "/portal?lang=" + document.documentElement.lang
+params.set("lang", en ? "ne" : "en")
+el("lang").href = "?" + params
+el("lang").textContent = t("English","नेपाली")
+
+function add(parent, tag, text = "", cls = "") {
+  const node = document.createElement(tag)
+  node.textContent = text
+  node.className = cls
+  parent.append(node)
+  return node
+}
+function button(parent, text, task) {
+  const node = add(parent, "button", text)
+  node.type = "button"
+  node.onclick = () => run(task)
+  return node
+}
+function field(parent, title, type = "text", max = 160, required = true) {
+  const node = add(add(parent, "label", title), type === "textarea" || type === "select" ? type : "input")
+  if (node.tagName === "INPUT") node.type = type
+  if (type === "textarea") node.rows = 4
+  node.required = required
+  node.maxLength = max
+  return node
+}
+function submit(form, text, task) {
+  add(form, "button", text).type = "submit"
+  form.onsubmit = e => { e.preventDefault(); run(task) }
+}
+function panel(parent, title) {
+  const details = add(parent,"details")
+  add(details,"summary",title)
+  return add(details,"form")
+}
+let selected, dirty = false
+const waiting = t("पठाउन बाँकी","Pending sync")
+const invalid = t("नाता र जन्म वर्ष जाँच्नुहोस्। परिवर्तन भए फेरि अद्यावधिक गर्नुहोस्।","Check birth years and relationships. Refresh if another person edited the tree.")
+const house = id => data.families.find(f=>f.id===id)
+const everyone = () => [...data.people,...data.queue]
+const info = p => [house(p.family)?.code,p.birth_year,p.revision===0 ? waiting : ""].filter(Boolean).join(" · ")
+const label = p => p.name+" · "+info(p)
+const matches = (p,q) => label(p).toLowerCase().includes(q.trim().toLowerCase())
+const titles = { parents:t("आमाबुबा","Parents"), partners:t("जीवनसाथी","Partners"), children:t("छोराछोरी","Children") }
+
+async function run(task) {
+  if (busy) return
+  busy=true
+  el("gate").inert=el("desk").inert=true
+  status(t("पर्खनुहोस्…","Please wait…"))
+  try { await task() }
+  catch(error) {
+    if ([401,403,404].includes(error.status)) {
+      data=key=undefined
+      el("desk").replaceChildren()
+      status(t("मूल खाताबाट पोर्टलमा पुनः प्रवेश गर्नुहोस्।","Reopen from the portal using the original administrator account."))
+    } else status(error.status===400 ? invalid : t("खाता, पासवाक्य, इन्टरनेट र भण्डारण जाँच्नुहोस्।","Check your account, passphrase, connection and storage."))
+  } finally {
+    busy=false
+    el("gate").inert=el("desk").inert=false
+  }
+}
+async function save(next) {
+  if (key) await archive("save",key,next,slot,salt)
+  data=next
+}
+async function snapshot(owner) {
+  const tree = await api(path)
+  if (!owner || owner!==tree.owner || tree.community!==slug) throw Object.assign(Error(),{status:403})
+  return {...tree,queue:[]}
+}
+async function refresh() {
+  if (await identity()!==data.owner) throw Object.assign(Error(),{status:403})
+  const next=await snapshot(data.owner)
+  const known=new Set(next.people.map(p=>p.id))
+  next.queue=data.queue.filter(p=>!known.has(p.id))
+  await save(next)
+  render()
+}
+async function sync() {
+  await refresh()
+  if (data.queue.length) {
+    for (const item of data.queue) {
+      const result=await api(path,{...item,owner:data.owner})
+      if (result.id!==item.id) throw Error()
+    }
+    await refresh()
+  }
+  status(t("अद्यावधिक भयो।","Up to date."))
+}
+
+// Build both directions locally, including links to relatives still on this phone.
+function graph() {
+  const nodes=new Map(everyone().map(p=>[p.id,{...p,parents:new Set(p.parents),partners:new Set(p.partners),children:new Set()}]))
+  for (const p of nodes.values()) {
+    for (const id of p.parents) nodes.get(id)?.children.add(p.id)
+    for (const id of p.partners) nodes.get(id)?.partners.add(p.id)
+  }
+  return nodes
+}
+function generations(nodes,person,direction) {
+  const seen=new Set([person.id])
+  const levels=[]
+  let level=[person]
+  while (level.length) {
+    const next=[]
+    for (const p of level) for (const id of p[direction]) {
+      if (seen.has(id) || !nodes.has(id)) continue
+      seen.add(id)
+      next.push(nodes.get(id))
+    }
+    if (next.length) levels.push(next)
+    level=next
+  }
+  return levels
+}
+function pick(p) {
+  if (dirty && !confirm(t("नबचाइएको फारम छोड्ने?","Leave the unsaved form?"))) return
+  selected=p.id
+  render()
+  el("focus")?.focus()
+}
+function band(title,rows) {
+  if (!rows.length) return
+  const wrap=add(el("report"),"div","","band")
+  add(wrap,"h3",title)
+  const list=add(wrap,"div","","people")
+  for (const p of rows) {
+    const node=add(list,"button",p.name)
+    node.type="button"
+    node.onclick=()=>pick(p)
+    add(node,"small",info(p))
+  }
+}
+function showTree(person) {
+  const nodes=graph(), current=nodes.get(person.id)
+  const levels=generations(nodes,current,"parents")
+  for (let i=levels.length-1;i>=0;i--) {
+    band(i===0 ? titles.parents : i===1 ? t("हजुरआमाबुबा","Grandparents") :
+      t("पुस्ता माथि","Generations above")+" · "+(i+1),levels[i])
+  }
+  const focus=add(add(el("report"),"div","","band"),"div","","focus")
+  focus.id="focus"
+  focus.tabIndex=-1
+  add(focus,"h2",current.name)
+  add(focus,"small",info(current))
+  const peers=new Set()
+  for (const id of current.parents) for (const child of nodes.get(id)?.children ?? []) {
+    if (child!==current.id) peers.add(child)
+  }
+  band(titles.partners,[...current.partners].map(id=>nodes.get(id)).filter(Boolean))
+  band(t("दाजुभाइ तथा दिदीबहिनी","Siblings"),[...peers].map(id=>nodes.get(id)))
+  generations(nodes,current,"children").forEach((rows,i)=>{
+    band(i===0 ? titles.children : i===1 ? t("नातिनातिना","Grandchildren") :
+      t("पुस्ता तल","Generations below")+" · "+(i+1),rows)
+  })
+  if (!current.parents.size && !current.children.size && !current.partners.size)
+    add(el("report"),"p",t("नाता थपिएको छैन।","No relationships recorded yet."))
+}
+
+function relatives(form,type,person) {
+  const candidates=everyone().filter(p=>p.id!==person?.id)
+  if (!candidates.length) return ()=>[]
+  const box=add(form,"fieldset")
+  add(box,"legend",titles[type])
+  const search=field(box,t("खोज्नुहोस्","Find")+" · "+titles[type],"search",120,false)
+  const list=add(box,"div","","list")
+  const checks=candidates.map(p=>{
+    const node=add(list,"label")
+    const input=add(node,"input")
+    input.type="checkbox"
+    input.checked=person?.[type].includes(p.id) ?? false
+    node.append(label(p))
+    return {input,node,p}
+  })
+  search.oninput=()=>{
+    for (const {input,node,p} of checks) node.hidden=!input.checked && !matches(p,search.value)
+  }
+  return ()=>checks.filter(c=>c.input.checked).map(c=>c.p.id)
+}
+
+function editor(person) {
+  const form=panel(el("actions"),person ? t("व्यक्ति र नाता सच्याउनुहोस्","Edit person and relationships") : t("व्यक्ति थप्नुहोस्","Add a person"))
+  form.autocomplete="off"
+  form.oninput=()=>{dirty=true}
+  const name=field(form,t("पूरा नाम","Full name"),"text",120)
+  name.value=person?.name ?? ""
+  const family=field(form,t("घर","Household"),"select")
+  family.add(new Option(t("घर छान्नुहोस्","Choose a household"),""))
+  for(const f of data.families) family.add(new Option(f.code+" · "+f.representative,f.id))
+  if (person) family.value=String(person.family)
+  const year=field(form,t("जन्म वर्ष (ई.सं., ऐच्छिक)","Birth year (AD, optional)"),"number",4,false)
+  year.min=1
+  year.max=new Date().toLocaleString("en-GB",{year:"numeric",timeZone:"Asia/Kathmandu"})
+  year.value=person?.birth_year ?? ""
+  const parents=relatives(form,"parents",person)
+  const partners=relatives(form,"partners",person)
+  const id=person?.id ?? crypto.randomUUID()
+  submit(form,person ? t("परिवर्तन बचत गर्नुहोस्","Save changes") : t("व्यक्ति दर्ता गर्नुहोस्","Save person"),async ()=>{
+    const row={id,name:name.value.trim(),family:Number(family.value),birth_year:year.value ? Number(year.value) : null,
+      parents:parents(),partners:partners(),revision:person?.revision ?? 0}
+    const map=graph()
+    if (!row.name || row.parents.some(pk=>row.partners.includes(pk) ||
+      (row.birth_year && map.get(pk)?.birth_year>=row.birth_year))) return status(invalid)
+    if (!person && everyone().some(p=>p.family===row.family && p.name.toLowerCase()===row.name.toLowerCase()) &&
+      !confirm(t("यो नाम पहिले छ। अर्को व्यक्ति हो?","This household already has that name. Is this a different person?"))) return status("")
+    if (!person && key) {
+      await save({...data,queue:[...data.queue,row]})
+      selected=id
+      render()
+      status(t("यही उपकरणमा सुरक्षित छ।","Saved on this device."))
+      if (navigator.onLine) await sync()
+    } else {
+      if (await identity()!==data.owner) throw Object.assign(Error(),{status:403})
+      await api(path,{...row,owner:data.owner})
+      selected=id
+      await refresh()
+      status(t("सुरक्षित भयो।","Saved."))
+    }
+  })
+}
+
+function render() {
+  dirty=false
+  el("gate").hidden=true
+  el("desk").hidden=false
+  const overview=el("overview")
+  overview.replaceChildren()
+  el("report").replaceChildren()
+  el("actions").replaceChildren()
+  const controls=add(overview,"div","","tools")
+  button(controls,t("अद्यावधिक गर्नुहोस्","Sync now"),()=>{
+    if (dirty && !confirm(t("नबचाइएको फारम छोड्ने?","Discard unsaved changes and refresh?"))) return status("")
+    return sync()
+  })
+  button(controls,t("बन्द गर्नुहोस्","Lock"),()=>location.reload())
+  if (key) button(controls,t("स्थानीय प्रति हटाउनुहोस्","Remove saved copy"),async ()=>{
+    if (data.queue.length || !confirm(t("उपकरणबाट हटाउने?","Remove this device copy?"))) return status("")
+    await archive("remove",key,null,slot)
+    location.reload()
+  }).disabled=!!data.queue.length
+  add(overview,"small",t("अन्तिम अद्यावधिक","Last refresh")+" · "+when(data.as_of)+" · "+waiting+" "+data.queue.length)
+  for (const p of data.queue) {
+    const item=add(overview,"div","","tools")
+    add(item,"span",label(p))
+    const used=data.queue.some(q=>q.parents.includes(p.id) || q.partners.includes(p.id))
+    button(item,t("स्थानीय दर्ता हटाउनुहोस्","Discard queued person"),async ()=>{
+      if (!confirm(t("यो स्थानीय दर्ता मात्र हटाउने?","Remove only this local copy? This cannot undo an upload."))) return status("")
+      await save({...data,queue:data.queue.filter(q=>q.id!==p.id)})
+      render()
+      status("")
+    }).disabled=used
+    if (used) add(item,"small",t("पहिले सम्बन्धित दर्ता पठाउनुहोस्।","Another queued person depends on this record."))
+  }
+  if (!data.families.length) return add(overview,"p",t("पहिले पोर्टलमा घर दर्ता गर्नुहोस्।","Register a household in the portal first."))
+  const people=everyone()
+  if (people.length) {
+    const search=field(overview,t("नाम वा घरको कोड खोज्नुहोस्","Find by name or household code"),"search",120,false)
+    const list=add(overview,"div","","list")
+    list.id="results"
+    search.oninput=()=>{
+      list.replaceChildren()
+      if (!search.value.trim()) return
+      const results=people.filter(p=>matches(p,search.value))
+      for (const p of results) {
+        const option=add(list,"button",label(p))
+        option.onclick=()=>pick(p)
+      }
+      if(!results.length) add(list,"p",t("भेटिएन।","No matching people."))
+    }
+    const picker=field(overview,t("व्यक्ति छान्नुहोस्","Select a person"),"select")
+    for (const p of people) picker.add(new Option(label(p),p.id))
+    const person=people.find(p=>p.id===selected) ?? people[0]
+    selected=person.id
+    picker.value=selected
+    picker.onchange=()=>{pick(people.find(p=>p.id===picker.value));picker.value=selected}
+    showTree(person)
+    if (!data.queue.length && navigator.onLine) editor(person)
+  } else add(el("report"),"p",t("पहिलो व्यक्तिको नाम थप्नुहोस्।","Add the first person to start the tree."))
+  add(el("actions"),"small",t("बच्चाको विवरणमा आमाबुबा छान्नुहोस्। पुरानो विवरण सच्याउन इन्टरनेट चाहिन्छ।","Choose parents on the child’s record. Editing saved records requires a connection and an empty queue."))
+  editor()
+}
+async function start() {
+  const gate = el("gate")
+  gate.hidden = false
+  const online = button(gate,t("अनलाइन मात्र","Continue online only"),async () => {
+    data = await snapshot(await identity())
+    render()
+    status("")
+  })
+  try {
+    if (!navigator.locks) throw Error()
+    salt = await archive("salt",null,null,slot)
+    online.hidden = !!salt
+    const registration = await navigator.serviceWorker.register("./worker.js")
+    const worker = registration.installing ?? registration.waiting
+    if (worker) await new Promise(resolve => {
+      const check = () => { if (["activated","redundant"].includes(worker.state)) resolve() }
+      worker.addEventListener("statechange",check)
+      check()
+    })
+    if (!(await caches.match("/recorder/tree.html"))) throw Error()
+  } catch {
+    if (!salt) return status(t("अफलाइन सेवा उपलब्ध छैन।","Offline setup unavailable."))
+  }
+  add(gate,"p",t("आफ्नो उपकरणमा अनलाइन हुँदा पासवाक्य राख्नुहोस्। यो पृष्ठ बुकमार्क गर्नुहोस्। पासवाक्य हराएमा नपठाइएका विवरण फिर्ता आउँदैन।",
+    "Set up online on a private device and bookmark this page. Keep the passphrase safe. Lost passphrases cannot recover unsynced people."))
+  const form = add(gate,"form")
+  const pass = field(form,t("पासवाक्य (कम्तीमा १२ अक्षर)","Device passphrase (12 characters minimum)"),"password",256)
+  pass.minLength = 12
+  pass.autocomplete = "off"
+  submit(form,salt ? t("खोल्नुहोस्","Unlock") : t("अफलाइनका लागि तयार","Enable offline tree"),async () => {
+    const nextSalt = salt ?? crypto.getRandomValues(new Uint8Array(16))
+    const candidate = await derive(pass.value,nextSalt)
+    pass.value = ""
+    if (salt) {
+      data = await archive("load",candidate,null,slot)
+      key = candidate
+    } else {
+      const initial = await snapshot(await identity())
+      await archive("save",candidate,initial,slot,nextSalt)
+      salt = nextSalt
+      key = candidate
+      data = initial
+    }
+    render()
+    status("")
+    if (navigator.onLine) await sync()
+  })
+  await new Promise(resolve => window.addEventListener("pagehide",resolve,{once:true}))
+}
+
+window.addEventListener("online",() => {
+  if (data && !document.hidden) {
+    if (dirty) status(t("फारम सकेपछि पठाउनुहोस्।","Finish the open form, then sync."))
+    else run(sync)
+  }
+})
+window.addEventListener("pageshow",e => { if (e.persisted) location.reload() })
+let hiddenAt
+document.addEventListener("visibilitychange",() => {
+  if (document.hidden) hiddenAt = Date.now()
+  else if (data && Date.now()-hiddenAt > 60000) location.reload()
+})
+if (!/^[\w-]+$/.test(slug ?? "")) status(t("पोर्टलबाट खोल्नुहोस्।","Open the tree from the portal."))
+else if (navigator.locks) navigator.locks.request(slot,{ifAvailable:true},lock =>
+  lock ? start() : status(t("अर्को ट्याब बन्द गर्नुहोस्।","Close the other family tree tab and reload.")))
+else start()

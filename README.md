@@ -231,6 +231,32 @@ data can lose unsent requests. Online access is required to view submitted
 history, approve assistance and record a disbursement. Protect database access
 and backups because they include private case details.
 
+## Family tree and generations (5.1)
+
+Apply communities migration `0011_family_tree`. Assigned community administrators
+can open **Portal → Family register → Family tree and generations**. Start with
+an existing household and add each person by name. A Gregorian birth year is
+optional. Do not guess missing dates or relationships. No one is created
+automatically from a household representative or a separated household code.
+
+Select parents on the child's record. Partner links work in both directions.
+Select a relative to explore their generations, or search by name or household
+code. Siblings share a recorded parent. The tree can connect people across
+households within the same community. These links do not grant account access
+or move contributions between households.
+
+For offline use, open the tree online on a trusted device, enable the offline
+tree and bookmark the page. Keep the passphrase safe. The saved copy includes
+the entire selected community's tree and household list. New people can be
+queued offline, including children of queued people. Reconnect and unlock
+with the original administrator account. Check that pending sync is zero.
+Editing existing records requires a connection and an empty queue. Refresh
+before correcting a record another administrator has changed.
+
+Losing the passphrase or clearing site data can lose unsynced entries. Access
+changes cannot erase a disconnected copy. Remove the saved copy before
+transferring the device.
+
 ## Buses and jeeps
 
 Open /ne/explore/transport or /en/explore/transport. In Django admin, add one Transport service per departure and direction. Enter the other endpoint, boarding point, operating days and operator. Use Nepal time and the one-way fare per seat in NPR. Leave the time or fare blank if unconfirmed. Keep private numbers out of public text. Confirm permission again on each save to display a phone number.
