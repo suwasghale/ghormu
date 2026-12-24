@@ -115,6 +115,23 @@ function render() {
   }
   byId("eventTitle").textContent = pack.community + " · " + pack.title
   const ceremony = pack.ceremony ?? snapshot?.ceremonies.find(c => String(c.id) === pack.eventId)
+  const priority = byId("handoverPriority")
+  priority.replaceChildren()
+  if (ceremony?.requires_verifier) {
+    const title = document.createElement("strong")
+    title.textContent = t("हस्तान्तरण जाँच्ने व्यक्ति", "Handover verifiers")
+    priority.append(title)
+    for (const v of ceremony.verifiers) {
+      const row = document.createElement("div")
+      row.textContent = v.priority + ". " + v.name + " · " + v.code
+      priority.append(row)
+    }
+    const note = document.createElement("small")
+    note.textContent = t("सिङ्क गरेर पोर्टलमा पुष्टि गर्नुहोस्।", "Sync and confirm the current list in the portal.")
+    priority.append(note)
+  } else if (ceremony?.verifier_label) {
+    priority.textContent = t("जाँच्ने व्यक्ति", "Verified by") + " · " + ceremony.verifier_label
+  }
   const receipts = byId("receipts")
   receipts.replaceChildren()
   byId("ceremonyExports").hidden = !ceremony || !pack.received.length

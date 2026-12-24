@@ -3,6 +3,7 @@ from django.urls import path
 from . import api, audit, branches, genealogy, households, meetings, treasury, welfare
 
 urlpatterns = [
+    path("<slug:slug>/tree/priorities/", genealogy.HandoverPriorities.as_view()),
     path("<slug:slug>/tree/kinship/", genealogy.Kinship.as_view()),
     path("<slug:slug>/tree/branches/", branches.BranchCreate.as_view()),
     path("<slug:slug>/tree/register/", branches.RegisterHousehold.as_view()),

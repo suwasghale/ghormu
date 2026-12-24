@@ -2705,6 +2705,38 @@ paths:
               schema:
                 $ref: '#/components/schemas/PersonRecord'
           description: ''
+  /api/v1/communities/{slug}/tree/priorities/:
+    post:
+      operationId: communities_tree_priorities_create
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PriorityFormRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PriorityFormRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PriorityFormRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrioritySaved'
+          description: ''
   /api/v1/communities/{slug}/tree/:
     get:
       operationId: communities_tree_retrieve
@@ -4844,6 +4876,17 @@ components:
           pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
           readOnly: true
           nullable: true
+        requires_verifier:
+          type: boolean
+          readOnly: true
+        verifiers:
+          type: array
+          items:
+            $ref: '#/components/schemas/VerifierOption'
+          readOnly: true
+        verifier_label:
+          type: string
+          readOnly: true
       required:
       - date
       - gift_cost
@@ -4851,6 +4894,9 @@ components:
       - id
       - kind
       - recipient
+      - requires_verifier
+      - verifier_label
+      - verifiers
     CeremonyKindEnum:
       enum:
       - marriage
@@ -5960,6 +6006,11 @@ components:
     Handover:
       type: object
       properties:
+        verifier:
+          type: integer
+          minimum: 1
+        present:
+          type: boolean
         expected_revisions:
           type: integer
           minimum: 0
@@ -5978,6 +6029,11 @@ components:
     HandoverRequest:
       type: object
       properties:
+        verifier:
+          type: integer
+          minimum: 1
+        present:
+          type: boolean
         expected_revisions:
           type: integer
           minimum: 0
@@ -10207,6 +10263,60 @@ components:
       - recorded_by
       - representative
       - submission_id
+    PriorityFormRequest:
+      type: object
+      properties:
+        owner:
+          type: string
+          format: uuid
+        submission_id:
+          type: string
+          format: uuid
+        hosts:
+          type: object
+          additionalProperties:
+            type: integer
+            minimum: 0
+        verifiers:
+          type: array
+          items:
+            type: string
+            format: uuid
+        member_homes:
+          type: object
+          additionalProperties:
+            type: integer
+            minimum: 1
+      required:
+      - hosts
+      - member_homes
+      - owner
+      - submission_id
+      - verifiers
+    PrioritySaved:
+      type: object
+      properties:
+        submission_id:
+          type: string
+          format: uuid
+      required:
+      - submission_id
+    VerifierOption:
+      type: object
+      properties:
+        id:
+          type: integer
+        priority:
+          type: integer
+        name:
+          type: string
+        code:
+          type: string
+      required:
+      - code
+      - id
+      - name
+      - priority
     TreeHousehold:
       type: object
       properties:
@@ -10252,6 +10362,17 @@ components:
           format: uuid
           readOnly: true
           nullable: true
+        handover_plan:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        verifier_order:
+          type: array
+          items:
+            type: string
+            format: uuid
+          readOnly: true
         ancestry:
           type: integer
           readOnly: true
@@ -10261,6 +10382,7 @@ components:
       - branch_name
       - clan
       - code
+      - handover_plan
       - id
       - legacy_code
       - members
@@ -10268,6 +10390,7 @@ components:
       - representative
       - representative_person
       - revision
+      - verifier_order
     BranchFormRequest:
       type: object
       properties:

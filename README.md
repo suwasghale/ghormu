@@ -332,6 +332,29 @@ If someone changed the profile, review the latest record before discarding
 the pending request and entering the correction. The private tree includes
 exemption reasons. Use a trusted device.
 
+## Shared handover responsibility (5.5)
+
+Apply communities migration 0015. Under **Family tree and generations →
+Handover responsibility and priority**, select the host. Choose additional
+hosts to give them the same list. Search for each eligible person by name or
+code and add them in priority order. Use **Move up** to reorder. Saving
+replaces the list for all checked hosts. Uncheck other households to leave
+their previous lists unchanged. The list can include two people from one
+household. Nobody from a selected host household can be on that shared list.
+
+Priority is advisory. Include permitted alternatives in the list. An assigned
+community administrator selects one present verifier and confirms that the
+person checked the total. This records the administrator's attestation, not
+a separate login or signature from the verifier. A person who changes
+households must be assigned again. Completed handovers retain the original
+verifier name, household code and priority. Unconfigured hosts retain the
+previous administrator-only workflow. No responsibilities are inferred from
+household numbers or kinship. Configure new households after a split.
+
+The encrypted family tree can queue one list change while offline. Sync
+first, then refresh the ceremony recorder to see the latest list. Final
+handover requires an online connection and the current verified total.
+
 ## Buses and jeeps
 
 Open /ne/explore/transport or /en/explore/transport. In Django admin, add one Transport service per departure and direction. Enter the other endpoint, boarding point, operating days and operator. Use Nepal time and the one-way fare per seat in NPR. Leave the time or fare blank if unconfirmed. Keep private numbers out of public text. Confirm permission again on each save to display a phone number.

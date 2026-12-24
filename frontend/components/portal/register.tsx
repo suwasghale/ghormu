@@ -16,7 +16,10 @@ function matchesFamily(f: Family, search: string) {
   return [f.code, f.representative, f.legacy_code, f.clan, f.branch_name, ...(f.members ?? [])]
     .some(value => value?.toLowerCase().includes(q))
 }
-type Ceremony = { id: number; kind: string; recipient: string; date: string; host: number; gift_cost: string | null }
+type Ceremony = { id: number; kind: string; recipient: string; date: string; host: number; gift_cost: string | null
+  requires_verifier?: boolean; verifier_label?: string
+  verifiers?: { id: number; priority: number; name: string; code: string }[]
+}
 type Entry = { id: number; revision: number; family: number; contributor: string; amount: string }
 
 function useRows<T>(path: string) {
@@ -160,6 +163,7 @@ function Ledger({ ceremony, events, families, t }: { ceremony: Ceremony; events:
     {ceremony.gift_cost !== null ? <>
       <p>{t("उपहार खर्च", "Gift cost")} {currency.format(Number(ceremony.gift_cost))}</p>
       <p>{t("हस्तान्तरण रकम", "Net handover")} <strong>{currency.format(total - Number(ceremony.gift_cost))}</strong></p>
+      {ceremony.verifier_label && <p>{t("जाँच्ने व्यक्ति", "Verified by")} · {ceremony.verifier_label}</p>}
       <p className="hidden pt-8 print:block">{t("प्राप्तकर्ताको हस्ताक्षर", "Recipient signature")} __________________</p>
       <button className={action + " print:hidden"} onClick={() => window.print()}>{t("विवरण छाप्नुहोस्", "Print handover")}</button>
     </> : pending ? <p role="status">{t("हस्तान्तरणअघि यस फोनका अफलाइन प्रविष्टि सिङ्क गरी जाँच गर्नुहोस्।", "Sync and review this device’s offline entries before handover.")}</p> : !editing && rows.length > 0 && <WriteForm path={base + "/handover"} refresh={events} t={t} title={t("हस्तान्तरण पूरा गर्नुहोस्", "Finalize handover")}
@@ -167,6 +171,18 @@ function Ledger({ ceremony, events, families, t }: { ceremony: Ceremony; events:
       {rows.some(row => row.revision > 0) && <input type="hidden" name="expected_revisions"
         value={rows.reduce((sum, row) => sum + row.revision, 0)} />}
       <input type="hidden" name="expected_total" value={total.toFixed(2)} />
+      {ceremony.requires_verifier && <>
+        <label>{t("हस्तान्तरण जाँच्ने व्यक्ति", "Handover verifier")}
+          <select className={input} name="verifier" defaultValue="" required>
+            <option value="">—</option>
+            {ceremony.verifiers?.map(v => <option key={v.id} value={v.id}>{v.priority}. {v.name} · {v.code}</option>)}
+          </select>
+        </label>
+        <small>{ceremony.verifiers?.length
+          ? t("सूचीका जोसुकैले जाँच्न सक्नुहुन्छ।", "Any listed person can verify, regardless of priority.")
+          : t("वंशवृक्षमा जिम्मेवारी फेरि जाँच्नुहोस्।", "Review the handover list in the family tree before closing.")}</small>
+        <label><input type="checkbox" name="present" value="true" required /> {t("छानिएको व्यक्ति उपस्थित भई रकम जाँच्नुभएको छ।", "The selected person is present and has checked the total.")}</label>
+      </>}
       <Field name="gift_cost" type="number" label={t("सामूहिक उपहार खर्च (रु.)", "Collective gift cost (NPR)")} />
     </WriteForm>}
     <AuditLog base={base} t={t} />
@@ -202,7 +218,7 @@ function Register({ community, t }: { community: Community; t: Translate }) {
       <h2 className={heading}>{t("परिवार दर्ता", "Family register")} · {list.length}</h2>
       <a className="block py-2 font-semibold underline underline-offset-4"
         href={`/recorder/tree.html?community=${encodeURIComponent(community.slug)}&lang=${t("ne","en")}`}>
-        {t("वंशवृक्ष र पुस्ता · शाखा र घरको कोड", "Family tree and generations · Branches and household codes")}
+        {t("वंशवृक्ष र पुस्ता · शाखा, घरको कोड र हस्तान्तरण प्राथमिकता", "Family tree and generations · Branches, household codes and handover priority")}
       </a>
       <a href={historyUrl} className="block font-semibold underline underline-offset-4">
         {t("परिवारको सहयोग इतिहास हेर्नुहोस् वा अफलाइन राख्नुहोस्", "View or save family contribution history offline")}

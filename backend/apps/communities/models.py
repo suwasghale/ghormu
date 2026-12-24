@@ -36,7 +36,24 @@ class AncestralBranch(models.Model):
         return f"{self.number:02} · {self.clan} / {self.name}"
 
 
+class HandoverPlan(models.Model):
+    """One version of a shared priority list. Changes create a new version."""
+
+    id = models.UUIDField(primary_key=True, editable=False)
+    community = models.ForeignKey(Community, on_delete=models.PROTECT)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+    assignments = models.JSONField()
+
+    def __str__(self):
+        return str(self.pk)
+
+
 class Family(models.Model):
+    handover_plan = models.ForeignKey(
+        HandoverPlan, null=True, editable=False, on_delete=models.PROTECT
+    )
+
     ancestry = models.ForeignKey(AncestralBranch, null=True, on_delete=models.PROTECT)
     serial = models.PositiveIntegerField(null=True, editable=False)
     legacy_code = models.CharField(max_length=32, null=True, editable=False)
@@ -82,7 +99,35 @@ class Family(models.Model):
         ]
 
 
+class HandoverMember(models.Model):
+    plan = models.ForeignKey(
+        HandoverPlan, on_delete=models.CASCADE, related_name="members"
+    )
+    person = models.ForeignKey("FamilyPerson", on_delete=models.PROTECT)
+    household = models.ForeignKey(Family, on_delete=models.PROTECT)
+    priority = models.PositiveIntegerField()
+
+    def __str__(self):
+        return f"{self.priority} · {self.person}"
+
+    class Meta:
+        ordering = ["priority"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["plan", "person"], name="handover_member_once"
+            ),
+            models.UniqueConstraint(
+                fields=["plan", "priority"], name="handover_unique_priority"
+            ),
+        ]
+
+
 class Ceremony(models.Model):
+    verified_by = models.ForeignKey(
+        HandoverMember, null=True, editable=False, on_delete=models.PROTECT
+    )
+    verifier_label = models.CharField(max_length=180, blank=True, editable=False)
+
     def __str__(self):
         return f"{self.date} · {self.recipient}"
 

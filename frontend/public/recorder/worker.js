@@ -1,11 +1,11 @@
 // Only public assets are saved. Authenticated traffic bypasses this worker.
-const cacheName = "ceremony-recorder-shell-v14"
+const cacheName = "ceremony-recorder-shell-v15"
 const assets = ["/recorder/tree.html", "/recorder/tree.js", "/recorder/welfare.html", "/recorder/welfare.js", "/recorder/treasury.html", "/recorder/treasury.js", "/recorder/meetings.html", "/recorder/meetings.js", "/recorder/issues.html", "/recorder/issues.js", "/recorder/family.html", "/recorder/family.js", "/recorder/device.js", "/recorder/family.webmanifest", "/recorder/index.html", "/recorder/recorder.js", "/recorder/history.js", "/recorder/exports.js", "/recorder/corrections.js", "/recorder/workbook.js", "/recorder/manifest.webmanifest", "/icons/web-app-manifest-192x192.png", "/icons/web-app-manifest-512x512.png"]
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(assets)).then(() => self.skipWaiting()))
 })
 self.addEventListener("activate", event => {
-  event.waitUntil(Promise.all([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].map(v => caches.delete("ceremony-recorder-shell-v" + v))).then(() => self.clients.claim()))
+  event.waitUntil(Promise.all([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].map(v => caches.delete("ceremony-recorder-shell-v" + v))).then(() => self.clients.claim()))
 })
 self.addEventListener("fetch", event => {
   const url = new URL(event.request.url)

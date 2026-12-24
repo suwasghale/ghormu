@@ -5,6 +5,7 @@ from django.db.models import Sum
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.functional import cached_property
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import generics, serializers
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
@@ -80,10 +81,67 @@ class FamilySerializer(serializers.ModelSerializer):
         return fields
 
 
+class VerifierOption(serializers.Serializer):
+    id = serializers.IntegerField()
+    priority = serializers.IntegerField()
+    name = serializers.CharField()
+    code = serializers.CharField()
+
+
+def with_verifiers(query):
+    return query.select_related("host__handover_plan").prefetch_related(
+        "host__handover_plan__members__person",
+        "host__handover_plan__members__household",
+    )
+
+
+def eligible_members(ceremony):
+    plan = ceremony.host.handover_plan
+    if not plan or plan.community_id != ceremony.host.community_id:
+        return []
+    return [
+        m
+        for m in plan.members.all()
+        if m.person.family_id == m.household_id
+        and m.household_id != ceremony.host_id
+        and m.household.community_id == plan.community_id
+    ]
+
+
 class CeremonySerializer(serializers.ModelSerializer):
+    verifiers = serializers.SerializerMethodField()
+    requires_verifier = serializers.SerializerMethodField()
+
+    def get_requires_verifier(self, obj) -> bool:
+        return obj.host.handover_plan_id is not None and obj.gift_cost is None
+
+    @extend_schema_field(VerifierOption(many=True))
+    def get_verifiers(self, obj):
+        if not self.get_requires_verifier(obj):
+            return []
+        return [
+            {
+                "id": m.pk,
+                "priority": m.priority,
+                "name": m.person.name,
+                "code": m.household.code,
+            }
+            for m in eligible_members(obj)
+        ]
+
     class Meta:
         model = Ceremony
-        fields = ("id", "host", "kind", "date", "recipient", "gift_cost")
+        fields = (
+            "id",
+            "host",
+            "kind",
+            "date",
+            "recipient",
+            "gift_cost",
+            "requires_verifier",
+            "verifiers",
+            "verifier_label",
+        )
         read_only_fields = ("gift_cost",)
 
     def get_fields(self):
@@ -184,7 +242,7 @@ class Ceremonies(CommunityRegister):
     serializer_class = CeremonySerializer
 
     def get_queryset(self):
-        return Ceremony.objects.filter(host__community=self.community)
+        return with_verifiers(Ceremony.objects.filter(host__community=self.community))
 
 
 class Contributions(CommunityRegister):
@@ -238,6 +296,9 @@ class Contributions(CommunityRegister):
 
 
 class HandoverSerializer(serializers.Serializer):
+    verifier = serializers.IntegerField(min_value=1, required=False)
+    present = serializers.BooleanField(required=False)
+
     expected_revisions = serializers.IntegerField(min_value=0, default=0)
     expected_total = serializers.DecimalField(
         max_digits=18, decimal_places=2, min_value=0
@@ -250,7 +311,11 @@ class Handover(generics.GenericAPIView):
 
     @transaction.atomic
     def post(self, request, slug, event):
-        community = get_object_or_404(Community, slug=slug, administrators=request.user)
+        community = get_object_or_404(
+            Community.objects.select_for_update(),
+            slug=slug,
+            administrators=request.user,
+        )
         ceremony = get_object_or_404(
             Ceremony.objects.select_for_update(), pk=event, host__community=community
         )
@@ -277,11 +342,35 @@ class Handover(generics.GenericAPIView):
             raise ValidationError(
                 "The collection has changed. Reload and review the total."
             )
+        verifier = form.validated_data.get("verifier")
+        if ceremony.gift_cost is not None and verifier != ceremony.verified_by_id:
+            raise ValidationError("The completed verifier cannot be changed.")
         if ceremony.gift_cost is None:
+            if ceremony.host.handover_plan_id or verifier is not None:
+                member = next(
+                    (m for m in eligible_members(ceremony) if m.pk == verifier), None
+                )
+                if not member or not form.validated_data.get("present"):
+                    raise ValidationError(
+                        "Confirm a present verifier from the current list."
+                    )
+                ceremony.verified_by = member
+                ceremony.verifier_label = (
+                    f"{member.person.name} · {member.household.code} "
+                    f"(#{member.priority})"
+                )
             ceremony.gift_cost = cost
             ceremony.finalized_by = request.user
             ceremony.finalized_at = timezone.now()
-            ceremony.save(update_fields=["gift_cost", "finalized_by", "finalized_at"])
+            ceremony.save(
+                update_fields=[
+                    "gift_cost",
+                    "finalized_by",
+                    "finalized_at",
+                    "verified_by",
+                    "verifier_label",
+                ]
+            )
         return Response(form.data)
 
 
@@ -314,7 +403,7 @@ class CommunityHistory(AssignedCommunityMixin, generics.GenericAPIView):
             .select_related("ancestry")
             .prefetch_related("people")
         )
-        ceremonies = list(Ceremony.objects.filter(host__in=families))
+        ceremonies = list(with_verifiers(Ceremony.objects.filter(host__in=families)))
         contributions = Contribution.objects.filter(
             ceremony__in=ceremonies, family__in=families
         )

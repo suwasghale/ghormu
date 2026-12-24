@@ -261,7 +261,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v14")
+      const cache = await caches.open("ceremony-recorder-shell-v15")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")
@@ -771,6 +771,14 @@ test("family tree follows generations and syncs an encrypted offline child", asy
     res.setHeader("Content-Type","application/json")
     const json = (value:unknown) => res.end(JSON.stringify(value))
     if (url === "/api/proxy/auth/me") return json({ data:{id:owner} })
+    if (url === "/api/proxy/communities/ghale/tree/priorities") {
+      const chunks=[]
+      for await(const chunk of req) chunks.push(chunk)
+      const body=JSON.parse(Buffer.concat(chunks).toString())
+      if (body.verifiers.join()!=="a" || Object.keys(body.hosts).join()!=="2,3") return res.writeHead(400).end()
+      for(const f of families.slice(1)) Object.assign(f,{handover_plan:body.submission_id,verifier_order:body.verifiers})
+      return json({submission_id:body.submission_id})
+    }
     if (url === "/api/proxy/communities/ghale/tree/kinship") {
       const chunks=[]
       for await (const chunk of req) chunks.push(chunk)
@@ -800,7 +808,7 @@ test("family tree follows generations and syncs an encrypted offline child", asy
     }
     if (url !== "/api/proxy/communities/ghale/tree") return res.writeHead(404).end()
     if (req.method === "GET") return json({owner,community:"ghale",as_of:new Date().toISOString(),people,
-      families,changes,branches})
+      families:families.map(f=>({verifier_order:[],handover_plan:null,...f})),changes,branches})
     const chunks=[]
     for await (const chunk of req) chunks.push(chunk)
     const body=JSON.parse(Buffer.concat(chunks).toString())
@@ -899,6 +907,26 @@ test("family tree follows generations and syncs an encrypted offline child", asy
     await page.getByLabel("Filter relationship").selectOption("bhanji")
     await page.getByLabel("Name, parent or code").fill("Maya")
     await expect(page.locator("#overview article")).toContainText("Sonam")
+    await context.setOffline(true)
+    const priorities=page.getByText("Handover responsibility and priority")
+    await priorities.click()
+    const hosts=page.getByRole("combobox",{name:"Host household"})
+    await hosts.selectOption("2")
+    await page.getByText("Share this list with other hosts").click()
+    await page.getByRole("checkbox",{name:/GH001-1-1/}).check()
+    await page.getByLabel("Find a verifier").fill("Maya")
+    await page.getByRole("button",{name:/Maya/}).first().click()
+    await page.getByText("Save handover priority").click()
+    await expect(page.locator("#overview")).toContainText("Pending sync 1")
+    await page.reload()
+    await page.getByLabel("Device passphrase").fill("private family tree")
+    await page.getByText("Unlock").click()
+    await expect(page.locator("#overview")).toContainText("Hosts")
+    await context.setOffline(false)
+    await expect(page.getByRole("status")).toHaveText("Up to date.")
+    await priorities.click()
+    await hosts.selectOption("3")
+    await expect(page.getByText(/1\. Maya/)).toBeVisible()
     expect(await page.evaluate(()=>document.body.scrollWidth<=innerWidth)).toBe(true)
   } finally {
     server.closeAllConnections()

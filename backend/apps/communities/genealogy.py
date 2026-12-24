@@ -4,7 +4,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import F, Prefetch
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import extend_schema, extend_schema_field
 from rest_framework import generics, serializers
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
@@ -16,6 +16,8 @@ from .models import (
     Community,
     Family,
     FamilyPerson,
+    HandoverMember,
+    HandoverPlan,
     HouseholdChange,
     KinshipRole,
 )
@@ -45,12 +47,26 @@ class PersonRecord(serializers.ModelSerializer):
 
 
 class TreeHousehold(FamilySerializer):
+    verifier_order = serializers.SerializerMethodField()
+
+    @extend_schema_field(serializers.ListField(child=serializers.UUIDField()))
+    def get_verifier_order(self, obj):
+        if not obj.handover_plan_id:
+            return []
+        return [
+            str(m.person_id)
+            for m in obj.handover_plan.members.all()
+            if m.household_id == m.person.family_id and m.household_id != obj.pk
+        ]
+
     class Meta(FamilySerializer.Meta):
         fields = (
             *FamilySerializer.Meta.fields,
             "representative_person",
             "revision",
             "registration_id",
+            "handover_plan",
+            "verifier_order",
             "ancestry",
         )
         read_only_fields = ("ancestry",)
@@ -165,8 +181,8 @@ class FamilyTree(AssignedCommunityMixin, generics.GenericAPIView):
             "as_of": timezone.now(),
             "branches": AncestralBranch.objects.filter(community=self.community),
             "families": Family.objects.filter(community=self.community)
-            .select_related("ancestry")
-            .prefetch_related("people"),
+            .select_related("ancestry", "handover_plan")
+            .prefetch_related("people", "handover_plan__members__person"),
             "people": self.people(),
             "changes": HouseholdChange.objects.filter(
                 family__community=self.community
@@ -483,3 +499,85 @@ class Kinship(AssignedCommunityMixin, generics.GenericAPIView):
         person.edited_by = request.user
         person.save()
         return Response(PersonRecord(person).data, headers=PRIVATE)
+
+
+class PriorityForm(serializers.Serializer):
+    owner = serializers.UUIDField()
+    submission_id = serializers.UUIDField()
+    hosts = serializers.DictField(
+        child=serializers.IntegerField(min_value=0), allow_empty=False
+    )
+    verifiers = serializers.ListField(child=serializers.UUIDField(), allow_empty=False)
+    member_homes = serializers.DictField(child=serializers.IntegerField(min_value=1))
+
+
+class PrioritySaved(serializers.Serializer):
+    submission_id = serializers.UUIDField()
+
+
+class HandoverPriorities(AssignedCommunityMixin, generics.GenericAPIView):
+    serializer_class = PriorityForm
+    queryset = HandoverPlan.objects.none()
+
+    @extend_schema(responses=PrioritySaved)
+    @transaction.atomic
+    def post(self, request, slug):
+        form = self.get_serializer(data=request.data)
+        form.is_valid(raise_exception=True)
+        data = form.validated_data
+        community = Community.objects.select_for_update().get(pk=self.community.pk)
+        if (
+            data["owner"] != request.user.pk
+            or not community.administrators.filter(pk=request.user.pk).exists()
+        ):
+            raise PermissionDenied()
+        token = data["submission_id"]
+        existing = HandoverPlan.objects.filter(pk=token).first()
+        if existing:
+            if (
+                existing.community_id != community.pk
+                or existing.created_by_id != request.user.pk
+                or existing.assignments != form.data
+                or not Family.objects.filter(handover_plan=existing).exists()
+            ):
+                raise ValidationError("Submission already used.")
+            return Response({"submission_id": token}, headers=PRIVATE)
+        hosts = data["hosts"]
+        families = [
+            f for f in Family.objects.filter(community=community) if str(f.pk) in hosts
+        ]
+        if {str(f.pk): f.revision for f in families} != hosts:
+            raise ValidationError("Review the current host households.")
+        order = data["verifiers"]
+        people = FamilyPerson.objects.filter(
+            family__community=community, pk__in=order
+        ).in_bulk()
+        if (
+            len(people) != len(order)
+            or {str(pk): p.family_id for pk, p in people.items()}
+            != data["member_homes"]
+        ):
+            raise ValidationError("Check for duplicate or changed representatives.")
+        if any(str(p.family_id) in hosts for p in people.values()):
+            raise ValidationError("A host household cannot verify its own handover.")
+        plan = HandoverPlan.objects.create(
+            id=token,
+            community=community,
+            created_by=request.user,
+            assignments=form.data,
+        )
+        HandoverMember.objects.bulk_create(
+            [
+                HandoverMember(
+                    plan=plan,
+                    person=people[pk],
+                    household_id=people[pk].family_id,
+                    priority=i,
+                )
+                for i, pk in enumerate(order, 1)
+            ]
+        )
+        Family.objects.filter(pk__in=[f.pk for f in families]).update(
+            handover_plan=plan, revision=F("revision") + 1
+        )
+        return Response({"submission_id": token}, headers=PRIVATE)

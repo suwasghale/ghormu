@@ -5,7 +5,9 @@ import Portal from "./register"
 import { apiClient } from "@/lib/api/client"
 
 it("shows the active ceremony and finalizes the amount the admin reviewed", async () => {
-  const event = { id: 8, recipient: "Host", kind: "chhewar", host: 2, date: "2026-12-04", gift_cost: null as string | null }
+  const event = { id: 8, recipient: "Host", kind: "chhewar", host: 2, date: "2026-12-04", gift_cost: null as string | null,
+    requires_verifier:true, verifier_label:"",
+    verifiers:[{id:9,priority:1,name:"First",code:"GH002"},{id:10,priority:2,name:"Second",code:"GH003"}] }
   const base = "communities/ghale"
   const events = base + "/ceremonies"
   const ledger = events + "/8/contributions"
@@ -18,6 +20,7 @@ it("shows the active ceremony and finalizes the amount the admin reviewed", asyn
   vi.spyOn(apiClient, "get").mockImplementation(async path => structuredClone(path.endsWith("/accounts") ? { accounts: [], requests: [] } : data[path]))
   const post = vi.spyOn(apiClient, "post").mockImplementation(async () => {
     event.gift_cost = "100.00"
+    event.verifier_label="Second · GH003 (#2)"
   })
   vi.spyOn(window, "confirm").mockReturnValue(true)
   try {
@@ -30,10 +33,13 @@ it("shows the active ceremony and finalizes the amount the admin reviewed", asyn
     localStorage.removeItem(storageKey)
     fireEvent(window, new Event("storage"))
     const cost = await screen.findByLabelText("Collective gift cost (NPR)")
+    fireEvent.change(screen.getByLabelText("Handover verifier"),{target:{value:"10"}})
+    fireEvent.click(screen.getByLabelText(/selected person is present/))
     fireEvent.change(cost, { target: { value: "100.00" } })
     fireEvent.click(screen.getByRole("button", { name: "Finalize handover" }))
     expect(await screen.findByRole("button", { name: "Print handover" })).toBeInTheDocument()
-    expect(post).toHaveBeenCalledWith(events + "/8/handover", { expected_total: "1250.50", gift_cost: "100.00" })
+    expect(post).toHaveBeenCalledWith(events + "/8/handover", { expected_total: "1250.50", gift_cost: "100.00", verifier:"10", present:"true" })
+    expect(screen.getByText(/Verified by/)).toHaveTextContent("Second · GH003")
     expect(screen.getByText(/Net handover/)).toHaveTextContent("1,150.50")
   } finally {
     vi.restoreAllMocks()

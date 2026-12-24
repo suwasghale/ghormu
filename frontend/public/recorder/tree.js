@@ -97,7 +97,9 @@ async function refresh() {
   const next=await snapshot(data.owner)
   const known=new Set(next.people.map(p=>p.id))
   next.queue=data.queue.filter(p=>!known.has(p.id))
-  const confirmed=data.pending?.kinship
+  const confirmed=data.pending?.priority
+    ? next.families.some(f=>f.handover_plan===data.pending.request.submission_id)
+    : data.pending?.kinship
     ? next.people.some(p=>p.id===data.pending.request.id && p.profile_change===data.pending.request.submission_id)
     : data.pending?.registration
     ? next.families.some(f=>f.registration_id===data.pending.request.submission_id)
@@ -113,7 +115,9 @@ async function sync() {
   await refresh()
   if (data.pending) {
     try {
-      await api(path+(data.pending.kinship?"/kinship":data.pending.registration?"/register":"/changes"),data.pending.request)
+      const route=data.pending.priority ? "/priorities" : data.pending.kinship ? "/kinship" :
+        data.pending.registration ? "/register" : "/changes"
+      await api(path+route,data.pending.request)
     } catch (error) {
       if (error.status!==400) throw error
       return status(t("परिवर्तन लागू भएन। हालको विवरण जाँचेर स्थानीय अनुरोध हटाई फेरि प्रयास गर्नुहोस्।",
@@ -463,6 +467,100 @@ function household(person) {
   })
 }
 
+function priorityRegister(parent) {
+  if (!data.families.some(f=>Array.isArray(f.verifier_order))) return
+  const form=panel(parent,t("हस्तान्तरणको जिम्मेवारी र प्राथमिकता","Handover responsibility and priority"))
+  const start=field(form,t("आयोजक परिवार","Host household"),"select")
+  start.add(new Option("—",""))
+  const title=f=>f.code+" · "+f.representative
+  for(const f of data.families) start.add(new Option(title(f),f.id))
+  const body=add(form,"div")
+  const people=new Map(data.people.map(p=>[p.id,p]))
+  start.onchange=()=>{
+    body.replaceChildren()
+    form.onsubmit=e=>e.preventDefault()
+    const host=house(Number(start.value))
+    if (!host) return
+    const hosts=new Set(data.families.filter(f=>f===host || (host.handover_plan && host.handover_plan===f.handover_plan)).map(f=>f.id))
+    const order=[...(host.verifier_order??[])]
+    const editable=!data.pending && !data.queue.length && (key || navigator.onLine)
+    const current=add(body,"p")
+    const update=()=>{current.textContent=t("आयोजक","Hosts")+" · "+[...hosts].map(id=>title(house(id))).join(", ")}
+    update()
+    if(editable) {
+      const others=add(body,"details")
+      add(others,"summary",t("अरू आयोजक परिवार छान्नुहोस्","Share this list with other hosts"))
+      const list=add(others,"div","","list")
+      for(const f of data.families.filter(f=>f!==host)) {
+        const row=add(list,"label")
+        const check=add(row,"input")
+        check.type="checkbox"
+        check.checked=hosts.has(f.id)
+        row.append(title(f))
+        check.onchange=()=>{
+          if (check.checked) hosts.add(f.id)
+          else hosts.delete(f.id)
+          update()
+        }
+      }
+      add(others,"small",t("छानिएका परिवारको सूची मात्र बदलिन्छ।","Only checked households and the selected host receive the updated list."))
+    }
+    add(body,"small",t("क्रम सुझाव हो। सूचीका जोसुकैले हस्तान्तरण गर्न सक्नुहुन्छ।",
+      "Any listed person can verify. Put the preferred person first."))
+    const ranked=add(body,"div")
+    function draw() {
+      ranked.replaceChildren()
+      order.forEach((id,i)=>{
+        const row=add(ranked,"div","","tools")
+        add(row,"span",(i+1)+". "+(people.has(id)?label(people.get(id)):t("पुनः जाँच्नुहोस्","Review member")))
+        if(!editable) return
+        function control(text,change) {
+          const node=add(row,"button",text)
+          node.type="button"
+          node.onclick=()=>{change();dirty=true;draw()}
+        }
+        if(i) control(t("माथि","Move up"),()=>{order.splice(i-1,0,...order.splice(i,1))})
+        control(t("हटाउनुहोस्","Remove"),()=>order.splice(i,1))
+      })
+      if(!order.length) add(ranked,"p",t("सूची छैन।","No verifiers assigned."))
+    }
+    draw()
+    if(!editable) return
+    const search=field(body,t("जिम्मेवार व्यक्ति खोज्नुहोस्","Find a verifier"),"search",120,false)
+    const results=add(body,"div","","list")
+    search.oninput=()=>{
+      results.replaceChildren()
+      if(!search.value.trim()) return
+      for(const p of people.values()) {
+        if (hosts.has(p.family) || order.includes(p.id) || !matches(p,search.value)) continue
+        const option=add(results,"button",label(p))
+        option.type="button"
+        option.onclick=()=>{order.push(p.id);dirty=true;draw();search.value="";results.replaceChildren()}
+      }
+      if(!results.childElementCount) add(results,"small",t("अर्को घरको व्यक्ति खोज्नुहोस्।","Choose someone from outside the host households."))
+    }
+    const saveButton=add(body,"button",t("प्राथमिकता सुरक्षित गर्नुहोस्","Save handover priority"))
+    saveButton.type="submit"
+    form.onsubmit=e=>{
+      e.preventDefault()
+      run(async()=>{
+        if(!order.length || order.some(id=>!people.has(id)||hosts.has(people.get(id).family)))
+          return status(t("आयोजक बाहिरका व्यक्ति छान्नुहोस्।","Choose at least one verifier. Remove any host household members."))
+        const summary=current.textContent+" — "+order.map(id=>label(people.get(id))).join(" → ")
+        if(!confirm(t("छानिएका परिवारको सूची बदल्ने?","Replace the priority lists for these hosts?")+"\n"+summary)) return status("")
+        const request={owner:data.owner,submission_id:crypto.randomUUID(),verifiers:order,
+          hosts:Object.fromEntries([...hosts].map(id=>[id,house(id).revision])),
+          member_homes:Object.fromEntries(order.map(id=>[id,people.get(id).family]))}
+        await save({...data,pending:{priority:true,request,summary}})
+        render()
+        if(navigator.onLine) await sync()
+        else status(waiting)
+      })
+    }
+  }
+  form.oninput=e=>{if(e.target!==start) dirty=true}
+}
+
 function branchRegister(parent) {
   if (!data.branches) return
   const box=add(parent,"details")
@@ -563,6 +661,7 @@ function render() {
     if (used) add(item,"small",t("पहिले सम्बन्धित दर्ता पठाउनुहोस्।","Another queued person depends on this record."))
   }
   branchRegister(overview)
+  priorityRegister(overview)
   if(data.people.some(p=>p.role)) kinRegister(overview)
   if (!data.families.length) return add(overview,"p",t("पहिले पोर्टलमा घर दर्ता गर्नुहोस्।","Register a household in the portal first."))
   const people=everyone()
