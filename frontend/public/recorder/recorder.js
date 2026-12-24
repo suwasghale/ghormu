@@ -123,7 +123,7 @@ function render() {
     priority.append(title)
     for (const v of ceremony.verifiers) {
       const row = document.createElement("div")
-      row.textContent = v.priority + ". " + v.name + " · " + v.code
+      row.textContent = v.priority + ". " + v.name + " · " + v.code + (v.principal ? " → " + v.principal : "")
       priority.append(row)
     }
     const note = document.createElement("small")

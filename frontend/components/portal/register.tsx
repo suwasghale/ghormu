@@ -18,7 +18,7 @@ function matchesFamily(f: Family, search: string) {
 }
 type Ceremony = { id: number; kind: string; recipient: string; date: string; host: number; gift_cost: string | null
   requires_verifier?: boolean; verifier_label?: string
-  verifiers?: { id: number; priority: number; name: string; code: string }[]
+  verifiers?: { id: number; priority: number; name: string; code: string; grant?: string; principal?: string }[]
 }
 type Entry = { id: number; revision: number; family: number; contributor: string; amount: string }
 
@@ -43,6 +43,11 @@ function WriteForm({ path, refresh, title, children, t, confirm }: {
     const form = event.currentTarget
     const data = Object.fromEntries(new FormData(form))
     if (!data.parent) delete data.parent
+    if (typeof data.verifier === "string" && data.verifier.includes("/")) {
+      const [verifier, grant] = data.verifier.split("/")
+      data.verifier = verifier
+      data.grant = grant
+    }
     setBusy(true)
     setMessage("")
     try {
@@ -175,7 +180,9 @@ function Ledger({ ceremony, events, families, t }: { ceremony: Ceremony; events:
         <label>{t("हस्तान्तरण जाँच्ने व्यक्ति", "Handover verifier")}
           <select className={input} name="verifier" defaultValue="" required>
             <option value="">—</option>
-            {ceremony.verifiers?.map(v => <option key={v.id} value={v.id}>{v.priority}. {v.name} · {v.code}</option>)}
+            {ceremony.verifiers?.map(v => <option key={v.grant ?? v.id} value={v.grant ? v.id + "/" + v.grant : v.id}>
+              {v.priority}. {v.name} · {v.code}{v.principal && t(" — प्रतिनिधि, ", " on behalf of ") + v.principal}
+            </option>)}
           </select>
         </label>
         <small>{ceremony.verifiers?.length
@@ -218,7 +225,7 @@ function Register({ community, t }: { community: Community; t: Translate }) {
       <h2 className={heading}>{t("परिवार दर्ता", "Family register")} · {list.length}</h2>
       <a className="block py-2 font-semibold underline underline-offset-4"
         href={`/recorder/tree.html?community=${encodeURIComponent(community.slug)}&lang=${t("ne","en")}`}>
-        {t("वंशवृक्ष र पुस्ता · शाखा, घरको कोड र हस्तान्तरण प्राथमिकता", "Family tree and generations · Branches, household codes and handover priority")}
+        {t("वंशवृक्ष र पुस्ता · शाखा, हस्तान्तरण र प्रतिनिधि", "Family tree and generations · Branches, handover priority and delegation")}
       </a>
       <a href={historyUrl} className="block font-semibold underline underline-offset-4">
         {t("परिवारको सहयोग इतिहास हेर्नुहोस् वा अफलाइन राख्नुहोस्", "View or save family contribution history offline")}

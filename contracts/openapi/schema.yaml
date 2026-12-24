@@ -2737,6 +2737,38 @@ paths:
               schema:
                 $ref: '#/components/schemas/PrioritySaved'
           description: ''
+  /api/v1/communities/{slug}/tree/delegations/:
+    post:
+      operationId: communities_tree_delegations_create
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DelegationFormRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DelegationFormRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DelegationFormRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GrantRecord'
+          description: ''
   /api/v1/communities/{slug}/tree/:
     get:
       operationId: communities_tree_retrieve
@@ -6006,6 +6038,9 @@ components:
     Handover:
       type: object
       properties:
+        grant:
+          type: string
+          format: uuid
         verifier:
           type: integer
           minimum: 1
@@ -6029,6 +6064,9 @@ components:
     HandoverRequest:
       type: object
       properties:
+        grant:
+          type: string
+          format: uuid
         verifier:
           type: integer
           minimum: 1
@@ -10179,6 +10217,11 @@ components:
     HouseholdActionRequest:
       type: object
       properties:
+        transfer_hosts:
+          type: object
+          additionalProperties:
+            type: string
+            format: uuid
         owner:
           type: string
           format: uuid
@@ -10304,6 +10347,11 @@ components:
     VerifierOption:
       type: object
       properties:
+        grant:
+          type: string
+          format: uuid
+        principal:
+          type: string
         id:
           type: integer
         priority:
@@ -10317,6 +10365,87 @@ components:
       - id
       - name
       - priority
+    DelegationFormRequest:
+      type: object
+      properties:
+        owner:
+          type: string
+          format: uuid
+        submission_id:
+          type: string
+          format: uuid
+        ceremony:
+          type: integer
+          minimum: 1
+        member:
+          type: integer
+          minimum: 1
+        delegate:
+          type: string
+          format: uuid
+        household:
+          type: integer
+          minimum: 1
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 240
+        revoke:
+          type: string
+          format: uuid
+        authorized:
+          type: boolean
+      required:
+      - authorized
+      - ceremony
+      - delegate
+      - household
+      - member
+      - owner
+      - reason
+      - submission_id
+    GrantRecord:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        ceremony:
+          type: integer
+        member:
+          type: integer
+        delegate:
+          type: string
+          format: uuid
+        household:
+          type: integer
+        recorded_at:
+          type: string
+          format: date-time
+          readOnly: true
+        reason:
+          type: string
+          maxLength: 240
+        revoked_at:
+          type: string
+          format: date-time
+          nullable: true
+        revocation_id:
+          type: string
+          format: uuid
+          nullable: true
+        revocation_reason:
+          type: string
+          maxLength: 240
+      required:
+      - ceremony
+      - delegate
+      - household
+      - id
+      - member
+      - reason
+      - recorded_at
     TreeHousehold:
       type: object
       properties:
@@ -10480,6 +10609,14 @@ components:
     TreeSnapshot:
       type: object
       properties:
+        open_events:
+          type: array
+          items:
+            $ref: '#/components/schemas/Ceremony'
+        delegations:
+          type: array
+          items:
+            $ref: '#/components/schemas/GrantRecord'
         owner:
           type: string
           format: uuid
@@ -10509,7 +10646,9 @@ components:
       - branches
       - changes
       - community
+      - delegations
       - families
+      - open_events
       - owner
       - people
     VillageProposalSummary:

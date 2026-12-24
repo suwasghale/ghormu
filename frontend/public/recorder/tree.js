@@ -97,7 +97,9 @@ async function refresh() {
   const next=await snapshot(data.owner)
   const known=new Set(next.people.map(p=>p.id))
   next.queue=data.queue.filter(p=>!known.has(p.id))
-  const confirmed=data.pending?.priority
+  const confirmed=data.pending?.delegation
+    ? next.delegations?.some(g=>(data.pending.request.revoke?g.revocation_id:g.id)===data.pending.request.submission_id)
+    : data.pending?.priority
     ? next.families.some(f=>f.handover_plan===data.pending.request.submission_id)
     : data.pending?.kinship
     ? next.people.some(p=>p.id===data.pending.request.id && p.profile_change===data.pending.request.submission_id)
@@ -115,7 +117,7 @@ async function sync() {
   await refresh()
   if (data.pending) {
     try {
-      const route=data.pending.priority ? "/priorities" : data.pending.kinship ? "/kinship" :
+      const route=data.pending.delegation ? "/delegations" : data.pending.priority ? "/priorities" : data.pending.kinship ? "/kinship" :
         data.pending.registration ? "/register" : "/changes"
       await api(path+route,data.pending.request)
     } catch (error) {
@@ -431,9 +433,17 @@ function household(person) {
   })
   const head=field(form,f.code+" · "+t("प्रतिनिधि","Representative"),"select")
   const branch=field(form,t("नयाँ घरको प्रतिनिधि","New household representative"),"select")
+  const affected=data.families.filter(h=>h.verifier_order?.includes(f.representative_person))
+  const transferRow=add(form,"label")
+  const transfer=add(transferRow,"input")
+  transfer.type="checkbox"
+  transferRow.append(t("हस्तान्तरणको जिम्मेवारी पनि सार्नुहोस्","Transfer handover duties to successor"))
+  add(transferRow,"small",affected.map(h=>h.code).join(", ")+" · "+t("यी परिवारको पुरानो प्रतिनिधि अनुमति फेरि दिनुपर्छ।","These hosts will need new ceremony delegations. Completed handovers stay unchanged."))
   const selectedIds=()=>mode.value==="split" ? checks.filter(c=>c.input.checked).map(c=>c.p.id) : []
   function choices() {
     const split=mode.value==="split"
+    transferRow.hidden=split || !affected.length
+    if(split) transfer.checked=false
     const ids=selectedIds()
     moving.hidden=branch.parentElement.hidden=branch.disabled=!split
     for (const select of [head,branch]) {
@@ -455,16 +465,97 @@ function household(person) {
     const ids=selectedIds()
     const names=members.filter(p=>ids.includes(p.id)).map(p=>p.name)
     const summary=f.code+" · "+f.representative+" → "+head.selectedOptions[0].text+
+      (transfer.checked?"\n"+transferRow.textContent+"\n":"")+
       (ids.length ? "\n"+t("नयाँ घर","New household")+" · "+branch.selectedOptions[0].text+"\n"+names.join(", ") : "")
     if (!reason.value.trim() || !confirm(summary+"\n"+t("इन्टरनेट हुँदा यो परिवर्तन लागू हुन्छ। जारी राख्ने?","Apply this change when online?"))) return status("")
     const request={owner:data.owner,submission_id:crypto.randomUUID(),family:f.id,revision:f.revision,
       roster:Object.fromEntries(members.map(p=>[p.id,p.revision])),representative:head.value,
       moving:ids,branch_head:ids.length ? branch.value : null,reason:reason.value.trim()}
+    if(transfer.checked) request.transfer_hosts=Object.fromEntries(affected.map(h=>[h.id,h.handover_plan]))
     await save({...data,pending:{request,summary}})
     render()
     if (navigator.onLine) await sync()
     else status(waiting)
   })
+}
+
+function delegationRegister(parent) {
+  if(!data.open_events) return
+  const form=panel(parent,t("एक समारोहका लागि प्रतिनिधि","Delegate for one ceremony"))
+  if(!data.open_events.length) {
+    add(form,"p",t("पहिले खुला समारोहको आयोजकको प्राथमिकता सूची बनाउनुहोस्।","Set a host's handover list for an open ceremony first."))
+    return
+  }
+  const event=field(form,t("समारोह","Open ceremony"),"select")
+  event.add(new Option("—",""))
+  for(const e of data.open_events) event.add(new Option(e.date+" · "+e.recipient+" · "+house(e.host).code,e.id))
+  const body=add(form,"div")
+  const editable=!data.pending && !data.queue.length && (key || navigator.onLine)
+  event.onchange=()=>{
+    body.replaceChildren()
+    form.onsubmit=e=>e.preventDefault()
+    const ceremony=data.open_events.find(e=>e.id===Number(event.value))
+    if(!ceremony) return
+    const principals=ceremony.verifiers.filter(v=>!v.grant)
+    const grants=data.delegations.filter(g=>g.ceremony===ceremony.id && principals.some(v=>v.id===g.member))
+    const active=grants.filter(g=>!g.revoked_at)
+    const person=id=>data.people.find(p=>p.id===id)
+    const title=g=>principals.find(v=>v.id===g.member).name+" → "+person(g.delegate)?.name
+    for(const g of grants) {
+      const row=add(body,"article")
+      add(row,"strong",title(g))
+      const valid=ceremony.verifiers.some(v=>v.grant===g.id)
+      add(row,"small",when(g.recorded_at)+" · "+g.reason)
+      if(g.revoked_at) add(row,"small",t("रद्द","Revoked")+" · "+when(g.revoked_at)+" · "+g.revocation_reason)
+      else add(row,"small",valid?t("सक्रिय","Active"):t("घर परिवर्तन भयो। पुनः जाँच्नुहोस्।","Household changed. Review this delegation."))
+    }
+    if(!editable) return
+    const member=field(body,t("अधिकार दिने व्यक्ति","Authorizing verifier"),"select")
+    member.add(new Option("—",""))
+    for(const v of principals) member.add(new Option(v.priority+". "+v.name+" · "+v.code,v.id))
+    const fields=add(body,"div")
+    member.onchange=()=>{
+      fields.replaceChildren()
+      form.onsubmit=e=>e.preventDefault()
+      if(!member.value) return
+      const grant=active.find(g=>g.member===Number(member.value))
+      const delegate=field(fields,t("प्रतिनिधि","Temporary delegate"),"select")
+      delegate.add(new Option("—",""))
+      if(grant) delegate.disabled=delegate.parentElement.hidden=true
+      else for(const p of data.people) {
+        if(p.family===ceremony.host || house(ceremony.host).verifier_order.includes(p.id) ||
+          active.some(g=>g.delegate===p.id)) continue
+        delegate.add(new Option(label(p),p.id))
+      }
+      const reason=field(fields,t("कारण","Reason"),"textarea",240)
+      const check=add(fields,"label")
+      const auth=add(check,"input")
+      auth.type="checkbox"
+      auth.required=true
+      check.append(t("मैले अधिकार दिने व्यक्तिको सहमति पुष्टि गरेको छु।","I confirmed the authorizing verifier’s consent."))
+      add(fields,"small",t("यो समारोहका लागि मात्र। सिङ्क भएपछि मात्र लागू हुन्छ।","Only this ceremony. Changes take effect after sync."))
+      const action=grant?t("प्रतिनिधि रद्द गर्नुहोस्","Revoke delegation"):t("प्रतिनिधि तोक्नुहोस्","Authorize delegate")
+      add(fields,"button",action).type="submit"
+      form.onsubmit=e=>{
+        e.preventDefault()
+        run(async()=>{
+          if(!reason.value.trim()) return status(t("कारण लेख्नुहोस्।","Enter a reason."))
+          const request={owner:data.owner,submission_id:crypto.randomUUID(),ceremony:ceremony.id,
+            member:Number(member.value),delegate:grant?.delegate??delegate.value,
+            household:grant?.household??person(delegate.value).family,authorized:auth.checked,reason:reason.value.trim()}
+          if(grant) request.revoke=grant.id
+          const summary=action+" · "+event.selectedOptions[0].text+" · "+
+            (grant?title(grant):member.selectedOptions[0].text+" → "+delegate.selectedOptions[0].text)
+          if(!confirm(summary)) return status("")
+          await save({...data,pending:{delegation:true,request,summary}})
+          render()
+          if(navigator.onLine) await sync()
+          else status(waiting)
+        })
+      }
+    }
+  }
+  form.oninput=()=>{dirty=true}
 }
 
 function priorityRegister(parent) {
@@ -662,6 +753,7 @@ function render() {
   }
   branchRegister(overview)
   priorityRegister(overview)
+  delegationRegister(overview)
   if(data.people.some(p=>p.role)) kinRegister(overview)
   if (!data.families.length) return add(overview,"p",t("पहिले पोर्टलमा घर दर्ता गर्नुहोस्।","Register a household in the portal first."))
   const people=everyone()

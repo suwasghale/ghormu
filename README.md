@@ -355,6 +355,33 @@ The encrypted family tree can queue one list change while offline. Sync
 first, then refresh the ceremony recorder to see the latest list. Final
 handover requires an online connection and the current verified total.
 
+## Ceremony delegation and succession (5.6)
+
+Apply communities migration 0016. Refresh **Family tree and generations**.
+An assigned administrator records the verifier's authorization after confirming
+it with them. This does not grant portal access or collect a digital signature.
+
+- **Delegate for one ceremony** lists open ceremonies with a handover plan.
+  Select the ceremony, authorizing verifier and a registered community member
+  outside the host household. People already on the list verify directly.
+  Record the reason and confirm consent. The original verifier remains eligible.
+  Choose the same verifier again to revoke the delegation before closing.
+- At handover, choose the delegate shown acting on behalf of the verifier.
+  The server checks the ceremony, current plan, household and revocation again.
+  The receipt shows the delegate followed by the original verifier. Changing
+  a host's priority list invalidates its previous ceremony delegations.
+- **Choose representative or split household → Appoint representative** can
+  transfer handover duties when the outgoing representative is linked to a
+  person. Review the displayed host codes and opt in to replace the predecessor
+  across those shared lists. An existing successor keeps the higher priority
+  of the two. All delegations on replaced lists need fresh authorization.
+  Leaving the option unchecked changes only household representation.
+
+One encrypted change can wait offline. A grant or revocation takes effect
+only after server sync. Sync before finalizing and refresh the portal.
+Finalization still requires connectivity. Completed records keep the names,
+codes and priority recorded at handover.
+
 ## Buses and jeeps
 
 Open /ne/explore/transport or /en/explore/transport. In Django admin, add one Transport service per departure and direction. Enter the other endpoint, boarding point, operating days and operator. Use Nepal time and the one-way fare per seat in NPR. Leave the time or fare blank if unconfirmed. Keep private numbers out of public text. Confirm permission again on each save to display a phone number.

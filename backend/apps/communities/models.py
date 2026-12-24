@@ -126,7 +126,14 @@ class Ceremony(models.Model):
     verified_by = models.ForeignKey(
         HandoverMember, null=True, editable=False, on_delete=models.PROTECT
     )
-    verifier_label = models.CharField(max_length=180, blank=True, editable=False)
+    verification_grant = models.ForeignKey(
+        "VerificationGrant",
+        null=True,
+        editable=False,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    verifier_label = models.CharField(max_length=380, blank=True, editable=False)
 
     def __str__(self):
         return f"{self.date} · {self.recipient}"
@@ -610,3 +617,36 @@ class HouseholdChange(models.Model):
 
     def __str__(self):
         return f"{self.family} ({self.recorded_at})"
+
+
+class VerificationGrant(models.Model):
+    id = models.UUIDField(primary_key=True, editable=False)
+    ceremony = models.ForeignKey(
+        Ceremony, on_delete=models.PROTECT, related_name="grants"
+    )
+    member = models.ForeignKey(HandoverMember, on_delete=models.PROTECT)
+    delegate = models.ForeignKey(FamilyPerson, on_delete=models.PROTECT)
+    household = models.ForeignKey(Family, on_delete=models.PROTECT)
+    recorded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    recorded_at = models.DateTimeField(auto_now_add=True)
+    reason = models.CharField(max_length=240)
+    revoked_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT, related_name="+"
+    )
+    revoked_at = models.DateTimeField(null=True)
+    revocation_id = models.UUIDField(null=True, unique=True)
+    revocation_reason = models.CharField(max_length=240, blank=True)
+
+    def __str__(self):
+        return f"{self.ceremony_id} · {self.delegate}"
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["ceremony", "member"],
+                condition=models.Q(revoked_at__isnull=True),
+                name="one_grant_per_verifier",
+            )
+        ]

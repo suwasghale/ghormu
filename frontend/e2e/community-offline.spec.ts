@@ -261,7 +261,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v15")
+      const cache = await caches.open("ceremony-recorder-shell-v16")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")
@@ -755,6 +755,7 @@ test("private assistance survives offline reload, then moves through review and 
 test("family tree follows generations and syncs an encrypted offline child", async ({ context, page }) => {
   const owner = "3dc7111a-c023-4bb9-a74a-ce75d85cf5d9"
   const branches=[{id:4,clan:"Example",name:"East",number:1}]
+  const delegations:Array<{id:string;ceremony:number;member:number;delegate:string;reason:string;recorded_at:string}>=[]
   const changes:unknown[]=[]
   const families=[{id:1,code:"GH001",representative:"Root",revision:0},{id:2,code:"GH001-1",representative:"Branch",revision:0}]
   const people = [
@@ -771,6 +772,14 @@ test("family tree follows generations and syncs an encrypted offline child", asy
     res.setHeader("Content-Type","application/json")
     const json = (value:unknown) => res.end(JSON.stringify(value))
     if (url === "/api/proxy/auth/me") return json({ data:{id:owner} })
+    if (url === "/api/proxy/communities/ghale/tree/delegations") {
+      const chunks=[]
+      for await(const chunk of req) chunks.push(chunk)
+      const body=JSON.parse(Buffer.concat(chunks).toString())
+      if(body.ceremony!==7 || body.member!==8 || body.delegate!==people[2].id || !body.authorized) return res.writeHead(400).end()
+      delegations.push({...body,id:body.submission_id,recorded_at:new Date().toISOString()})
+      return json(delegations[0])
+    }
     if (url === "/api/proxy/communities/ghale/tree/priorities") {
       const chunks=[]
       for await(const chunk of req) chunks.push(chunk)
@@ -808,7 +817,9 @@ test("family tree follows generations and syncs an encrypted offline child", asy
     }
     if (url !== "/api/proxy/communities/ghale/tree") return res.writeHead(404).end()
     if (req.method === "GET") return json({owner,community:"ghale",as_of:new Date().toISOString(),people,
-      families:families.map(f=>({verifier_order:[],handover_plan:null,...f})),changes,branches})
+      families:families.map(f=>({verifier_order:[],handover_plan:null,...f})),changes,branches,delegations,
+      open_events:[{id:7,host:2,date:"2026-12-01",recipient:"Visitor",verifiers:[{id:8,priority:1,name:"Maya",code:"GH-01-01"},
+        ...delegations.map(g=>({id:8,grant:g.id,principal:"Maya",name:"Dawa",priority:1,code:"GH001-1-1"}))]}]})
     const chunks=[]
     for await (const chunk of req) chunks.push(chunk)
     const body=JSON.parse(Buffer.concat(chunks).toString())
@@ -927,6 +938,26 @@ test("family tree follows generations and syncs an encrypted offline child", asy
     await priorities.click()
     await hosts.selectOption("3")
     await expect(page.getByText(/1\. Maya/)).toBeVisible()
+    await context.setOffline(true)
+    const delegate=page.getByText("Delegate for one ceremony")
+    await delegate.click()
+    await page.getByLabel("Open ceremony").selectOption("7")
+    await page.getByLabel("Authorizing verifier").selectOption("8")
+    await page.getByLabel("Temporary delegate").selectOption(people[2].id)
+    await page.locator("#overview textarea").fill("Travel")
+    await page.getByLabel(/confirmed the authorizing/).check()
+    await page.getByText("Authorize delegate").click()
+    await expect(page.locator("#overview")).toContainText("Pending sync 1")
+    await page.reload()
+    await page.getByLabel("Device passphrase").fill("private family tree")
+    await page.getByText("Unlock").click()
+    await expect(page.locator("#overview")).toContainText("Travel")
+    await context.setOffline(false)
+    await expect(page.getByRole("status")).toHaveText("Up to date.")
+    await delegate.click()
+    await page.getByLabel("Open ceremony").selectOption("7")
+    await expect(page.getByText("Maya → Dawa")).toBeVisible()
+    expect(delegations).toHaveLength(1)
     expect(await page.evaluate(()=>document.body.scrollWidth<=innerWidth)).toBe(true)
   } finally {
     server.closeAllConnections()

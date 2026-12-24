@@ -1,3 +1,4 @@
+from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from django.db import IntegrityError, transaction
@@ -9,10 +10,17 @@ from rest_framework import generics, serializers
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
-from .api import AssignedCommunityMixin, FamilySerializer
+from .api import (
+    AssignedCommunityMixin,
+    CeremonySerializer,
+    FamilySerializer,
+    eligible_members,
+    with_verifiers,
+)
 from .branches import BranchRecord, allocate
 from .models import (
     AncestralBranch,
+    Ceremony,
     Community,
     Family,
     FamilyPerson,
@@ -20,6 +28,7 @@ from .models import (
     HandoverPlan,
     HouseholdChange,
     KinshipRole,
+    VerificationGrant,
 )
 
 PRIVATE = {"Cache-Control": "private, no-store"}
@@ -89,7 +98,26 @@ class HouseholdChangeRecord(serializers.ModelSerializer):
         )
 
 
+class GrantRecord(serializers.ModelSerializer):
+    class Meta:
+        model = VerificationGrant
+        fields = (
+            "id",
+            "ceremony",
+            "member",
+            "delegate",
+            "household",
+            "recorded_at",
+            "reason",
+            "revoked_at",
+            "revocation_id",
+            "revocation_reason",
+        )
+
+
 class TreeSnapshot(serializers.Serializer):
+    open_events = CeremonySerializer(many=True)
+    delegations = GrantRecord(many=True)
     owner = serializers.UUIDField()
     community = serializers.CharField()
     branches = BranchRecord(many=True)
@@ -179,6 +207,16 @@ class FamilyTree(AssignedCommunityMixin, generics.GenericAPIView):
             "owner": request.user.pk,
             "community": slug,
             "as_of": timezone.now(),
+            "open_events": with_verifiers(
+                Ceremony.objects.filter(
+                    host__community=self.community,
+                    gift_cost__isnull=True,
+                    host__handover_plan__isnull=False,
+                )
+            ),
+            "delegations": VerificationGrant.objects.filter(
+                ceremony__host__community=self.community
+            ).order_by("-recorded_at"),
             "branches": AncestralBranch.objects.filter(community=self.community),
             "families": Family.objects.filter(community=self.community)
             .select_related("ancestry", "handover_plan")
@@ -265,6 +303,9 @@ class FamilyTree(AssignedCommunityMixin, generics.GenericAPIView):
 
 
 class HouseholdAction(serializers.Serializer):
+    transfer_hosts = serializers.DictField(
+        child=serializers.UUIDField(), required=False, allow_empty=False
+    )
     owner = serializers.UUIDField()
     submission_id = serializers.UUIDField()
     family = serializers.IntegerField(min_value=1)
@@ -343,6 +384,18 @@ class HouseholdChanges(AssignedCommunityMixin, generics.GenericAPIView):
         elif branch_head is not None or family.representative_person_id == head:
             raise ValidationError("Select a new representative.")
 
+        if "transfer_hosts" in data:
+            if moving or not family.representative_person_id:
+                raise ValidationError(
+                    "Select a linked predecessor and appoint a successor."
+                )
+            transfer_priorities(
+                family,
+                people[head],
+                data["transfer_hosts"],
+                request.user,
+                data["submission_id"],
+            )
         old_name = family.representative
         branch = None
         if moving:
@@ -581,3 +634,153 @@ class HandoverPriorities(AssignedCommunityMixin, generics.GenericAPIView):
             handover_plan=plan, revision=F("revision") + 1
         )
         return Response({"submission_id": token}, headers=PRIVATE)
+
+
+def transfer_priorities(family, successor, expected, user, submission_id):
+    # Clone each affected plan once so shared hosts stay together.
+    hosts = (
+        Family.objects.filter(
+            community=family.community,
+            handover_plan__members__person_id=family.representative_person_id,
+            handover_plan__members__household=family,
+        )
+        .select_related("handover_plan")
+        .prefetch_related("handover_plan__members__person")
+    )
+    if {str(h.pk): h.handover_plan_id for h in hosts} != expected:
+        raise ValidationError("Priority lists changed. Refresh the tree.")
+    for original in {h.handover_plan for h in hosts}:
+        members = list(original.members.all())
+        if any(m.person.family_id != m.household_id for m in members):
+            raise ValidationError(
+                "Review moved verifiers before transferring the list."
+            )
+        updated = HandoverPlan.objects.create(
+            id=uuid4(),
+            community=family.community,
+            created_by=user,
+            assignments={
+                "succession": str(submission_id),
+                "previous": str(original.pk),
+            },
+        )
+        seen = set()
+        for m in members:
+            person = (
+                successor
+                if m.person_id == family.representative_person_id
+                else m.person
+            )
+            if person.pk in seen:
+                continue
+            seen.add(person.pk)
+            HandoverMember.objects.create(
+                plan=updated,
+                person=person,
+                household_id=person.family_id,
+                priority=len(seen),
+            )
+        Family.objects.filter(
+            community=family.community, handover_plan=original
+        ).update(revision=F("revision") + 1, handover_plan=updated)
+
+
+class DelegationForm(serializers.Serializer):
+    owner = serializers.UUIDField()
+    submission_id = serializers.UUIDField()
+    ceremony = serializers.IntegerField(min_value=1)
+    member = serializers.IntegerField(min_value=1)
+    delegate = serializers.UUIDField()
+    household = serializers.IntegerField(min_value=1)
+    reason = serializers.CharField(max_length=240)
+    revoke = serializers.UUIDField(required=False)
+    authorized = serializers.BooleanField()
+
+    def validate_authorized(self, value):
+        if not value:
+            raise ValidationError("Confirm the verifier's authorization.")
+        return value
+
+
+class Delegations(AssignedCommunityMixin, generics.GenericAPIView):
+    queryset = VerificationGrant.objects.none()
+    serializer_class = DelegationForm
+
+    @extend_schema(responses=GrantRecord)
+    @transaction.atomic
+    def post(self, request, slug):
+        form = self.get_serializer(data=request.data)
+        form.is_valid(raise_exception=True)
+        d = form.validated_data
+        community = Community.objects.select_for_update().get(pk=self.community.pk)
+        if (
+            d["owner"] != request.user.pk
+            or not community.administrators.filter(pk=request.user.pk).exists()
+        ):
+            raise PermissionDenied()
+        event = get_object_or_404(
+            Ceremony.objects.select_for_update(),
+            pk=d["ceremony"],
+            host__community=community,
+        )
+        token = d["submission_id"]
+        revoking = "revoke" in d
+        keys = {
+            "ceremony": event,
+            "member_id": d["member"],
+            "delegate_id": d["delegate"],
+            "household_id": d["household"],
+        }
+        if revoking:
+            previous = VerificationGrant.objects.filter(revocation_id=token).first()
+            matches = {
+                **keys,
+                "pk": d["revoke"],
+                "revocation_reason": d["reason"],
+                "revoked_by": request.user,
+            }
+        else:
+            previous = VerificationGrant.objects.filter(pk=token).first()
+            matches = {**keys, "reason": d["reason"], "recorded_by": request.user}
+        if previous:
+            if any(getattr(previous, k) != v for k, v in matches.items()):
+                raise ValidationError("Submission already used.")
+            return Response(GrantRecord(previous).data, headers=PRIVATE)
+        if event.gift_cost is not None:
+            raise ValidationError("The ceremony is closed.")
+        if revoking:
+            grant = event.grants.filter(pk=d["revoke"], revoked_at=None, **keys).first()
+            if not grant:
+                raise ValidationError("Review the current delegation.")
+            grant.revoked_at = timezone.now()
+            grant.revoked_by = request.user
+            grant.revocation_reason = d["reason"]
+            grant.revocation_id = token
+            grant.save()
+        else:
+            members = eligible_members(event)
+            if d["member"] not in {m.pk for m in members} or d["delegate"] in {
+                m.person_id for m in members
+            }:
+                raise ValidationError(
+                    "Choose a current verifier and a distinct delegate."
+                )
+            if (
+                d["household"] == event.host_id
+                or not FamilyPerson.objects.filter(
+                    pk=d["delegate"],
+                    family_id=d["household"],
+                    family__community=community,
+                ).exists()
+            ):
+                raise ValidationError("Choose a non-host delegate from this community.")
+            active = event.grants.filter(
+                revoked_at=None, member__plan_id=event.host.handover_plan_id
+            )
+            if (
+                active.filter(member_id=d["member"]).exists()
+                or active.filter(delegate_id=d["delegate"]).exists()
+            ):
+                raise ValidationError("Revoke the previous authorization first.")
+            grant = VerificationGrant.objects.create(id=token, **matches)
+        return Response(GrantRecord(grant).data, headers=PRIVATE)

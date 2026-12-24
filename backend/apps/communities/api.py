@@ -82,6 +82,8 @@ class FamilySerializer(serializers.ModelSerializer):
 
 
 class VerifierOption(serializers.Serializer):
+    grant = serializers.UUIDField(required=False)
+    principal = serializers.CharField(required=False)
     id = serializers.IntegerField()
     priority = serializers.IntegerField()
     name = serializers.CharField()
@@ -92,6 +94,8 @@ def with_verifiers(query):
     return query.select_related("host__handover_plan").prefetch_related(
         "host__handover_plan__members__person",
         "host__handover_plan__members__household",
+        "grants__delegate",
+        "grants__household",
     )
 
 
@@ -108,6 +112,17 @@ def eligible_members(ceremony):
     ]
 
 
+def active_grants(ceremony):
+    return [
+        g
+        for g in ceremony.grants.all()
+        if g.revoked_at is None
+        and g.delegate.family_id == g.household_id
+        and g.household_id != ceremony.host_id
+        and g.household.community_id == ceremony.host.community_id
+    ]
+
+
 class CeremonySerializer(serializers.ModelSerializer):
     verifiers = serializers.SerializerMethodField()
     requires_verifier = serializers.SerializerMethodField()
@@ -119,15 +134,29 @@ class CeremonySerializer(serializers.ModelSerializer):
     def get_verifiers(self, obj):
         if not self.get_requires_verifier(obj):
             return []
-        return [
-            {
-                "id": m.pk,
-                "priority": m.priority,
-                "name": m.person.name,
-                "code": m.household.code,
-            }
-            for m in eligible_members(obj)
-        ]
+        options = []
+        grants = {g.member_id: g for g in active_grants(obj)}
+        for m in eligible_members(obj):
+            options.append(
+                {
+                    "id": m.pk,
+                    "priority": m.priority,
+                    "name": m.person.name,
+                    "code": m.household.code,
+                }
+            )
+            if grant := grants.get(m.pk):
+                options.append(
+                    {
+                        "id": m.pk,
+                        "priority": m.priority,
+                        "name": grant.delegate.name,
+                        "code": grant.household.code,
+                        "grant": grant.pk,
+                        "principal": m.person.name,
+                    }
+                )
+        return options
 
     class Meta:
         model = Ceremony
@@ -296,6 +325,7 @@ class Contributions(CommunityRegister):
 
 
 class HandoverSerializer(serializers.Serializer):
+    grant = serializers.UUIDField(required=False)
     verifier = serializers.IntegerField(min_value=1, required=False)
     present = serializers.BooleanField(required=False)
 
@@ -343,7 +373,13 @@ class Handover(generics.GenericAPIView):
                 "The collection has changed. Reload and review the total."
             )
         verifier = form.validated_data.get("verifier")
-        if ceremony.gift_cost is not None and verifier != ceremony.verified_by_id:
+        grant_id = form.validated_data.get("grant")
+        if grant_id and not verifier:
+            raise ValidationError("Select the authorizing verifier.")
+        if ceremony.gift_cost is not None and (
+            verifier != ceremony.verified_by_id
+            or grant_id != ceremony.verification_grant_id
+        ):
             raise ValidationError("The completed verifier cannot be changed.")
         if ceremony.gift_cost is None:
             if ceremony.host.handover_plan_id or verifier is not None:
@@ -359,6 +395,24 @@ class Handover(generics.GenericAPIView):
                     f"{member.person.name} · {member.household.code} "
                     f"(#{member.priority})"
                 )
+                if grant_id:
+                    grant = next(
+                        (
+                            g
+                            for g in active_grants(ceremony)
+                            if g.pk == grant_id and g.member_id == member.pk
+                        ),
+                        None,
+                    )
+                    if not grant:
+                        raise ValidationError(
+                            "Delegation changed. Refresh this ceremony."
+                        )
+                    ceremony.verification_grant = grant
+                    ceremony.verifier_label = (
+                        f"{grant.delegate.name} · {grant.household.code} "
+                        f"→ {ceremony.verifier_label}"
+                    )
             ceremony.gift_cost = cost
             ceremony.finalized_by = request.user
             ceremony.finalized_at = timezone.now()
@@ -368,6 +422,7 @@ class Handover(generics.GenericAPIView):
                     "finalized_by",
                     "finalized_at",
                     "verified_by",
+                    "verification_grant",
                     "verifier_label",
                 ]
             )
