@@ -303,6 +303,35 @@ offline on the device. Sync under the original admin account to receive the
 permanent number. Concurrent registrations are numbered in server order.
 Refresh previously downloaded registers to pick up new codes and names.
 
+## Cheli, Bhanja and Bhanji register (5.4)
+
+Apply communities migration 0014 and refresh **Family tree and generations**
+online. Existing people start unclassified and need review. No ceremony
+records or amounts are changed. Only assigned administrators can access
+the tree and participation decisions.
+
+1. Select a person and open **Edit kinship and participation**. Classify the
+   Cheli first. For a Cheli from an older generation, keep the original
+   branch and parent links in the tree.
+2. On the child's record, add the mother under **Parents** and sync. Choose
+   Bhanja or Bhanji and select that Cheli as the linked parent. For their
+   children, choose the next-generation role and the Bhanja or Bhanji parent.
+3. Choose one independent contributor per household. Mark other residents
+   **Shares household**. A married child living separately must have a
+   different household from the linked parent to qualify independently.
+   Next-generation daughters may participate optionally. Exemption needs a
+   reason. Store an exempt relative under an existing family for genealogy
+   without assigning a new contribution code.
+4. Open **Cheli, Bhanja and Bhanji register** to filter by role, participation,
+   person, linked parent or household code. Totals reflect saved profiles,
+   not payments. Review moved members after a household split.
+
+One kinship edit can wait in the encrypted tree at a time. Sync new people
+and parent links first. Reopen and unlock with the original account to sync.
+If someone changed the profile, review the latest record before discarding
+the pending request and entering the correction. The private tree includes
+exemption reasons. Use a trusted device.
+
 ## Buses and jeeps
 
 Open /ne/explore/transport or /en/explore/transport. In Django admin, add one Transport service per departure and direction. Enter the other endpoint, boarding point, operating days and operator. Use Nepal time and the one-way fare per seat in NPR. Leave the time or fare blank if unconfirmed. Keep private numbers out of public text. Confirm permission again on each save to display a phone number.

@@ -2673,6 +2673,38 @@ paths:
               schema:
                 $ref: '#/components/schemas/Registration'
           description: ''
+  /api/v1/communities/{slug}/tree/kinship/:
+    post:
+      operationId: communities_tree_kinship_create
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KinshipFormRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/KinshipFormRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/KinshipFormRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonRecord'
+          description: ''
   /api/v1/communities/{slug}/tree/:
     get:
       operationId: communities_tree_retrieve
@@ -9955,6 +9987,79 @@ components:
       - parents
       - partners
       - revision
+    KinshipFormRequest:
+      type: object
+      properties:
+        owner:
+          type: string
+          format: uuid
+        submission_id:
+          type: string
+          format: uuid
+        id:
+          type: string
+          format: uuid
+        revision:
+          type: integer
+          minimum: 1
+        role:
+          $ref: '#/components/schemas/KinshipRoleEnum'
+        lineage_parent:
+          type: string
+          format: uuid
+          nullable: true
+        married:
+          type: boolean
+        separated:
+          type: boolean
+        participation:
+          $ref: '#/components/schemas/ParticipationEnum'
+        exemption_reason:
+          type: string
+          maxLength: 200
+      required:
+      - exemption_reason
+      - id
+      - lineage_parent
+      - married
+      - owner
+      - participation
+      - revision
+      - role
+      - separated
+      - submission_id
+    KinshipRoleEnum:
+      enum:
+      - unset
+      - main
+      - cheli
+      - bhanja
+      - bhanji
+      - son
+      - daughter
+      type: string
+      description: |-
+        * `unset` - Unclassified
+        * `main` - Main family
+        * `cheli` - Cheli
+        * `bhanja` - Bhanja
+        * `bhanji` - Bhanji
+        * `son` - Next generation son
+        * `daughter` - Next generation daughter
+    ParticipationEnum:
+      enum:
+      - review
+      - independent
+      - shared
+      - optional
+      - exempt
+      type: string
+      description: |-
+        * `review` - Needs review
+        * `independent` - Independent household
+        * `shared` - Shares household
+        * `optional` - Optional
+        * `exempt` - Exempt
     PersonRecord:
       type: object
       properties:
@@ -9972,6 +10077,28 @@ components:
           maximum: 9223372036854775807
           minimum: 0
           format: int64
+          nullable: true
+        role:
+          $ref: '#/components/schemas/KinshipRoleEnum'
+        lineage_parent:
+          type: string
+          format: uuid
+          nullable: true
+        married:
+          type: boolean
+        separated:
+          type: boolean
+        participation:
+          allOf:
+          - $ref: '#/components/schemas/ParticipationEnum'
+          default: review
+        exemption_reason:
+          type: string
+          maxLength: 200
+        profile_change:
+          type: string
+          format: uuid
+          readOnly: true
           nullable: true
         parents:
           type: array
@@ -9992,6 +10119,7 @@ components:
       - family
       - id
       - name
+      - profile_change
     HouseholdActionRequest:
       type: object
       properties:

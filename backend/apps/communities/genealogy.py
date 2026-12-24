@@ -11,7 +11,14 @@ from rest_framework.response import Response
 
 from .api import AssignedCommunityMixin, FamilySerializer
 from .branches import BranchRecord, allocate
-from .models import AncestralBranch, Community, Family, FamilyPerson, HouseholdChange
+from .models import (
+    AncestralBranch,
+    Community,
+    Family,
+    FamilyPerson,
+    HouseholdChange,
+    KinshipRole,
+)
 
 PRIVATE = {"Cache-Control": "private, no-store"}
 
@@ -24,6 +31,13 @@ class PersonRecord(serializers.ModelSerializer):
             "family",
             "name",
             "birth_year",
+            "role",
+            "lineage_parent",
+            "married",
+            "separated",
+            "participation",
+            "exemption_reason",
+            "profile_change",
             "parents",
             "partners",
             "revision",
@@ -185,6 +199,14 @@ class FamilyTree(AssignedCommunityMixin, generics.GenericAPIView):
         person = people.get(pk)
         previous = set()
         if person:
+            if person.lineage_parent_id and person.lineage_parent_id not in parents:
+                raise ValidationError("Update the contribution relationship first.")
+            if person.family_id != family.pk and (
+                person.role != "unset" or person.lineage_children.exists()
+            ):
+                raise ValidationError(
+                    "Use household separation or clear the relationship first."
+                )
             previous = {p.pk for p in person.partners.all()}
             if (
                 person.family_id == family.pk
@@ -327,6 +349,10 @@ class HouseholdChanges(AssignedCommunityMixin, generics.GenericAPIView):
                 ) from exc
             family.people.filter(pk__in=moving).update(
                 family=branch,
+                participation="review",
+                separated=False,
+                exemption_reason="",
+                profile_change=None,
                 revision=F("revision") + 1,
                 edited_by=request.user,
                 updated_at=timezone.now(),
@@ -351,3 +377,109 @@ class HouseholdChanges(AssignedCommunityMixin, generics.GenericAPIView):
             recorded_by=request.user,
         )
         return Response(HouseholdChangeRecord(event).data, headers=PRIVATE)
+
+
+class KinshipForm(serializers.Serializer):
+    owner = serializers.UUIDField()
+    submission_id = serializers.UUIDField()
+    id = serializers.UUIDField()
+    revision = serializers.IntegerField(min_value=1)
+    role = serializers.ChoiceField(choices=KinshipRole.choices)
+    lineage_parent = serializers.UUIDField(allow_null=True)
+    married = serializers.BooleanField()
+    separated = serializers.BooleanField()
+    participation = serializers.ChoiceField(choices=FamilyPerson.Participation.choices)
+    exemption_reason = serializers.CharField(max_length=200, allow_blank=True)
+
+
+class Kinship(AssignedCommunityMixin, generics.GenericAPIView):
+    serializer_class = KinshipForm
+    queryset = FamilyPerson.objects.none()
+
+    @extend_schema(responses=PersonRecord)
+    @transaction.atomic
+    def post(self, request, slug):
+        form = self.get_serializer(data=request.data)
+        form.is_valid(raise_exception=True)
+        data = form.validated_data
+        community = Community.objects.select_for_update().get(pk=self.community.pk)
+        if (
+            data["owner"] != request.user.pk
+            or not community.administrators.filter(pk=request.user.pk).exists()
+        ):
+            raise PermissionDenied()
+        person = get_object_or_404(
+            FamilyPerson, pk=data["id"], family__community=community
+        )
+        values = {
+            k: data[k]
+            for k in (
+                "role",
+                "married",
+                "separated",
+                "participation",
+                "exemption_reason",
+            )
+        }
+        values["lineage_parent_id"] = data["lineage_parent"]
+        if person.profile_change == data["submission_id"]:
+            if any(getattr(person, k) != v for k, v in values.items()):
+                raise ValidationError("This submission has already been used.")
+            return Response(PersonRecord(person).data, headers=PRIVATE)
+        if person.revision != data["revision"]:
+            raise ValidationError("Person changed. Refresh and review.")
+        role = data["role"]
+        status = data["participation"]
+        child = role in ("bhanja", "bhanji")
+        descendant = role in ("son", "daughter")
+        if child or descendant:
+            allowed = ["cheli"] if child else ["bhanja", "bhanji"]
+            parent = person.parents.filter(
+                pk=data["lineage_parent"], family__community=community, role__in=allowed
+            ).first()
+            if not parent:
+                raise ValidationError(
+                    "Select a recorded parent with the correct relationship."
+                )
+            if status in ("independent", "optional") and (
+                not data["married"]
+                or not data["separated"]
+                or parent.family_id == person.family_id
+            ):
+                raise ValidationError(
+                    "A separate contribution needs marriage and a separate household."
+                )
+        elif data["lineage_parent"]:
+            raise ValidationError("Unexpected lineage parent.")
+        if role == "unset" and status != "review":
+            raise ValidationError(
+                "Choose a relationship before deciding participation."
+            )
+        if person.role != role and person.lineage_children.exists():
+            raise ValidationError(
+                "Review the linked children before changing this role."
+            )
+        if status == "exempt" and not data["exemption_reason"]:
+            raise ValidationError("Record the reason for exemption.")
+        if status != "exempt":
+            values["exemption_reason"] = ""
+        if role == "daughter" and status == "independent":
+            raise ValidationError("Next-generation daughters participate optionally.")
+        if status == "optional" and role != "daughter":
+            raise ValidationError(
+                "Optional participation is for next-generation daughters."
+            )
+        if (
+            status in ("independent", "optional")
+            and person.family.people.exclude(pk=person.pk)
+            .filter(participation__in=["independent", "optional"])
+            .exists()
+        ):
+            raise ValidationError("This household already has a contribution record.")
+        for field, value in values.items():
+            setattr(person, field, value)
+        person.profile_change = data["submission_id"]
+        person.revision += 1
+        person.edited_by = request.user
+        person.save()
+        return Response(PersonRecord(person).data, headers=PRIVATE)

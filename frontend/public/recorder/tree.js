@@ -97,7 +97,9 @@ async function refresh() {
   const next=await snapshot(data.owner)
   const known=new Set(next.people.map(p=>p.id))
   next.queue=data.queue.filter(p=>!known.has(p.id))
-  const confirmed=data.pending?.registration
+  const confirmed=data.pending?.kinship
+    ? next.people.some(p=>p.id===data.pending.request.id && p.profile_change===data.pending.request.submission_id)
+    : data.pending?.registration
     ? next.families.some(f=>f.registration_id===data.pending.request.submission_id)
     : data.pending && next.changes?.some(c=>c.submission_id===data.pending.request.submission_id && c.recorded_by===data.owner)
   if (data.pending && !confirmed) {
@@ -111,7 +113,7 @@ async function sync() {
   await refresh()
   if (data.pending) {
     try {
-      await api(path+(data.pending.registration?"/register":"/changes"),data.pending.request)
+      await api(path+(data.pending.kinship?"/kinship":data.pending.registration?"/register":"/changes"),data.pending.request)
     } catch (error) {
       if (error.status!==400) throw error
       return status(t("परिवर्तन लागू भएन। हालको विवरण जाँचेर स्थानीय अनुरोध हटाई फेरि प्रयास गर्नुहोस्।",
@@ -232,7 +234,7 @@ function editor(person) {
   for(const f of data.families) family.add(new Option(f.code+" · "+f.representative,f.id))
   if (person) {
     family.value=String(person.family)
-    family.disabled=house(person.family)?.representative_person===person.id
+    family.disabled=house(person.family)?.representative_person===person.id || (!!person.role && person.role!=="unset")
   }
   const year=field(form,t("जन्म वर्ष (ई.सं., ऐच्छिक)","Birth year (AD, optional)"),"number",4,false)
   year.min=1
@@ -262,6 +264,129 @@ function editor(person) {
       await refresh()
       status(t("सुरक्षित भयो।","Saved."))
     }
+  })
+}
+
+const roles={
+  unset:t("नाता खुलाउन बाँकी","Unclassified"),main:t("मूल परिवार","Main family"),
+  cheli:t("चेली","Cheli"),bhanja:t("भान्जा","Bhanja"),bhanji:t("भान्जी","Bhanji"),
+  son:t("भान्जा वा भान्जीको छोरा","Next generation son"),
+  daughter:t("भान्जा वा भान्जीकी छोरी","Next generation daughter")
+}
+const states={
+  review:t("जाँच गर्न बाँकी","Needs review"),independent:t("छुट्टै योगदान","Independent household"),
+  shared:t("परिवारसँगै","Shares household"),optional:t("ऐच्छिक","Optional"),exempt:t("छुट","Exempt")
+}
+function choice(form,title,options,value) {
+  const input=field(form,title,"select")
+  for(const [id,text] of Object.entries(options)) input.add(new Option(text,id))
+  input.value=value
+  return input
+}
+function kinRegister(parent) {
+  const box=add(parent,"details")
+  add(box,"summary",t("चेली, भान्जा र भान्जी दर्ता","Cheli, Bhanja and Bhanji register"))
+  const people=new Map(data.people.map(p=>[p.id,p]))
+  const counts=add(box,"dl")
+  for(const key of ["independent","optional","review"]) {
+    add(counts,"dt",states[key])
+    add(counts,"dd",String(data.people.filter(p=>(p.participation??"review")===key).length))
+  }
+  add(box,"small",t("छुट्टै र ऐच्छिकमा घर गनिन्छ। जाँच गर्न बाँकीमा व्यक्ति गनिन्छ।",
+    "Independent and optional totals count households. Needs review counts people."))
+  const filters=add(box,"div","","filters")
+  const role=choice(filters,t("नाताअनुसार","Filter relationship"),{all:t("सबै","All"),...roles},"all")
+  const state=choice(filters,t("सहभागिताअनुसार","Filter participation"),{all:t("सबै","All"),...states},"all")
+  const find=field(box,t("नाम, आमा, बुबा वा कोड","Name, parent or code"),"search",120,false)
+  const list=add(box,"div","","list")
+  function update() {
+    list.replaceChildren()
+    for (const p of people.values()) {
+      const parent=people.get(p.lineage_parent)
+      if (role.value!=="all" && role.value!==p.role) continue
+      if (state.value!=="all" && state.value!==p.participation) continue
+      if (!matches(p,find.value) && !(parent && matches(parent,find.value))) continue
+      const row=add(list,"article")
+      const open=add(row,"button",label(p))
+      open.onclick=()=>pick(p)
+      add(row,"small",[roles[p.role],states[p.participation],parent?.name].filter(Boolean).join(" · "))
+    }
+    if (!list.childElementCount) add(list,"p",t("भेटिएन।","No matching people."))
+  }
+  find.oninput=role.onchange=state.onchange=update
+  update()
+}
+
+function kinship(person) {
+  if (!person.role) return
+  const area=add(el("actions"),"section")
+  const family=house(person.family)
+  const lineage=data.people.find(p=>p.id===person.lineage_parent)
+  add(area,"h3",roles[person.role]+" · "+states[person.participation])
+  if(lineage) add(area,"p",t("नाता जोडिएको व्यक्ति","Linked parent")+" · "+label(lineage))
+  if(person.exemption_reason) add(area,"p",person.exemption_reason)
+  if(person.participation==="shared") add(area,"p",t("सँगै योगदान","Contributes with")+" · "+family.representative+" · "+family.code)
+  if (data.queue.length || data.pending || (!key && !navigator.onLine)) return
+  const form=panel(area,t("नाता र योगदान मिलाउनुहोस्","Edit kinship and participation"))
+  form.oninput=()=>{dirty=true}
+  const role=choice(form,t("समुदायमा नाता","Community relationship"),roles,person.role)
+  const parent=field(form,t("आमा वा बुबा","Linked parent"),"select")
+  const hint=add(form,"small")
+  const married=choice(form,t("विवाहित","Married"),{no:t("होइन","No"),yes:t("हो","Yes")},person.married?"yes":"no")
+  const apart=choice(form,t("आमाबुबाबाट छुट्टिएको","Living separately from parents"),{no:t("होइन","No"),yes:t("हो","Yes")},person.separated?"yes":"no")
+  const state=field(form,t("सहभागिता","Contribution status"),"select")
+  const reason=field(form,t("छुटको कारण","Reason for exemption"),"textarea",200)
+  reason.value=person.exemption_reason||""
+  const guidance=add(form,"small")
+  function visibility() {
+    reason.disabled=reason.parentElement.hidden=state.value!=="exempt"
+  }
+  function update() {
+    const child=["bhanja","bhanji"].includes(role.value)
+    const next=["son","daughter"].includes(role.value)
+    const link=child || next
+    parent.disabled=parent.parentElement.hidden=!link
+    const before=parent.value||person.lineage_parent
+    parent.replaceChildren(new Option("—",""))
+    const eligible=data.people.filter(p=>person.parents.includes(p.id) &&
+      (child ? p.role==="cheli" : ["bhanja","bhanji"].includes(p.role)))
+    for(const p of eligible) parent.add(new Option(label(p),p.id))
+    if (eligible.some(p=>p.id===before)) parent.value=before
+    hint.textContent=!link ? "" : child ?
+      t("पहिले आमालाई चेलीका रूपमा दर्ता गरी आमाबुबाको सूचीमा जोड्नुहोस्।","First classify the mother as Cheli and link her under Parents.") :
+      t("पहिले भान्जा वा भान्जीलाई आमाबुबाको सूचीमा जोड्नुहोस्।","Link the Bhanja or Bhanji under Parents first.")
+    const other=data.people.find(p=>p.family===person.family && p.id!==person.id &&
+      ["independent","optional"].includes(p.participation))
+    const canCount=!link || (married.value==="yes" && apart.value==="yes" &&
+      eligible.some(p=>p.id===parent.value && p.family!==person.family))
+    const current=state.value||person.participation
+    state.replaceChildren(new Option(states.review,"review"))
+    if(role.value!=="unset") {
+      for(const k of ["shared","exempt"]) state.add(new Option(states[k],k))
+      if (!other && canCount) {
+        const k=role.value==="daughter"?"optional":"independent"
+        state.add(new Option(states[k],k))
+      }
+    }
+    if([...state.options].some(o=>o.value===current)) state.value=current
+    guidance.textContent=other ? t("यस घरको योगदान दर्ता छ","Already counted in this household")+" · "+other.name :
+      canCount ? "" : t("छुट्टै योगदानका लागि विवाह भई घर छुट्टिएको हुनुपर्छ।","Separate participation requires marriage and a different household from the linked parent.")
+    visibility()
+  }
+  role.onchange=parent.onchange=married.onchange=apart.onchange=update
+  state.onchange=visibility
+  update()
+  submit(form,t("नाता सुरक्षित गर्नुहोस्","Save kinship"),async()=>{
+    const exemption_reason=state.value==="exempt"?reason.value.trim():""
+    if(state.value==="exempt" && !exemption_reason) return status(t("छुटको कारण चाहिन्छ।","Enter an exemption reason."))
+    const request={owner:data.owner,submission_id:crypto.randomUUID(),id:person.id,revision:person.revision,
+      role:role.value,lineage_parent:parent.disabled?null:parent.value,participation:state.value,
+      married:married.value==="yes",separated:apart.value==="yes",exemption_reason}
+    const summary=[label(person),roles[role.value],states[state.value]].join(" · ")
+    await save({...data,pending:{kinship:true,request,summary}})
+    render()
+    if (navigator.onLine) await sync()
+    else status(waiting)
   })
 }
 
@@ -417,7 +542,7 @@ function render() {
   }).disabled=!!data.queue.length || !!data.pending
   add(overview,"small",t("अन्तिम अद्यावधिक","Last refresh")+" · "+when(data.as_of)+" · "+waiting+" "+(data.queue.length+Number(!!data.pending)))
   if (data.pending) {
-    add(overview,"p",data.pending.summary+" · "+data.pending.request.reason)
+    add(overview,"p",[data.pending.summary,data.pending.request.reason].filter(Boolean).join(" · "))
     button(overview,t("स्थानीय अनुरोध हटाउनुहोस्","Discard pending household change"),async()=>{
       if (!confirm(t("स्थानीय अनुरोध मात्र हट्छ। लागू भइसकेको परिवर्तन उल्टिँदैन।","Remove this local request? This cannot undo a change already received."))) return status("")
       await save({...data,pending:null})
@@ -438,6 +563,7 @@ function render() {
     if (used) add(item,"small",t("पहिले सम्बन्धित दर्ता पठाउनुहोस्।","Another queued person depends on this record."))
   }
   branchRegister(overview)
+  if(data.people.some(p=>p.role)) kinRegister(overview)
   if (!data.families.length) return add(overview,"p",t("पहिले पोर्टलमा घर दर्ता गर्नुहोस्।","Register a household in the portal first."))
   const people=everyone()
   if (people.length) {
@@ -461,6 +587,7 @@ function render() {
     picker.value=selected
     picker.onchange=()=>{pick(people.find(p=>p.id===picker.value));picker.value=selected}
     showTree(person)
+    kinship(person)
     household(person)
     if (data.pending) return
     if (!data.queue.length && navigator.onLine) editor(person)

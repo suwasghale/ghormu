@@ -261,7 +261,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v13")
+      const cache = await caches.open("ceremony-recorder-shell-v14")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")
@@ -758,8 +758,8 @@ test("family tree follows generations and syncs an encrypted offline child", asy
   const changes:unknown[]=[]
   const families=[{id:1,code:"GH001",representative:"Root",revision:0},{id:2,code:"GH001-1",representative:"Branch",revision:0}]
   const people = [
-    {id:"a",name:"Maya",birth_year:1942,family:1,parents:[] as string[],partners:[],revision:1},
-    {id:"b",name:"Sonam",birth_year:1972,family:2,parents:["a"],partners:[],revision:1},
+    {role:"cheli",participation:"independent",id:"a",name:"Maya",birth_year:1942,family:1,parents:[] as string[],partners:[],revision:1},
+    {role:"unset",participation:"review",id:"b",name:"Sonam",birth_year:1972,family:2,parents:["a"],partners:[],revision:1},
   ]
   const server = createServer(async (req, res) => {
     const url = new URL(req.url!, "http://localhost").pathname
@@ -771,6 +771,15 @@ test("family tree follows generations and syncs an encrypted offline child", asy
     res.setHeader("Content-Type","application/json")
     const json = (value:unknown) => res.end(JSON.stringify(value))
     if (url === "/api/proxy/auth/me") return json({ data:{id:owner} })
+    if (url === "/api/proxy/communities/ghale/tree/kinship") {
+      const chunks=[]
+      for await (const chunk of req) chunks.push(chunk)
+      const body=JSON.parse(Buffer.concat(chunks).toString())
+      if (body.id!=="b" || body.lineage_parent!=="a" || body.role!=="bhanji" ||
+        body.participation!=="independent" || !body.married || !body.separated) return res.writeHead(400).end()
+      Object.assign(people[1],body,{profile_change:body.submission_id,revision:2})
+      return json(people[1])
+    }
     if (url === "/api/proxy/communities/ghale/tree/register") {
       const chunks=[]
       for await (const chunk of req) chunks.push(chunk)
@@ -869,6 +878,28 @@ test("family tree follows generations and syncs an encrypted offline child", asy
     await expect(page.getByRole("status")).toHaveText("GH-01-01 · Root")
     await page.getByLabel("Find by name or household code").fill("GH001")
     await expect(page.locator("#results")).toContainText("GH-01-01")
+    await page.getByLabel("Select a person").selectOption("b")
+    await context.setOffline(true)
+    await page.getByText("Edit kinship and participation").click()
+    await form.getByLabel("Community relationship").selectOption("bhanji")
+    await form.getByLabel("Linked parent").selectOption("a")
+    await expect(form.locator('option[value="independent"]')).toHaveCount(0)
+    await form.getByLabel("Married").selectOption("yes")
+    await form.getByLabel("Living separately").selectOption("yes")
+    await form.getByLabel("Contribution status").selectOption("independent")
+    await form.getByText("Save kinship").click()
+    await expect(page.locator("#overview")).toContainText("Pending sync 1")
+    await page.reload()
+    await page.getByLabel("Device passphrase").fill("private family tree")
+    await page.getByText("Unlock").click()
+    await expect(page.locator("#overview")).toContainText("Bhanji · Independent household")
+    await context.setOffline(false)
+    await expect(page.getByRole("status")).toHaveText("Up to date.")
+    await page.getByText("Cheli, Bhanja and Bhanji register").click()
+    await page.getByLabel("Filter relationship").selectOption("bhanji")
+    await page.getByLabel("Name, parent or code").fill("Maya")
+    await expect(page.locator("#overview article")).toContainText("Sonam")
+    expect(await page.evaluate(()=>document.body.scrollWidth<=innerWidth)).toBe(true)
   } finally {
     server.closeAllConnections()
     await new Promise<void>(resolve=>server.close(()=>resolve()))

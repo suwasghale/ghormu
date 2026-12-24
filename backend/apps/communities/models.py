@@ -488,12 +488,43 @@ class WelfareRequest(models.Model):
         ]
 
 
+class KinshipRole(models.TextChoices):
+    UNSET = "unset", "Unclassified"
+    MAIN = "main", "Main family"
+    CHELI = "cheli", "Cheli"
+    BHANJA = "bhanja", "Bhanja"
+    BHANJI = "bhanji", "Bhanji"
+    SON = "son", "Next generation son"
+    DAUGHTER = "daughter", "Next generation daughter"
+
+
 class FamilyPerson(models.Model):
     """An individual, independent of the family register's household branches."""
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     family = models.ForeignKey(Family, on_delete=models.PROTECT, related_name="people")
     name = models.CharField(max_length=120)
+
+    class Participation(models.TextChoices):
+        REVIEW = "review", "Needs review"
+        INDEPENDENT = "independent", "Independent household"
+        SHARED = "shared", "Shares household"
+        OPTIONAL = "optional", "Optional"
+        EXEMPT = "exempt", "Exempt"
+
+    role = models.CharField(
+        max_length=12, choices=KinshipRole, default=KinshipRole.UNSET
+    )
+    lineage_parent = models.ForeignKey(
+        "self", null=True, on_delete=models.PROTECT, related_name="lineage_children"
+    )
+    married = models.BooleanField(default=False)
+    separated = models.BooleanField(default=False)
+    participation = models.CharField(
+        max_length=12, choices=Participation, default=Participation.REVIEW
+    )
+    exemption_reason = models.CharField(max_length=200, blank=True)
+    profile_change = models.UUIDField(null=True, editable=False)
     birth_year = models.PositiveSmallIntegerField(null=True, blank=True)
     parents = models.ManyToManyField(
         "self", symmetrical=False, related_name="children", blank=True
@@ -508,6 +539,13 @@ class FamilyPerson(models.Model):
 
     class Meta:
         ordering = ["name", "pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["family"],
+                condition=models.Q(participation__in=["independent", "optional"]),
+                name="one_contributing_profile_per_home",
+            )
+        ]
 
 
 class HouseholdChange(models.Model):
