@@ -436,7 +436,41 @@ server record before discarding a pending change. Confirmation locks the
 notice and opens one ledger in the same transaction. Matching host, date,
 type and recipient are treated as a duplicate. The admin records receipt
 on behalf of the household. No separate household login is required.
-Participation and email counts are a current preview. No invitations are sent.
+See the invitation rules below for newly confirmed ceremonies.
+
+## Ceremony invitations (5.9)
+
+Run migration 0019 and deploy the API, Celery worker and a single Celery Beat
+scheduler together. Configure the worker's production SMTP settings and sender
+address. Beat checks every minute. Console, dummy and file email backends switch
+to manual follow-up to avoid printing private ceremony details. Test on staging
+with a mail capture service and fictional addresses.
+
+Confirming a future ceremony schedules one record per independent household
+inside the confirmation transaction. No backfill runs for old events. Drafts
+and pending offline confirmations send nothing. Resolve pending contact edits
+before confirming. The host and other communities are excluded. The first
+eligible role sets the household's priority if several roles qualify.
+
+1. Bhanja, Bhanji and next-generation sons start at confirmation.
+2. Cheli start after 24 hours.
+3. Main households start after 48 hours.
+
+For short notice the interval is one third of the remaining time, capped at
+24 hours. Households within a group are staggered over up to 30 minutes.
+These are target times, subject to worker availability. Before each email,
+the worker checks current participation, the ceremony time and status, and
+the household's current primary email preference and language. Only one
+address receives each message. No backup address is contacted automatically.
+
+Open an official notice under Ceremony notices and sagun. Sync to refresh
+the counts and expand a group for individual results. Email accepted means
+the mail backend accepted the message. It does not confirm inbox delivery.
+Failed sends retry after 5 and 15 minutes if time permits. Check delivery
+means the result was uncertain, including a worker interrupted mid-send.
+Verify receipt directly before following up. For phone, missing contacts,
+failed or uncertain sends, use Mark contacted after reaching the family.
+This action can be queued offline in the encrypted tree.
 
 ## Buses and jeeps
 

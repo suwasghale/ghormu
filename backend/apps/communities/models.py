@@ -724,3 +724,40 @@ class SagunNotice(models.Model):
 
     def __str__(self):
         return f"{self.recipient} · {self.host_id}"
+
+
+class CeremonyInvitation(models.Model):
+    class State(models.TextChoices):
+        QUEUED = "queued", "Scheduled"
+        SENDING = "sending", "Sending"
+        SENT = "sent", "Accepted by mail server"
+        MANUAL = "manual", "Manual follow-up"
+        FAILED = "failed", "Email failed"
+        UNKNOWN = "unknown", "Check delivery"
+        DONE = "done", "Contacted manually"
+        CLOSED = "closed", "Closed"
+
+    notice = models.ForeignKey(
+        SagunNotice, on_delete=models.PROTECT, related_name="invitations"
+    )
+    family = models.ForeignKey(Family, on_delete=models.PROTECT)
+    wave = models.PositiveSmallIntegerField()
+    due_at = models.DateTimeField()
+    state = models.CharField(max_length=10, choices=State)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    attempted_at = models.DateTimeField(null=True)
+    completed_at = models.DateTimeField(null=True)
+    completed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.PROTECT
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("notice", "family"), name="one_invitation_per_household"
+            )
+        ]
+        indexes = [models.Index(fields=["state", "due_at"], name="invitation_due")]
+
+    def __str__(self):
+        return f"{self.notice_id} · {self.family_id}"

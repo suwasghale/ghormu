@@ -8,6 +8,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
 from .api import AssignedCommunityMixin
+from .invitations import InvitationRecord, schedule_invitations
 from .models import Ceremony, Community, Family, FamilyPerson, SagunNotice
 
 DETAILS = ("recipient", "kind", "date", "starts_at", "venue", "received_on", "item")
@@ -16,6 +17,7 @@ PRIVATE = {"Cache-Control": "private, no-store"}
 
 class SagunRecord(serializers.ModelSerializer):
     kind = serializers.CharField(read_only=True)
+    invitations = InvitationRecord(many=True, read_only=True)
 
     class Meta:
         model = SagunNotice
@@ -27,6 +29,7 @@ class SagunRecord(serializers.ModelSerializer):
             "receiving_family",
             "receiver_label",
             "ceremony",
+            "invitations",
             "revision",
             "submission_id",
             "updated_at",
@@ -150,4 +153,6 @@ class SagunUpdate(AssignedCommunityMixin, generics.GenericAPIView):
             notice.ceremony = Ceremony.objects.create(**event)
         notice.revision += 1
         notice.save(force_insert=notice.revision == 1)
+        if notice.ceremony_id:
+            schedule_invitations(notice)
         return Response(SagunRecord(notice).data, headers=PRIVATE)

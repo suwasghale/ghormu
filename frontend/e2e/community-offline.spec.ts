@@ -261,7 +261,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v18")
+      const cache = await caches.open("ceremony-recorder-shell-v19")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")
@@ -1044,6 +1044,7 @@ test("sagun draft survives offline restart and confirmation opens one ceremony",
   const owner="3dc7111a-c023-4bb9-a74a-ce75d85cf5d9"
   const families=[{id:1,code:"GH001",representative:"House A"},{id:2,code:"GH002",representative:"House B"}]
   const sagun:Record<string,unknown>[]=[]
+  const followup={id:7,family:2,wave:3,state:"manual",attempts:0,due_at:"2027-01-15T01:00:00Z"}
   let writes=0
   const server=createServer(async(req,res)=>{
     const url=new URL(req.url!,"http://localhost").pathname
@@ -1057,12 +1058,16 @@ test("sagun draft survives offline restart and confirmation opens one ceremony",
     if(url==="/api/proxy/communities/ghale/tree")return json({
       owner,community:"ghale",as_of:new Date().toISOString(),people:[{id:owner,name:"Receiver",family:2,role:"main",participation:"independent",parents:[],partners:[],children:[]}],sagun,contacts:[],residences:[],families
     })
+    if(url==="/api/proxy/communities/ghale/tree/contacted"){
+      followup.state="done"
+      return json(followup)
+    }
     if(url!=="/api/proxy/communities/ghale/tree/sagun")return res.writeHead(404).end()
     const chunks=[]
     for await(const chunk of req)chunks.push(chunk)
     const body=JSON.parse(Buffer.concat(chunks).toString())
     writes++
-    sagun.splice(0,1,{...body,revision:writes,ceremony:body.confirm?42:null,receiver_label:"GH002 · Receiver"})
+    sagun.splice(0,1,{...body,revision:writes,ceremony:body.confirm?42:null,invitations:body.confirm?[followup]:[],receiver_label:"GH002 · Receiver"})
     return json(sagun.at(-1))
   })
   await new Promise<void>(resolve=>server.listen(0,"127.0.0.1",resolve))
@@ -1113,6 +1118,16 @@ test("sagun draft survives offline restart and confirmation opens one ceremony",
     await expect(box.getByText(/Official · GH001/)).toBeVisible()
     expect(writes).toBe(2)
     expect(sagun[0]).toMatchObject({date:"2027-01-16",receiving_family:2,confirm:true,ceremony:42})
+    await box.getByText(/Official · GH001/).click()
+    await box.getByText(/Main households · 1/).click()
+    await context.setOffline(true)
+    await box.getByText("Mark contacted").click()
+    await expect(page.getByRole("status")).toHaveText("Pending sync")
+    expect(followup.state).toBe("manual")
+    await context.setOffline(false)
+    await expect(page.getByRole("status")).toHaveText("Up to date.")
+    await box.getByText(/Official · GH001/).click()
+    await expect(box.getByText("Contacted 1",{exact:true})).toBeVisible()
   }finally{
     server.closeAllConnections()
     await new Promise<void>(resolve=>server.close(()=>resolve()))

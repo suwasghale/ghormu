@@ -101,7 +101,9 @@ async function refresh() {
   next.contactQueue=(data.contactQueue??[]).filter(edit=>
     !next.contacts?.some(c=>c.family===edit.family && c.submission_id===edit.submission_id))
   next.queue=data.queue.filter(p=>!known.has(p.id))
-  const confirmed=data.pending?.sagun
+  const confirmed=data.pending?.contacted
+    ? next.sagun?.some(n=>n.invitations?.some(i=>i.id===data.pending.request.id && i.state==="done"))
+    : data.pending?.sagun
     ? next.sagun?.some(n=>n.id===data.pending.request.id && n.submission_id===data.pending.request.submission_id)
     : data.pending?.delegation
     ? next.delegations?.some(g=>(data.pending.request.revoke?g.revocation_id:g.id)===data.pending.request.submission_id)
@@ -133,9 +135,11 @@ async function sync() {
     }
     await refresh()
   }
+  if(data.contactQueue.length && data.pending?.sagun && data.pending.request.confirm)
+    return status(t("निमन्त्रणा पठाउनुअघि सिङ्क बाँकी सम्पर्क जाँच्नुहोस्।","Review pending contacts before scheduling invitations."))
   if (data.pending) {
     try {
-      const route=data.pending.sagun ? "/sagun" : data.pending.delegation ? "/delegations" : data.pending.priority ? "/priorities" : data.pending.kinship ? "/kinship" :
+      const route=data.pending.contacted ? "/contacted" : data.pending.sagun ? "/sagun" : data.pending.delegation ? "/delegations" : data.pending.priority ? "/priorities" : data.pending.kinship ? "/kinship" :
         data.pending.registration ? "/register" : "/changes"
       // Once a write may have reached the server, retries must keep its original payload.
       if(data.pending.sagun && !data.pending.attempted) {
@@ -779,7 +783,14 @@ function render() {
   const localDraft=data.pending?.sagun && !data.pending.attempted && !data.pending.request.confirm
     ? data.pending.request : null
   if(data.sagun) sagunRegister(overview,data,{
-    localDraft,
+    localDraft,button,when,
+    contacted:!data.pending && !data.queue.length && (key || navigator.onLine) ? async (id,summary)=>{
+      if(dirty || !confirm(summary)) return status(dirty?t("पहिले फारम सेभ गर्नुहोस्।","Save the open form first."):"")
+      await save({...data,pending:{contacted:true,request:{owner:data.owner,id},summary}})
+      render()
+      if(navigator.onLine) await sync()
+      else status(waiting)
+    } : null,
     t,add,choice,field,submit,status,dirty:()=>{dirty=true},
     editable:(!data.pending || localDraft) && !data.queue.length && (key || navigator.onLine),
     update:async (request,summary)=>{

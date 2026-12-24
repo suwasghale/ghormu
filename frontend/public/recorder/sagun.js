@@ -25,7 +25,7 @@ function display(iso) {
   return bs ? digits(bs.day)+" "+months[bs.month]+" "+digits(bs.year)+" ("+iso+")" : iso
 }
 
-export function sagunRegister(parent, data, {t,add,field,choice,submit,status,dirty,editable,localDraft,update}) {
+export function sagunRegister(parent, data, {t,add,field,choice,submit,status,dirty,editable,localDraft,update,button,when,contacted}) {
   const box = add(parent,"details")
   box.id = "sagun"
   box.open = location.hash === "#sagun"
@@ -97,6 +97,7 @@ export function sagunRegister(parent, data, {t,add,field,choice,submit,status,di
       venue.value=draft?.venue??""
       const official=field(form,t("सगुन प्राप्त भएको पुष्टि गर्छु","I confirm sagun was received"),"checkbox",1,false)
       const receipt=add(form,"fieldset")
+      add(receipt,"p",t("सिङ्क भएपछि इमेल रोजेका सहभागी परिवारलाई पालैपालो निमन्त्रणा पठाइन्छ।","After sync, participating households that chose email will receive invitations in priority order."))
       add(receipt,"legend",t("सगुन","Sagun"))
       const receiver=field(receipt,t("सगुन बुझ्ने व्यक्ति","Received by"),"select")
       const hint=add(receipt,"small")
@@ -126,7 +127,7 @@ export function sagunRegister(parent, data, {t,add,field,choice,submit,status,di
             return status(t("सगुनको मिति, विवरण र स्थान जाँच्नुहोस्।","Check receipt date, sagun item and venue."))
           Object.assign(request,{received_by:person.id,receiving_family:person.family,received_on:received.value(),item:item.value.trim()})
           summary+="\n"+request.item+" · "+receiver.selectedOptions[0].text+" · "+display(request.received_on)
-          if(!confirm(summary+"\n"+t("सिङ्क भएपछि आधिकारिक बनाउने? यो विवरण फेरि सम्पादन गर्न मिल्दैन।","Make official on sync? The confirmed record will be locked."))) return status("")
+          if(!confirm(summary+"\n"+t("सिङ्क भएपछि आधिकारिक बनाएर इमेल निमन्त्रणा पठाउने? यो विवरण फेरि सम्पादन गर्न मिल्दैन।","Make official and schedule invitation emails on sync? This record will be locked."))) return status("")
         } else summary=t("मस्यौदा","Draft")+" · "+summary
         await update(request,summary)
       })
@@ -152,8 +153,41 @@ export function sagunRegister(parent, data, {t,add,field,choice,submit,status,di
     add(row,"p",[kinds[n.kind],n.starts_at?.slice(0,5),n.venue].filter(Boolean).join(" · "))
     if(!n.ceremony) continue
     add(row,"p",[n.item,n.receiver_label,display(n.received_on)].join(" · "))
-    const eligible=new Set(data.people.filter(p=>p.family!==n.host && p.participation==="independent").map(p=>p.family))
-    const email=data.contacts?.filter(c=>eligible.has(c.family)&&c.channel==="email"&&c.email).length??0
-    add(row,"small",t("हालका सहभागी परिवार","Current participating households")+" "+eligible.size+" · "+t("इमेल रोजेका","Prefer email")+" "+email+" · "+t("निमन्त्रणा पठाइएको छैन।","No invitations sent."))
+    if (!n.invitations?.length) {
+      add(row,"small",t("निमन्त्रणा तालिका छैन।","No invitation schedule."))
+      continue
+    }
+    const entries=n.invitations
+    const states={
+      queued:t("पठाउन बाँकी","Scheduled"),sending:t("पठाउँदै","Sending"),sent:t("मेल सर्भरले स्वीकारेको","Email accepted"),
+      failed:t("इमेल असफल","Email failed"),unknown:t("पठाएको जाँच्नुहोस्","Check delivery"),manual:t("सम्पर्क गर्न बाँकी","Manual follow-up"),
+      done:t("सम्पर्क भयो","Contacted"),closed:t("बन्द","Closed")
+    }
+    const manual=i=>["manual","failed","unknown"].includes(i.state)
+    add(row,"h3",t("निमन्त्रणा","Invitations")+" · "+entries.length)
+    add(row,"p",Object.entries(states).flatMap(([state,label])=>{
+      const count=entries.filter(i=>i.state===state).length
+      return count?[label+" "+count]:[]
+    }).join(" · "))
+    const groups=[t("भान्जाभान्जी र छोराहरू","Bhanja, Bhanji and sons"),t("चेली","Cheli"),t("मूल परिवार","Main households")]
+    const contacts=new Map(data.contacts?.map(c=>[c.family,c]))
+    groups.forEach((title,index)=>{
+      const wave=entries.filter(i=>i.wave===index+1).sort((a,b)=>a.due_at.localeCompare(b.due_at))
+      if(!wave.length) return
+      const group=add(row,"details")
+      add(group,"summary",(index+1)+". "+title+" · "+wave.length+" · "+t("सम्पर्क बाँकी","Follow up")+" "+wave.filter(manual).length)
+      for(const i of wave){
+        const card=add(group,"article")
+        add(card,"strong",families.get(i.family))
+        add(card,"p",states[i.state]+" · "+when(i.completed_at||i.due_at))
+        if(i.attempts) add(card,"small",t("इमेल प्रयास","Email attempts")+" "+i.attempts)
+        if(!manual(i)) continue
+        const c=contacts.get(i.family)
+        add(card,"p",[c?.recipient,c?.phone].filter(Boolean).join(" · ")||t("प्रत्यक्ष सम्पर्क गर्नुहोस्","Contact in person"))
+        if(i.state==="unknown") add(card,"p",t("फेरि खबर गर्नुअघि इमेल पुगेको जाँच्नुहोस्।","Check whether the email arrived before contacting again."))
+        if(contacted) button(card,t("सम्पर्क भयो","Mark contacted"),()=>contacted(i.id,
+          n.recipient+" · "+families.get(i.family)+" · "+t("सम्पर्क भयो?","Confirm manual contact?")))
+      }
+    })
   }
 }

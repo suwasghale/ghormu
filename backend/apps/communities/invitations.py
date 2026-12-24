@@ -1,0 +1,119 @@
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+from django.db import transaction
+from django.utils import timezone
+from drf_spectacular.utils import extend_schema
+from rest_framework import generics, serializers
+from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.response import Response
+
+from .api import AssignedCommunityMixin
+from .models import CeremonyInvitation, FamilyPerson, HouseholdContact
+
+State = CeremonyInvitation.State
+NEPAL = ZoneInfo("Asia/Kathmandu")
+WAVES = {"bhanja": 1, "bhanji": 1, "son": 1, "cheli": 2, "main": 3}
+
+
+def starts(notice):
+    return datetime.combine(notice.date, notice.starts_at, tzinfo=NEPAL)
+
+
+def schedule_invitations(notice):
+    """Called inside the confirmation transaction. Never send from the request."""
+    now = timezone.now()
+    remaining = starts(notice) - now
+    if remaining <= timedelta():
+        return
+    community = notice.host.community_id
+    profiles = FamilyPerson.objects.filter(
+        family__community_id=community, participation="independent", role__in=WAVES
+    ).exclude(family=notice.host)
+    households = {}
+    for family, role in profiles.values_list("family_id", "role"):
+        households[family] = min(households.get(family, 3), WAVES[role])
+    emails = set(
+        HouseholdContact.objects.filter(family__community_id=community, channel="email")
+        .exclude(email="")
+        .values_list("family_id", flat=True)
+    )
+    interval = min(timedelta(days=1), remaining / 3)
+    rows = []
+    for wave in (1, 2, 3):
+        group = sorted(f for f, w in households.items() if w == wave)
+        for index, family in enumerate(group):
+            spread = min(timedelta(minutes=30), interval / 2) * index / len(group)
+            rows.append(
+                CeremonyInvitation(
+                    notice=notice,
+                    family_id=family,
+                    wave=wave,
+                    due_at=now + interval * (wave - 1) + spread,
+                    state=State.QUEUED if family in emails else State.MANUAL,
+                )
+            )
+    CeremonyInvitation.objects.bulk_create(rows)
+
+
+class InvitationRecord(serializers.ModelSerializer):
+    state = serializers.CharField(read_only=True)
+
+    class Meta:
+        model = CeremonyInvitation
+        fields = (
+            "id",
+            "family",
+            "wave",
+            "due_at",
+            "state",
+            "attempts",
+            "completed_at",
+            "completed_by",
+        )
+        read_only_fields = fields
+
+
+class ContactedForm(serializers.Serializer):
+    owner = serializers.UUIDField()
+    id = serializers.IntegerField(min_value=1)
+
+
+class Contacted(AssignedCommunityMixin, generics.GenericAPIView):
+    serializer_class = ContactedForm
+    queryset = CeremonyInvitation.objects.none()
+
+    @extend_schema(responses=InvitationRecord)
+    @transaction.atomic
+    def post(self, request, slug):
+        form = self.get_serializer(data=request.data)
+        form.is_valid(raise_exception=True)
+        if (
+            form.validated_data["owner"] != request.user.pk
+            or not self.community.administrators.filter(pk=request.user.pk).exists()
+        ):
+            raise PermissionDenied()
+        row = (
+            CeremonyInvitation.objects.select_for_update()
+            .filter(
+                pk=form.validated_data["id"],
+                notice__host__community=self.community,
+                family__community=self.community,
+            )
+            .first()
+        )
+        if not row or row.state not in (
+            State.MANUAL,
+            State.FAILED,
+            State.UNKNOWN,
+            State.DONE,
+        ):
+            raise ValidationError("Review the latest invitation status.")
+        if row.state != State.DONE:
+            row.state = State.DONE
+            row.completed_by = request.user
+            row.completed_at = timezone.now()
+            row.save(update_fields=["state", "completed_by", "completed_at"])
+        return Response(
+            InvitationRecord(row).data, headers={"Cache-Control": "private, no-store"}
+        )

@@ -148,6 +148,11 @@ WEB_PUSH_SECRET = env("WEB_PUSH_SECRET", default="")
 WEB_PUSH_URL = env("WEB_PUSH_URL", default="http://frontend:3000/api/village-push")
 
 CELERY_BEAT_SCHEDULE = {
+    "community-invitations": {
+        "task": "apps.communities.tasks.dispatch_invitations",
+        "schedule": 60.0,
+        "options": {"expires": 55},
+    },
     "village-push": {
         "task": "apps.public_content.tasks.village_push",
         "schedule": 60.0,

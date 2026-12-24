@@ -2801,6 +2801,38 @@ paths:
               schema:
                 $ref: '#/components/schemas/ContactRecord'
           description: ''
+  /api/v1/communities/{slug}/tree/contacted/:
+    post:
+      operationId: communities_tree_contacted_create
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContactedFormRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ContactedFormRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ContactedFormRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationRecord'
+          description: ''
   /api/v1/communities/{slug}/tree/sagun/:
     post:
       operationId: communities_tree_sagun_create
@@ -10637,6 +10669,60 @@ components:
       - place
       - recorded_at
       - residence
+    ContactedFormRequest:
+      type: object
+      properties:
+        owner:
+          type: string
+          format: uuid
+        id:
+          type: integer
+          minimum: 1
+      required:
+      - id
+      - owner
+    InvitationRecord:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        family:
+          type: integer
+          readOnly: true
+        wave:
+          type: integer
+          readOnly: true
+        due_at:
+          type: string
+          format: date-time
+          readOnly: true
+        state:
+          type: string
+          readOnly: true
+        attempts:
+          type: integer
+          readOnly: true
+        completed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        completed_by:
+          type: string
+          format: uuid
+          description: Unique identifier for the user.
+          readOnly: true
+          nullable: true
+      required:
+      - attempts
+      - completed_at
+      - completed_by
+      - due_at
+      - family
+      - id
+      - state
+      - wave
     SagunFormRequest:
       type: object
       properties:
@@ -10755,6 +10841,11 @@ components:
           type: integer
           readOnly: true
           nullable: true
+        invitations:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvitationRecord'
+          readOnly: true
         revision:
           type: integer
           readOnly: true
@@ -10776,6 +10867,7 @@ components:
       - date
       - host
       - id
+      - invitations
       - item
       - kind
       - received_by
