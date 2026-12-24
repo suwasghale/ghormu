@@ -2801,6 +2801,38 @@ paths:
               schema:
                 $ref: '#/components/schemas/ContactRecord'
           description: ''
+  /api/v1/communities/{slug}/tree/sagun/:
+    post:
+      operationId: communities_tree_sagun_create
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SagunFormRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SagunFormRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SagunFormRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SagunRecord'
+          description: ''
   /api/v1/communities/{slug}/tree/:
     get:
       operationId: communities_tree_retrieve
@@ -3074,37 +3106,6 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Ceremony'
-          description: ''
-    post:
-      operationId: communities_ceremonies_create
-      parameters:
-      - in: path
-        name: slug
-        schema:
-          type: string
-        required: true
-      tags:
-      - communities
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CeremonyRequest'
-          application/x-www-form-urlencoded:
-            schema:
-              $ref: '#/components/schemas/CeremonyRequest'
-          multipart/form-data:
-            schema:
-              $ref: '#/components/schemas/CeremonyRequest'
-        required: true
-      security:
-      - jwtAuth: []
-      responses:
-        '201':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Ceremony'
           description: ''
   /api/v1/communities/{slug}/ceremonies/{event}/contributions/:
     get:
@@ -4973,25 +4974,6 @@ components:
         * `chhewar` - Chhewar
         * `gufa_basne` - Gufa Basne
         * `other` - Other
-    CeremonyRequest:
-      type: object
-      properties:
-        host:
-          type: integer
-        kind:
-          $ref: '#/components/schemas/CeremonyKindEnum'
-        date:
-          type: string
-          format: date
-        recipient:
-          type: string
-          minLength: 1
-          maxLength: 120
-      required:
-      - date
-      - host
-      - kind
-      - recipient
     ChangePasswordRequest:
       type: object
       description: Validate change password request.
@@ -10655,6 +10637,158 @@ components:
       - place
       - recorded_at
       - residence
+    SagunFormRequest:
+      type: object
+      properties:
+        owner:
+          type: string
+          format: uuid
+        id:
+          type: string
+          format: uuid
+        revision:
+          type: integer
+          minimum: 0
+        submission_id:
+          type: string
+          format: uuid
+        host:
+          type: integer
+          minimum: 1
+        recipient:
+          type: string
+          minLength: 1
+          maxLength: 120
+        kind:
+          type: string
+          minLength: 1
+          maxLength: 12
+        date:
+          type: string
+          format: date
+          nullable: true
+        starts_at:
+          type: string
+          format: time
+          nullable: true
+        venue:
+          type: string
+          default: ''
+          maxLength: 160
+        confirm:
+          type: boolean
+        received_on:
+          type: string
+          format: date
+          nullable: true
+        received_by:
+          type: string
+          format: uuid
+          nullable: true
+        receiving_family:
+          type: integer
+          minimum: 1
+          nullable: true
+        item:
+          type: string
+          default: ''
+          maxLength: 80
+      required:
+      - confirm
+      - host
+      - id
+      - kind
+      - owner
+      - recipient
+      - revision
+      - submission_id
+    SagunRecord:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        host:
+          type: integer
+          readOnly: true
+        recipient:
+          type: string
+          readOnly: true
+        kind:
+          type: string
+          readOnly: true
+        date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        starts_at:
+          type: string
+          format: time
+          readOnly: true
+          nullable: true
+        venue:
+          type: string
+          readOnly: true
+        received_on:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        item:
+          type: string
+          readOnly: true
+        received_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        receiving_family:
+          type: integer
+          readOnly: true
+          nullable: true
+        receiver_label:
+          type: string
+          readOnly: true
+        ceremony:
+          type: integer
+          readOnly: true
+          nullable: true
+        revision:
+          type: integer
+          readOnly: true
+        submission_id:
+          type: string
+          format: uuid
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_by:
+          type: string
+          format: uuid
+          description: Unique identifier for the user.
+          readOnly: true
+      required:
+      - ceremony
+      - date
+      - host
+      - id
+      - item
+      - kind
+      - received_by
+      - received_on
+      - receiver_label
+      - receiving_family
+      - recipient
+      - revision
+      - starts_at
+      - submission_id
+      - updated_at
+      - updated_by
+      - venue
     TreeHousehold:
       type: object
       properties:
@@ -10818,6 +10952,10 @@ components:
     TreeSnapshot:
       type: object
       properties:
+        sagun:
+          type: array
+          items:
+            $ref: '#/components/schemas/SagunRecord'
         contacts:
           type: array
           items:
@@ -10870,6 +11008,7 @@ components:
       - owner
       - people
       - residences
+      - sagun
     VillageProposalSummary:
       type: object
       properties:

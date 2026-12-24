@@ -697,3 +697,30 @@ class ResidenceChange(models.Model):
 
     def __str__(self):
         return f"{self.family.code} · {self.residence}"
+
+
+class SagunNotice(models.Model):
+    id = models.UUIDField(primary_key=True)
+    host = models.ForeignKey(Family, on_delete=models.PROTECT)
+    recipient = models.CharField(max_length=120)
+    kind = models.CharField(
+        max_length=12, choices=Ceremony._meta.get_field("kind").choices
+    )
+    date = models.DateField(null=True)
+    starts_at = models.TimeField(null=True)
+    venue = models.CharField(max_length=160, blank=True)
+    received_on = models.DateField(null=True)
+    received_by = models.ForeignKey(FamilyPerson, null=True, on_delete=models.PROTECT)
+    receiving_family = models.ForeignKey(
+        Family, null=True, on_delete=models.PROTECT, related_name="+"
+    )
+    receiver_label = models.CharField(max_length=160, blank=True)
+    item = models.CharField(max_length=80, blank=True)
+    ceremony = models.OneToOneField(Ceremony, null=True, on_delete=models.PROTECT)
+    revision = models.PositiveIntegerField(default=0)
+    submission_id = models.UUIDField()
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.recipient} · {self.host_id}"

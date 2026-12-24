@@ -8,11 +8,13 @@ from . import (
     genealogy,
     households,
     meetings,
+    sagun,
     treasury,
     welfare,
 )
 
 urlpatterns = [
+    path("<slug:slug>/tree/sagun/", sagun.SagunUpdate.as_view()),
     path("<slug:slug>/tree/contacts/", contacts.ContactUpdate.as_view()),
     path("<slug:slug>/tree/delegations/", genealogy.Delegations.as_view()),
     path("<slug:slug>/tree/priorities/", genealogy.HandoverPriorities.as_view()),

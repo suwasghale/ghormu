@@ -1,3 +1,4 @@
+import { sagunRegister } from "./sagun.js"
 import { contactRegister } from "./contacts.js"
 import { derive, session } from "./device.js"
 import { archive } from "./history.js"
@@ -100,7 +101,9 @@ async function refresh() {
   next.contactQueue=(data.contactQueue??[]).filter(edit=>
     !next.contacts?.some(c=>c.family===edit.family && c.submission_id===edit.submission_id))
   next.queue=data.queue.filter(p=>!known.has(p.id))
-  const confirmed=data.pending?.delegation
+  const confirmed=data.pending?.sagun
+    ? next.sagun?.some(n=>n.id===data.pending.request.id && n.submission_id===data.pending.request.submission_id)
+    : data.pending?.delegation
     ? next.delegations?.some(g=>(data.pending.request.revoke?g.revocation_id:g.id)===data.pending.request.submission_id)
     : data.pending?.priority
     ? next.families.some(f=>f.handover_plan===data.pending.request.submission_id)
@@ -132,8 +135,13 @@ async function sync() {
   }
   if (data.pending) {
     try {
-      const route=data.pending.delegation ? "/delegations" : data.pending.priority ? "/priorities" : data.pending.kinship ? "/kinship" :
+      const route=data.pending.sagun ? "/sagun" : data.pending.delegation ? "/delegations" : data.pending.priority ? "/priorities" : data.pending.kinship ? "/kinship" :
         data.pending.registration ? "/register" : "/changes"
+      // Once a write may have reached the server, retries must keep its original payload.
+      if(data.pending.sagun && !data.pending.attempted) {
+        await save({...data,pending:{...data.pending,attempted:true}})
+        render()
+      }
       await api(path+route,data.pending.request)
     } catch (error) {
       if (error.status!==400) throw error
@@ -768,6 +776,19 @@ function render() {
     }).disabled=used
     if (used) add(item,"small",t("पहिले सम्बन्धित दर्ता पठाउनुहोस्।","Another queued person depends on this record."))
   }
+  const localDraft=data.pending?.sagun && !data.pending.attempted && !data.pending.request.confirm
+    ? data.pending.request : null
+  if(data.sagun) sagunRegister(overview,data,{
+    localDraft,
+    t,add,choice,field,submit,status,dirty:()=>{dirty=true},
+    editable:(!data.pending || localDraft) && !data.queue.length && (key || navigator.onLine),
+    update:async (request,summary)=>{
+      await save({...data,pending:{sagun:true,request,summary}})
+      render()
+      if(navigator.onLine) await sync()
+      else status(waiting)
+    }
+  })
   contactRegister(overview,data,{
     t,when,add,button,choice,field,submit,status,waiting,
     dirty:()=>{dirty=true},

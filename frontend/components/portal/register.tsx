@@ -245,13 +245,9 @@ function Register({ community, t }: { community: Community; t: Translate }) {
       </details>
     </section>
     <section className={card + " print:hidden"}><h2 className={heading}>{t("समारोह", "Ceremonies")}</h2>
-      {list.length > 0 ? <details><summary className="cursor-pointer font-semibold">{t("समारोह थप्नुहोस्", "Add ceremony")}</summary>
-        <WriteForm path={events} t={t} title={t("समारोह दर्ता गर्नुहोस्", "Register ceremony")}>
-          <FamilyField families={list} name="host" label={t("आयोजक परिवार", "Host family")} />
-          <Field name="recipient" label={t("प्राप्तकर्ताको नाम", "Recipient name")} />
-          <label>{t("समारोहको प्रकार", "Ceremony type")}<select className={input} name="kind">{Object.entries(kindNames(t)).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
-          <Field name="date" type="date" label={t("मिति (ई.सं.)", "Date (AD)")} />
-        </WriteForm></details> : <p>{t("पहिले आयोजक परिवार दर्ता गर्नुहोस्।", "Register the host family first.")}</p>}
+      {list.length > 0 ? <a className="inline-block py-3 underline" href={`/recorder/tree.html?community=${encodeURIComponent(community.slug)}&lang=${t("ne","en")}#sagun`}>
+        {t("समारोहको सूचना र सगुन दर्ता", "Ceremony notices and sagun")}
+      </a> : <p>{t("पहिले आयोजक परिवार दर्ता गर्नुहोस्।", "Register the host family first.")}</p>}
       {ceremony && <label className="block">{t("समारोह खोल्नुहोस्", "Open ceremony")}<select className={input} value={ceremony.id} onChange={e => setSelected(e.target.value)}>
         {ceremonies.data.map(c => <option key={c.id} value={c.id}>{c.date} · {kindNames(t)[c.kind]} · {c.recipient}</option>)}
       </select></label>}

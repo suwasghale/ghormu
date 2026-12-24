@@ -409,6 +409,35 @@ to keep the server version or explicitly confirm the replacement. Refresh
 the directory after changing households or representatives. A newly split
 household starts without contact details.
 
+## Ceremony notices and sagun (5.8)
+
+Apply communities migration 0018 with the normal deployment. The ceremony list
+is now read-only. Existing ledgers stay available. Clients that used POST on
+the ceremony list must switch to POST /api/v1/communities/{slug}/tree/sagun/.
+
+Open Ceremonies → Ceremony notices and sagun. On a private phone, enable
+the offline tree while online and bookmark the recorder. Select a household,
+name the recipient and save a verbal notice as a draft. A draft creates
+no ledger. Use the Notice selector to reopen it. The host stays fixed.
+
+After the receiving household acknowledges the sagun, an assigned admin
+records the person, item and receipt date, plus the ceremony date, Nepal
+time and venue. The recorder uses BS 2000–2090 with AD previews. Dates
+are stored as Gregorian calendar days. Receipt may be on the ceremony day
+or earlier and cannot be in the future in Nepal. Choose any current member
+of the host's handover plan, or a person marked Main family when there is
+no plan. The host cannot receive its own sagun. Recording receipt does
+not select the eventual handover verifier.
+
+One encrypted household change can wait on the phone at a time. An unsent
+draft can be edited offline until the first upload attempt. Reopen and unlock
+the tree with the same admin account to sync. After a conflict, check the
+server record before discarding a pending change. Confirmation locks the
+notice and opens one ledger in the same transaction. Matching host, date,
+type and recipient are treated as a duplicate. The admin records receipt
+on behalf of the household. No separate household login is required.
+Participation and email counts are a current preview. No invitations are sent.
+
 ## Buses and jeeps
 
 Open /ne/explore/transport or /en/explore/transport. In Django admin, add one Transport service per departure and direction. Enter the other endpoint, boarding point, operating days and operator. Use Nepal time and the one-way fare per seat in NPR. Leave the time or fare blank if unconfirmed. Keep private numbers out of public text. Confirm permission again on each save to display a phone number.

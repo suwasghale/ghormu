@@ -31,8 +31,10 @@ from .models import (
     HouseholdContact,
     KinshipRole,
     ResidenceChange,
+    SagunNotice,
     VerificationGrant,
 )
+from .sagun import SagunRecord
 
 PRIVATE = {"Cache-Control": "private, no-store"}
 
@@ -119,6 +121,7 @@ class GrantRecord(serializers.ModelSerializer):
 
 
 class TreeSnapshot(serializers.Serializer):
+    sagun = SagunRecord(many=True)
     contacts = ContactRecord(many=True)
     residences = ResidenceRecord(many=True)
     open_events = CeremonySerializer(many=True)
@@ -212,6 +215,9 @@ class FamilyTree(AssignedCommunityMixin, generics.GenericAPIView):
             "owner": request.user.pk,
             "community": slug,
             "as_of": timezone.now(),
+            "sagun": SagunNotice.objects.filter(
+                host__community=self.community
+            ).order_by("-updated_at"),
             "contacts": HouseholdContact.objects.filter(
                 family__community=self.community
             ).order_by("family_id"),

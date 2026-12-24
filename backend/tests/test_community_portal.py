@@ -1,6 +1,8 @@
+from uuid import uuid4
+
 import pytest
 
-from apps.communities.models import Community, Contribution
+from apps.communities.models import Community, Contribution, FamilyPerson
 
 
 @pytest.mark.django_db
@@ -32,8 +34,30 @@ def test_separate_admins_and_ceremony_register(api_client, user, other_user):
         "date": "2026-12-04",
         "recipient": "Host",
     }
-    assert api_client.post(events, {**ceremony, "host": outsider}).status_code == 400
-    event = api_client.post(events, ceremony).data["id"]
+    assert api_client.post(events, ceremony).status_code == 405
+    receiver = FamilyPerson.objects.create(
+        family_id=family, name="Receiver", role="main", edited_by=user
+    )
+    notice = {
+        **ceremony,
+        "id": str(uuid4()),
+        "owner": str(user.pk),
+        "revision": 0,
+        "submission_id": str(uuid4()),
+        "received_by": str(receiver.pk),
+        "receiving_family": family,
+        "received_on": "2020-01-01",
+        "starts_at": "10:30",
+        "venue": "Home",
+        "item": "Raksi",
+        "confirm": True,
+    }
+    path = base + "ghale/tree/sagun/"
+    assert (
+        api_client.post(path, {**notice, "host": outsider}, format="json").status_code
+        == 400
+    )
+    event = api_client.post(path, notice, format="json").data["ceremony"]
     ledger = f"{events}{event}/contributions/"
     entry = {"family": family, "contributor": "Visitor", "amount": "550.50"}
     assert api_client.post(ledger, {**entry, "family": outsider}).status_code == 400

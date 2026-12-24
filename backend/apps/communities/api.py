@@ -267,7 +267,7 @@ class Families(CommunityRegister):
         self.save_unique(serializer, community=self.community)
 
 
-class Ceremonies(CommunityRegister):
+class Ceremonies(AssignedCommunityMixin, generics.ListAPIView):
     serializer_class = CeremonySerializer
 
     def get_queryset(self):

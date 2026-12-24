@@ -5,7 +5,7 @@ import path from "node:path"
 import type { AddressInfo } from "node:net"
 
 function isAsset(url: string) {
-  return /^\/recorder\/(tree\.html|tree\.js|contacts\.js|welfare\.html|welfare\.js|treasury\.html|treasury\.js|meetings\.html|meetings\.js|issues\.js|issues\.html|family\.html|family\.js|family\.webmanifest|device\.js|index\.html|worker\.js|recorder\.js|history\.js|corrections\.js|exports\.js|workbook\.js|manifest\.webmanifest)$/.test(url) ||
+  return /^\/recorder\/(tree\.html|tree\.js|contacts\.js|sagun\.js|bs-months\.js|welfare\.html|welfare\.js|treasury\.html|treasury\.js|meetings\.html|meetings\.js|issues\.js|issues\.html|family\.html|family\.js|family\.webmanifest|device\.js|index\.html|worker\.js|recorder\.js|history\.js|corrections\.js|exports\.js|workbook\.js|manifest\.webmanifest)$/.test(url) ||
     /^\/icons\/web-app-manifest-(192x192|512x512)\.png$/.test(url)
 }
 
@@ -261,7 +261,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v17")
+      const cache = await caches.open("ceremony-recorder-shell-v18")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")
@@ -1034,6 +1034,85 @@ test("private contacts queue multiple households and preserve a conflicting serv
     await box.getByRole("button",{name:/House A/}).click()
     await expect(box.getByLabel("Primary email")).toHaveValue("private@example.org")
     expect(await page.evaluate(()=>document.body.scrollWidth<=innerWidth)).toBe(true)
+  }finally{
+    server.closeAllConnections()
+    await new Promise<void>(resolve=>server.close(()=>resolve()))
+  }
+})
+
+test("sagun draft survives offline restart and confirmation opens one ceremony", async ({context,page})=>{
+  const owner="3dc7111a-c023-4bb9-a74a-ce75d85cf5d9"
+  const families=[{id:1,code:"GH001",representative:"House A"},{id:2,code:"GH002",representative:"House B"}]
+  const sagun:Record<string,unknown>[]=[]
+  let writes=0
+  const server=createServer(async(req,res)=>{
+    const url=new URL(req.url!,"http://localhost").pathname
+    if(isAsset(url)){
+      res.setHeader("Content-Type",assetType(url))
+      return res.end(await readFile(path.join(process.cwd(),"public",url)))
+    }
+    res.setHeader("Content-Type","application/json")
+    const json=(value:unknown)=>res.end(JSON.stringify(value))
+    if(url==="/api/proxy/auth/me")return json({data:{id:owner}})
+    if(url==="/api/proxy/communities/ghale/tree")return json({
+      owner,community:"ghale",as_of:new Date().toISOString(),people:[{id:owner,name:"Receiver",family:2,role:"main",participation:"independent",parents:[],partners:[],children:[]}],sagun,contacts:[],residences:[],families
+    })
+    if(url!=="/api/proxy/communities/ghale/tree/sagun")return res.writeHead(404).end()
+    const chunks=[]
+    for await(const chunk of req)chunks.push(chunk)
+    const body=JSON.parse(Buffer.concat(chunks).toString())
+    writes++
+    sagun.splice(0,1,{...body,revision:writes,ceremony:body.confirm?42:null,receiver_label:"GH002 · Receiver"})
+    return json(sagun.at(-1))
+  })
+  await new Promise<void>(resolve=>server.listen(0,"127.0.0.1",resolve))
+  try {
+    await page.setViewportSize({width:360,height:740})
+    await page.goto("http://127.0.0.1:"+(server.address() as AddressInfo).port+"/recorder/tree.html?community=ghale&lang=en#sagun")
+    await page.getByLabel("Device passphrase").fill("sagun test device")
+    await page.getByText("Enable offline tree").click()
+    await expect(page.getByRole("status")).toHaveText("Up to date.")
+    await context.setOffline(true)
+    const box=page.locator("#sagun")
+    await box.getByLabel("Host household").selectOption("1")
+    await box.getByLabel("Recipient name").fill("Child")
+    await box.getByText("Save draft").click()
+    await expect(page.getByRole("status")).toHaveText("Pending sync")
+    await page.reload()
+    await expect(page.locator("#desk")).toBeEmpty()
+    await page.getByLabel("Device passphrase").fill("sagun test device")
+    await page.getByText("Unlock").click()
+    await expect(page.getByText(/Draft · GH001/)).toBeVisible()
+    await expect(box.getByLabel("Recipient name")).toHaveValue("Child")
+    await box.getByLabel("Venue").fill("Updated offline")
+    await box.getByText("Save draft").click()
+    await expect(page.getByText(/Draft · GH001/)).toContainText("Updated offline")
+    await context.setOffline(false)
+    await expect(page.getByRole("status")).toHaveText("Up to date.")
+    expect(writes).toBe(1)
+    await box.getByRole("combobox",{name:"Notice",exact:true}).selectOption({index:1})
+    await expect(box.getByLabel("Venue")).toHaveValue("Updated offline")
+    await box.getByLabel("I confirm sagun was received").check()
+    const ceremony=box.getByRole("group",{name:/Ceremony date/})
+    await ceremony.getByLabel("Year").selectOption("2083")
+    await ceremony.getByLabel("Month").selectOption("9")
+    await ceremony.getByLabel("Day").selectOption("2")
+    await expect(ceremony).toContainText("2027-01-16")
+    await box.getByLabel("Time in Nepal").fill("10:30")
+    await box.getByLabel("Venue").fill("Home")
+    await box.getByLabel("Received by").selectOption(owner)
+    const receipt=box.getByRole("group",{name:/Date received/})
+    await receipt.getByLabel("Year").selectOption("2079")
+    expect(await page.evaluate(()=>document.body.scrollWidth<=innerWidth)).toBe(true)
+    page.on("dialog",d=>d.accept())
+    await context.setOffline(true)
+    await box.getByText("Confirm receipt").click()
+    await expect(page.getByRole("status")).toHaveText("Pending sync")
+    expect(writes).toBe(1)
+    await context.setOffline(false)
+    await expect(box.getByText(/Official · GH001/)).toBeVisible()
+    expect(writes).toBe(2)
+    expect(sagun[0]).toMatchObject({date:"2027-01-16",receiving_family:2,confirm:true,ceremony:42})
   }finally{
     server.closeAllConnections()
     await new Promise<void>(resolve=>server.close(()=>resolve()))

@@ -1,0 +1,159 @@
+import { lengths } from "./bs-months.js"
+
+const months = "वैशाख जेठ असार साउन भदौ असोज कात्तिक मंसिर पुस माघ फागुन चैत".split(" ")
+const digits = n => String(n).replace(/\d/g, d => "०१२३४५६७८९"[d])
+const dayMs = 86400000
+const starts = {}
+// BS 2000-01-01. Work in UTC whole days to avoid browser timezone offsets.
+let next = Date.UTC(1943, 3, 14)
+for (const [year, sizes] of Object.entries(lengths)) {
+  starts[year] = sizes.map(size => {
+    const start = next
+    next += size * dayMs
+    return start
+  })
+}
+function parts(iso) {
+  const stamp = Date.parse(iso)
+  const year = Object.keys(starts).findLast(y => starts[y][0] <= stamp)
+  if (!year || stamp >= next) return null
+  const month = starts[year].findLastIndex(start => start <= stamp)
+  return {year, month, day: (stamp - starts[year][month]) / dayMs + 1}
+}
+function display(iso) {
+  const bs = parts(iso)
+  return bs ? digits(bs.day)+" "+months[bs.month]+" "+digits(bs.year)+" ("+iso+")" : iso
+}
+
+export function sagunRegister(parent, data, {t,add,field,choice,submit,status,dirty,editable,localDraft,update}) {
+  const box = add(parent,"details")
+  box.id = "sagun"
+  box.open = location.hash === "#sagun"
+  add(box,"summary",t("समारोहको सूचना र सगुन","Ceremony notices and sagun"))
+  const families = new Map(data.families.map(f=>[f.id,f.code+" · "+f.representative]))
+  const kinds = {marriage:t("विवाह","Marriage"), chhewar:t("छेवर","Chhewar"), gufa_basne:t("गुफा बस्ने","Gufa Basne"), other:t("अन्य","Other")}
+  const today = new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Kathmandu"}).format(new Date())
+
+  function calendar(parent,title,initial) {
+    const bs = parts(initial || today)
+    const group = add(parent,"fieldset")
+    add(group,"legend",title+" · वि.सं.")
+    const row = add(group,"div")
+    row.style.cssText = "display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:.25rem"
+    const year = choice(row,t("वर्ष","Year"),Object.fromEntries(Object.keys(lengths).map(y=>[y,digits(y)])),bs?.year)
+    const month = choice(row,t("महिना","Month"),{...months},bs?.month)
+    const day = field(row,t("गते","Day"),"select")
+    const preview = add(group,"small")
+    function value() {
+      return new Date(starts[year.value][month.value]+(day.value-1)*dayMs).toISOString().slice(0,10)
+    }
+    function redraw() {
+      const count = lengths[year.value]?.[month.value] || 0
+      const chosen = Math.min(count,Number(day.value)||bs?.day||1)
+      day.replaceChildren()
+      for(let d=1;d<=count;d++) day.add(new Option(digits(d),String(d)))
+      day.value = String(chosen)
+      preview.textContent = count ? "AD · "+value() : t("मिति छान्नुहोस्","Select date")
+    }
+    year.onchange = month.onchange = redraw
+    day.onchange = ()=>{preview.textContent="AD · "+value()}
+    redraw()
+    return {group,value}
+  }
+
+  add(box,"p",t("मौखिक सूचना मस्यौदामा रहन्छ। सगुन प्राप्ति पुष्टि र सिङ्क भएपछि मात्र योगदान दर्ता खुल्छ।",
+    "Save verbal news as a draft. Contributions open when the sagun receipt syncs."))
+  const drafts = localDraft ? [localDraft] : data.sagun.filter(n=>!n.ceremony)
+  if(editable && families.size) {
+    const picker = choice(box,t("सूचना","Notice"),{"":t("नयाँ सूचना","New notice"),...Object.fromEntries(drafts.map(n=>[n.id,families.get(n.host)+" · "+n.recipient+" · "+(display(n.date)||"—")]))},"")
+    picker.required = false
+    if(localDraft) { picker.value=localDraft.id; picker.disabled=true }
+    const form = add(box,"form")
+    let current = ""
+    function edit() {
+      if(current!==picker.value && form.dataset.changed && !confirm(t("नसेभ गरेका परिवर्तन हटाउने?","Discard unsaved changes?"))) {
+        picker.value=current
+        return
+      }
+      current=picker.value
+      delete form.dataset.changed
+      form.replaceChildren()
+      form.oninput=()=>{dirty();form.dataset.changed="1"}
+      const draft=drafts.find(n=>n.id===current)
+      const host=field(form,t("आयोजक परिवार","Host household"),"select")
+      host.add(new Option(t("परिवार छान्नुहोस्","Select household"),""))
+      for(const [id,name] of families) host.add(new Option(name,id))
+      host.value=draft?.host??""
+      host.disabled=!!draft
+      const recipient=field(form,t("समारोह हुने व्यक्तिको नाम","Recipient name"),"text",120)
+      recipient.value=draft?.recipient??""
+      const kind=choice(form,t("समारोहको प्रकार","Ceremony type"),kinds,draft?.kind??"other")
+      const dated=field(form,t("समारोहको मिति थाहा छ","Ceremony date known"),"checkbox",1,false)
+      dated.checked=!!draft?.date
+      const date=calendar(form,t("समारोहको मिति","Ceremony date"),draft?.date)
+      const time=field(form,t("समय (नेपाल)","Time in Nepal"),"time",8,false)
+      time.value=draft?.starts_at?.slice(0,5)??""
+      const venue=field(form,t("स्थान","Venue"),"text",160,false)
+      venue.value=draft?.venue??""
+      const official=field(form,t("सगुन प्राप्त भएको पुष्टि गर्छु","I confirm sagun was received"),"checkbox",1,false)
+      const receipt=add(form,"fieldset")
+      add(receipt,"legend",t("सगुन","Sagun"))
+      const receiver=field(receipt,t("सगुन बुझ्ने व्यक्ति","Received by"),"select")
+      const hint=add(receipt,"small")
+      const received=calendar(receipt,t("सगुन पाएको मिति","Date received"),today)
+      const item=field(receipt,t("सगुनको विवरण","Sagun item"),"text",80)
+      item.value=t("रक्सी","Raksi")
+      function receivers() {
+        const home=data.families.find(f=>f.id===Number(host.value))
+        const people=home?.handover_plan ? home.verifier_order.map(id=>data.people.find(p=>p.id===id)) : data.people.filter(p=>p.role==="main")
+        receiver.replaceChildren(new Option(t("व्यक्ति छान्नुहोस्","Select person"),""))
+        for(const p of people) if(p && p.family!==home?.id) receiver.add(new Option(p.name+" · "+families.get(p.family),p.id))
+        hint.textContent=receiver.length===1 ? t("पहिले मुख्य परिवार वा हस्तान्तरण सूची जाँच्नुहोस्।","Check main family profiles or handover priorities first.") : ""
+      }
+      host.onchange=receivers
+      receivers()
+      submit(form,"",async()=>{
+        const person=data.people.find(p=>p.id===receiver.value)
+        const request={
+          id:draft?.id??crypto.randomUUID(), owner:data.owner, revision:draft?.revision??0,submission_id:crypto.randomUUID(),
+          host:Number(host.value),recipient:recipient.value.trim(),kind:kind.value,date:dated.checked?date.value():null,
+          starts_at:time.value||null,venue:venue.value.trim(),confirm:official.checked
+        }
+        if(!request.recipient) return status(t("नाम लेख्नुहोस्","Enter a name."))
+        let summary=[families.get(request.host),request.recipient,kinds[request.kind],display(request.date),time.value,request.venue].filter(Boolean).join(" · ")
+        if(official.checked) {
+          if(received.value()>today || received.value()>request.date || !request.venue || !item.value.trim())
+            return status(t("सगुनको मिति, विवरण र स्थान जाँच्नुहोस्।","Check receipt date, sagun item and venue."))
+          Object.assign(request,{received_by:person.id,receiving_family:person.family,received_on:received.value(),item:item.value.trim()})
+          summary+="\n"+request.item+" · "+receiver.selectedOptions[0].text+" · "+display(request.received_on)
+          if(!confirm(summary+"\n"+t("सिङ्क भएपछि आधिकारिक बनाउने? यो विवरण फेरि सम्पादन गर्न मिल्दैन।","Make official on sync? The confirmed record will be locked."))) return status("")
+        } else summary=t("मस्यौदा","Draft")+" · "+summary
+        await update(request,summary)
+      })
+      function mode() {
+        if(official.checked) dated.checked=true
+        dated.disabled=official.checked
+        receipt.hidden=receipt.disabled=!official.checked
+        date.group.hidden=date.group.disabled=!dated.checked
+        venue.required=time.required=official.checked
+        form.querySelector("button").textContent=official.checked?t("सगुन पुष्टि गर्नुहोस्","Confirm receipt"):t("मस्यौदा राख्नुहोस्","Save draft")
+      }
+      dated.onchange=official.onchange=mode
+      mode()
+    }
+    picker.onchange=edit
+    edit()
+  } else add(box,"p",t("पहिले परिवार दर्ता वा सिङ्क गर्नुहोस्।","Register a household and sync pending changes first."))
+
+  for(const n of data.sagun) {
+    if(n.id===localDraft?.id) continue
+    const row=add(box,"details")
+    add(row,"summary",[n.ceremony?t("आधिकारिक","Official"):t("मस्यौदा","Draft"),families.get(n.host),n.recipient,display(n.date)].filter(Boolean).join(" · "))
+    add(row,"p",[kinds[n.kind],n.starts_at?.slice(0,5),n.venue].filter(Boolean).join(" · "))
+    if(!n.ceremony) continue
+    add(row,"p",[n.item,n.receiver_label,display(n.received_on)].join(" · "))
+    const eligible=new Set(data.people.filter(p=>p.family!==n.host && p.participation==="independent").map(p=>p.family))
+    const email=data.contacts?.filter(c=>eligible.has(c.family)&&c.channel==="email"&&c.email).length??0
+    add(row,"small",t("हालका सहभागी परिवार","Current participating households")+" "+eligible.size+" · "+t("इमेल रोजेका","Prefer email")+" "+email+" · "+t("निमन्त्रणा पठाइएको छैन।","No invitations sent."))
+  }
+}
