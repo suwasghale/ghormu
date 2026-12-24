@@ -33,7 +33,7 @@ test("offline ceremony survives restart, interrupted sync and a second device's 
     res.setHeader("Content-Type", "application/json")
     const json = (value: unknown) => res.end(JSON.stringify(value))
     if (url === "/api/proxy/auth/me") return json({ data: { id: owner } })
-    if (url.endsWith("/families")) return json([1, 2].map(id => ({ id, code: "GH00" + id, representative: "Family " + id })))
+    if (url.endsWith("/families")) return json([1, 2].map(id => ({ id, code: "GH00" + id, members: id===1 ? ["Spouse"] : [], representative: "Family " + id })))
     if (url === eventPath) return json([{ id: 1, date: "2026-12-04", recipient: "Host", gift_cost: null }])
     if (url.endsWith("/corrections")) {
       corrected.push(url)
@@ -81,6 +81,8 @@ test("offline ceremony survives restart, interrupted sync and a second device's 
       await page.getByRole("button", { name: "Save on this device" }).click()
       await expect(page.locator("li").filter({ hasText: name })).toContainText("Saved on device")
     }
+    await page.getByLabel("Search by member").fill("Spouse")
+    await expect(page.locator("#family option")).toHaveCount(2)
     await record("1", "Offline contributor")
     await record("2", "Second contributor")
     const panel = page.locator("#corrections")
@@ -259,7 +261,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v12")
+      const cache = await caches.open("ceremony-recorder-shell-v13")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")
@@ -752,6 +754,7 @@ test("private assistance survives offline reload, then moves through review and 
 
 test("family tree follows generations and syncs an encrypted offline child", async ({ context, page }) => {
   const owner = "3dc7111a-c023-4bb9-a74a-ce75d85cf5d9"
+  const branches=[{id:4,clan:"Example",name:"East",number:1}]
   const changes:unknown[]=[]
   const families=[{id:1,code:"GH001",representative:"Root",revision:0},{id:2,code:"GH001-1",representative:"Branch",revision:0}]
   const people = [
@@ -768,6 +771,14 @@ test("family tree follows generations and syncs an encrypted offline child", asy
     res.setHeader("Content-Type","application/json")
     const json = (value:unknown) => res.end(JSON.stringify(value))
     if (url === "/api/proxy/auth/me") return json({ data:{id:owner} })
+    if (url === "/api/proxy/communities/ghale/tree/register") {
+      const chunks=[]
+      for await (const chunk of req) chunks.push(chunk)
+      const body=JSON.parse(Buffer.concat(chunks).toString())
+      if (body.family!==1 || body.ancestry!==4 || body.owner!==owner) return res.writeHead(400).end()
+      Object.assign(families[0],{code:"GH-01-01",legacy_code:"GH001",registration_id:body.submission_id,ancestry:4,members:["Maya"]})
+      return json(families[0])
+    }
     if (url === "/api/proxy/communities/ghale/tree/changes") {
       const chunks=[]
       for await (const chunk of req) chunks.push(chunk)
@@ -780,7 +791,7 @@ test("family tree follows generations and syncs an encrypted offline child", asy
     }
     if (url !== "/api/proxy/communities/ghale/tree") return res.writeHead(404).end()
     if (req.method === "GET") return json({owner,community:"ghale",as_of:new Date().toISOString(),people,
-      families,changes})
+      families,changes,branches})
     const chunks=[]
     for await (const chunk of req) chunks.push(chunk)
     const body=JSON.parse(Buffer.concat(chunks).toString())
@@ -843,6 +854,21 @@ test("family tree follows generations and syncs an encrypted offline child", asy
     await expect(page.locator("#actions")).toContainText("GH001-1-1 · Dawa")
     await expect(page.getByText("Separate kitchens")).toBeVisible()
     expect(changes).toHaveLength(1)
+    await context.setOffline(true)
+    await page.getByText("Ancestral branches and household codes").click()
+    await page.getByText("Assign permanent code").click()
+    await page.getByRole("combobox",{name:"Ancestral branch",exact:true}).selectOption("4")
+    await page.getByLabel("Choose household").selectOption("1")
+    await page.getByText("Confirm registration").click()
+    await expect(page.locator("#overview")).toContainText("Pending sync 1")
+    await page.reload()
+    await page.getByLabel("Device passphrase").fill("private family tree")
+    await page.getByText("Unlock").click()
+    await expect(page.locator("#overview")).toContainText("Example / East")
+    await context.setOffline(false)
+    await expect(page.getByRole("status")).toHaveText("GH-01-01 · Root")
+    await page.getByLabel("Find by name or household code").fill("GH001")
+    await expect(page.locator("#results")).toContainText("GH-01-01")
   } finally {
     server.closeAllConnections()
     await new Promise<void>(resolve=>server.close(()=>resolve()))

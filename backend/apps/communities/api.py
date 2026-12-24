@@ -30,9 +30,26 @@ class AssignedCommunities(generics.ListAPIView):
 
 
 class FamilySerializer(serializers.ModelSerializer):
+    members = serializers.SlugRelatedField(
+        source="people", many=True, read_only=True, slug_field="name"
+    )
+    branch_name = serializers.CharField(
+        source="ancestry.name", read_only=True, default=""
+    )
+    clan = serializers.CharField(source="ancestry.clan", read_only=True, default="")
+
     class Meta:
         model = Family
-        fields = ("id", "code", "representative", "parent")
+        fields = (
+            "id",
+            "code",
+            "representative",
+            "parent",
+            "legacy_code",
+            "members",
+            "branch_name",
+            "clan",
+        )
         validators = []
 
     def validate(self, attrs):
@@ -40,6 +57,8 @@ class FamilySerializer(serializers.ModelSerializer):
         parent = attrs.get("parent")
         code = attrs["code"].strip().upper()
         if parent:
+            if parent.ancestry_id:
+                raise ValidationError("Split a numbered household in the family tree.")
             pattern = re.escape(parent.code) + r"-[1-9][0-9]*"
         else:
             pattern = (
@@ -48,6 +67,8 @@ class FamilySerializer(serializers.ModelSerializer):
             )
         if not re.fullmatch(pattern, code):
             raise ValidationError({"code": "Invalid family code."})
+        if Family.objects.filter(community=community, legacy_code=code).exists():
+            raise ValidationError("This code is reserved by an existing household.")
         attrs["code"] = code
         return attrs
 
@@ -142,8 +163,18 @@ class CommunityRegister(AssignedCommunityMixin, generics.ListCreateAPIView):
 class Families(CommunityRegister):
     serializer_class = FamilySerializer
 
+    @transaction.atomic
+    def create(self, request, *args, **kwargs):
+        # Keep legacy code checks serialized with renumbering and household splits.
+        Community.objects.select_for_update().get(pk=self.community.pk)
+        return super().create(request, *args, **kwargs)
+
     def get_queryset(self):
-        return Family.objects.filter(community=self.community)
+        return (
+            Family.objects.filter(community=self.community)
+            .select_related("ancestry")
+            .prefetch_related("people")
+        )
 
     def perform_create(self, serializer):
         self.save_unique(serializer, community=self.community)
@@ -278,7 +309,11 @@ class CommunityHistory(AssignedCommunityMixin, generics.GenericAPIView):
         community = self.community
         # Materialize in this order. A concurrent new family or ceremony cannot
         # introduce orphan entries into a snapshot already being assembled.
-        families = list(Family.objects.filter(community=community))
+        families = list(
+            Family.objects.filter(community=community)
+            .select_related("ancestry")
+            .prefetch_related("people")
+        )
         ceremonies = list(Ceremony.objects.filter(host__in=families))
         contributions = Contribution.objects.filter(
             ceremony__in=ceremonies, family__in=families

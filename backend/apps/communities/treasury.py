@@ -236,7 +236,9 @@ class Treasury(BookView):
                 str(k): (" ".join([a.first_name, a.last_name]).strip() or a.email)
                 for k, a in self.admins.items()
             },
-            "families": Family.objects.filter(community=self.group),
+            "families": Family.objects.filter(community=self.group)
+            .select_related("ancestry")
+            .prefetch_related("people"),
             "fees": AnnualFee.objects.filter(community=self.group)
             .prefetch_related("households")
             .order_by("year"),

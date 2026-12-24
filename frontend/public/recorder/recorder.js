@@ -28,6 +28,7 @@ alternate.searchParams.set("lang", english ? "ne" : "en")
 byId("language").href = alternate.href
 label("language", "English", "नेपाली")
 label("passLabel", "यस फोनको दर्ता खोल्ने पासफ्रेज", "Device register passphrase")
+label("familySearchLabel", "सदस्य, शाखा वा कोड खोज्नुहोस्", "Search by member, branch or code")
 label("familyLabel", "योगदान दिने परिवार", "Contributing family")
 label("nameLabel", "रकम बुझाउने व्यक्ति", "Person handing over the money")
 label("amountLabel", "प्राप्त रकम (रु.)", "Amount received (NPR)")
@@ -143,13 +144,23 @@ function render() {
   }))
   const used = new Set([...pack.received.map(e => e.family), ...pack.entries.map(e => e.family)])
   const select = byId("family")
-  const selected = select.value
-  select.replaceChildren(new Option("—", ""))
-  for (const family of pack.families.filter(f => !used.has(f.id))) {
-    select.add(new Option(family.code + " · " + family.representative, String(family.id)))
+  const available = pack.families.filter(f => !used.has(f.id))
+  const search = byId("familySearch")
+  function filterFamilies() {
+    const selected = select.value
+    const q = search.value.trim().toLowerCase().replace(/[०-९]/g, n => String(n.charCodeAt(0) - 2406))
+    select.replaceChildren(new Option("-", ""))
+    for (const f of available) {
+      const values = [f.code, f.legacy_code, f.representative, f.clan, f.branch_name, ...(f.members ?? [])]
+      if (values.some(v => v?.toLowerCase().includes(q))) {
+        select.add(new Option(f.code + " · " + f.representative, String(f.id)))
+      }
+    }
+    if ([...select.options].some(o => o.value === selected)) select.value = selected
   }
-  if ([...select.options].some(o => o.value === selected)) select.value = selected
-  byId("record").hidden = pack.closed || select.options.length < 2
+  search.oninput = filterFamilies
+  filterFamilies()
+  byId("record").hidden = pack.closed || available.length === 0
   const list = byId("entries")
   list.replaceChildren()
   for (const row of pack.entries) {

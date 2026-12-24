@@ -59,7 +59,11 @@ const house = id => data.families.find(f=>f.id===id)
 const everyone = () => [...data.people,...data.queue]
 const info = p => [house(p.family)?.code,p.birth_year,p.revision===0 ? waiting : ""].filter(Boolean).join(" · ")
 const label = p => p.name+" · "+info(p)
-const matches = (p,q) => label(p).toLowerCase().includes(q.trim().toLowerCase())
+const matches = (p,q) => {
+  const f=house(p.family)
+  const term=q.trim().toLowerCase().replace(/[०-९]/g,n=>String(n.charCodeAt(0)-2406))
+  return [label(p),f?.clan,f?.branch_name,f?.legacy_code].join(" ").toLowerCase().includes(term)
+}
 const titles = { parents:t("आमाबुबा","Parents"), partners:t("जीवनसाथी","Partners"), children:t("छोराछोरी","Children") }
 
 async function run(task) {
@@ -93,17 +97,21 @@ async function refresh() {
   const next=await snapshot(data.owner)
   const known=new Set(next.people.map(p=>p.id))
   next.queue=data.queue.filter(p=>!known.has(p.id))
-  if (data.pending && !next.changes?.some(c=>c.submission_id===data.pending.request.submission_id && c.recorded_by===data.owner)) {
+  const confirmed=data.pending?.registration
+    ? next.families.some(f=>f.registration_id===data.pending.request.submission_id)
+    : data.pending && next.changes?.some(c=>c.submission_id===data.pending.request.submission_id && c.recorded_by===data.owner)
+  if (data.pending && !confirmed) {
     next.pending=data.pending
   }
   await save(next)
   render()
 }
 async function sync() {
+  const token=data.pending?.registration && data.pending.request.submission_id
   await refresh()
   if (data.pending) {
     try {
-      await api(path+"/changes",data.pending.request)
+      await api(path+(data.pending.registration?"/register":"/changes"),data.pending.request)
     } catch (error) {
       if (error.status!==400) throw error
       return status(t("परिवर्तन लागू भएन। हालको विवरण जाँचेर स्थानीय अनुरोध हटाई फेरि प्रयास गर्नुहोस्।",
@@ -119,7 +127,8 @@ async function sync() {
     }
     await refresh()
   }
-  status(t("अद्यावधिक भयो।","Up to date."))
+  const saved=token && data.families.find(f=>f.registration_id===token)
+  status(saved ? saved.code+" · "+saved.representative : t("अद्यावधिक भयो।","Up to date."))
 }
 
 // Build both directions locally, including links to relatives still on this phone.
@@ -329,6 +338,64 @@ function household(person) {
   })
 }
 
+function branchRegister(parent) {
+  if (!data.branches) return
+  const box=add(parent,"details")
+  add(box,"summary",t("वंश शाखा र परिवार कोड","Ancestral branches and household codes"))
+  for(const b of data.branches) {
+    const homes=data.families.filter(f=>f.ancestry===b.id)
+    const section=add(box,"details")
+    add(section,"summary",branchLabel(b)+" ("+homes.length+")")
+    for(const f of homes) {
+      add(section,"p",f.code+" · "+f.representative)
+      add(section,"small",[f.legacy_code,...f.members].filter(Boolean).join(" · "))
+    }
+  }
+  if (data.queue.length || data.pending) return
+  if (navigator.onLine) {
+    const branch=panel(box,t("शाखा थप्नुहोस्","Add ancestral branch"))
+    const clan=field(branch,t("खलक","Clan"),"text",80)
+    const name=field(branch,t("शाखाको नाम","Branch name"),"text",80)
+    branch.oninput=()=>{dirty=true}
+    submit(branch,t("शाखा दर्ता","Save branch"),async()=>{
+      const result=await api(path+"/branches",{owner:data.owner,clan:clan.value,name:name.value})
+      await refresh()
+      status(branchLabel(result))
+    })
+  }
+  if (!data.branches.length) return add(box,"p",t("पहिले अनलाइन हुँदा शाखा थप्नुहोस्।","Add a branch online first."))
+  if (!key && !navigator.onLine) return
+  const form=panel(box,t("स्थायी कोड दिनुहोस्","Assign permanent code"))
+  form.oninput=()=>{dirty=true}
+  const group=field(form,t("शाखा","Ancestral branch"),"select")
+  group.add(new Option("—",""))
+  for(const b of data.branches) group.add(new Option(branchLabel(b),b.id))
+  const home=field(form,t("घर छान्नुहोस्","Choose household"),"select")
+  home.add(new Option("—",""))
+  for(const f of data.families.filter(f=>!f.ancestry)) home.add(new Option(f.code+" · "+f.representative,f.id))
+  home.add(new Option(t("नयाँ घर","New household"),"new"))
+  const rep=field(form,t("प्रतिनिधिको नाम","Representative name"),"text",120)
+  rep.disabled=rep.parentElement.hidden=true
+  home.onchange=()=>{rep.disabled=rep.parentElement.hidden=home.value!=="new"}
+  add(form,"small",t("एउटै घरमा बस्ने सदस्यलाई एउटै कोड दिनुहोस्। सिङ्क भएपछि नम्बर पक्का हुन्छ।","Use one code for everyone contributing together. The server assigns the number at sync."))
+  submit(form,t("कोड पुष्टि गर्नुहोस्","Confirm registration"),async()=>{
+    const f=house(Number(home.value))
+    const representative=f?.representative ?? rep.value.trim()
+    if(!representative) return status(invalid)
+    const summary=group.selectedOptions[0].text+" · "+(f?.code ?? "")+" · "+representative
+    if(!confirm(summary+"\n"+t("स्थायी शाखा पुष्टि गर्ने?","Confirm this permanent branch assignment?"))) return status("")
+    const request={owner:data.owner,submission_id:crypto.randomUUID(),family:f?.id??null,representative,
+      revision:f?.revision??0,ancestry:Number(group.value)}
+    await save({...data,pending:{registration:true,request,summary}})
+    render()
+    if(navigator.onLine) await sync()
+    else status(waiting)
+  })
+}
+function branchLabel(b) {
+  return String(b.number).padStart(2,"0")+" · "+b.clan+" / "+b.name
+}
+
 function render() {
   dirty=false
   el("gate").hidden=true
@@ -370,6 +437,7 @@ function render() {
     }).disabled=used
     if (used) add(item,"small",t("पहिले सम्बन्धित दर्ता पठाउनुहोस्।","Another queued person depends on this record."))
   }
+  branchRegister(overview)
   if (!data.families.length) return add(overview,"p",t("पहिले पोर्टलमा घर दर्ता गर्नुहोस्।","Register a household in the portal first."))
   const people=everyone()
   if (people.length) {

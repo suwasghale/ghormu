@@ -280,6 +280,29 @@ review the updated register before discarding the local request and entering
 a new one. Discarding cannot reverse a change already accepted by the server.
 The encrypted copy also includes household history and reasons.
 
+## Ancestral branches and permanent codes (5.3)
+
+Apply communities migration 0013. In **Portal → Family register → Family tree
+and generations**, open **Ancestral branches and household codes**. Create
+branches online in the agreed order. Each community numbers its own branches
+from 01, including separate branches within the same clan. Branch names and
+numbers are not seeded.
+
+Use **Assign permanent code**. Select the existing household when available.
+Its ID, payments, account links and people remain together. Its previous code
+stays reserved and searchable. Use **New household** only for a separate
+contribution unit. Add people living and contributing together to the same
+household via **Add a person**. Search the register by any recorded member.
+
+For example, GH-01-07 means the seventh household registered in branch 01.
+Splits receive the next number in the same branch. Succession retains the code.
+The code does not determine who can verify a ceremony.
+
+Refresh the encrypted tree online before travelling. One registration can wait
+offline on the device. Sync under the original admin account to receive the
+permanent number. Concurrent registrations are numbered in server order.
+Refresh previously downloaded registers to pick up new codes and names.
+
 ## Buses and jeeps
 
 Open /ne/explore/transport or /en/explore/transport. In Django admin, add one Transport service per departure and direction. Enter the other endpoint, boarding point, operating days and operator. Use Nepal time and the one-way fare per seat in NPR. Leave the time or fare blank if unconfirmed. Keep private numbers out of public text. Confirm permission again on each save to display a phone number.

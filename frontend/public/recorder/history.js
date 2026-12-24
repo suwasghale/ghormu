@@ -60,7 +60,7 @@ export function displayHistory(snapshot, pack, t) {
   const report = el("report")
   el("historyTitle").textContent = t("परिवारको सहयोग इतिहास", "Family contribution history") + " · " + snapshot.community
   el("asOf").textContent = t("पछिल्लो विवरण", "Snapshot") + " · " + new Date(snapshot.as_of).toLocaleString(locale, { timeZone: "Asia/Kathmandu" }) + " NPT"
-  el("findLabel").textContent = t("कोड वा प्रतिनिधिको नाम खोज्नुहोस्", "Find by code or representative")
+  el("findLabel").textContent = t("कोड वा प्रतिनिधिको नाम खोज्नुहोस्", "Find by code, branch or member")
   el("houseLabel").textContent = t("परिवार", "Household")
   el("yearLabel").textContent = t("वर्ष (ई.सं.)", "Year (AD)")
   el("otherLabel").textContent = t("अर्को परिवार", "Other household")
@@ -162,7 +162,10 @@ export function displayHistory(snapshot, pack, t) {
   }
   function search() {
     const query = find.value.trim().toLowerCase().replace(/[०-९]/g, n => String(n.charCodeAt(0) - 2406))
-    const choices = roster.filter(([, label]) => label.toLowerCase().includes(query))
+    const choices = roster.filter(([id, label]) => {
+      const f = families.get(id)
+      return [label,f.legacy_code,f.clan,f.branch_name,...(f.members ?? [])].join(" ").toLowerCase().includes(query)
+    })
     const selected = choices.length === 1 ? choices[0][0] : house.value || location.hash.slice(1)
     options(house, choices, t("परिवार छान्नुहोस्", "Select household"), selected)
     show()

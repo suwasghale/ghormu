@@ -15,7 +15,33 @@ class Community(models.Model):
         return self.name
 
 
+class AncestralBranch(models.Model):
+    community = models.ForeignKey(Community, on_delete=models.PROTECT)
+    clan = models.CharField(max_length=80)
+    name = models.CharField(max_length=80)
+    number = models.PositiveIntegerField()
+
+    class Meta:
+        ordering = ["number"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["community", "number"], name="branch_number"
+            ),
+            models.UniqueConstraint(
+                fields=["community", "clan", "name"], name="branch_name"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.number:02} · {self.clan} / {self.name}"
+
+
 class Family(models.Model):
+    ancestry = models.ForeignKey(AncestralBranch, null=True, on_delete=models.PROTECT)
+    serial = models.PositiveIntegerField(null=True, editable=False)
+    legacy_code = models.CharField(max_length=32, null=True, editable=False)
+    registration_id = models.UUIDField(null=True, unique=True, editable=False)
+
     def __str__(self):
         return f"{self.code} · {self.representative}"
 
@@ -37,7 +63,22 @@ class Family(models.Model):
         constraints = [
             models.UniqueConstraint(
                 fields=["community", "code"], name="community_family_code"
-            )
+            ),
+            models.UniqueConstraint(
+                fields=["community", "legacy_code"], name="previous_household_code"
+            ),
+            models.UniqueConstraint(
+                fields=["ancestry", "serial"], name="ancestral_household_serial"
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(ancestry__isnull=True, serial__isnull=True)
+                    | models.Q(
+                        ancestry__isnull=False, serial__isnull=False, serial__gt=0
+                    )
+                ),
+                name="household_serial_with_branch",
+            ),
         ]
 
 

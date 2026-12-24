@@ -2609,6 +2609,70 @@ paths:
               schema:
                 $ref: '#/components/schemas/HouseholdChangeRecord'
           description: ''
+  /api/v1/communities/{slug}/tree/branches/:
+    post:
+      operationId: communities_tree_branches_create
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BranchFormRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BranchFormRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BranchFormRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BranchRecord'
+          description: ''
+  /api/v1/communities/{slug}/tree/register/:
+    post:
+      operationId: communities_tree_register_create
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterFormRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RegisterFormRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RegisterFormRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Registration'
+          description: ''
   /api/v1/communities/{slug}/tree/:
     get:
       operationId: communities_tree_retrieve
@@ -5797,9 +5861,30 @@ components:
         parent:
           type: integer
           nullable: true
+        legacy_code:
+          type: string
+          readOnly: true
+          nullable: true
+        members:
+          type: array
+          items:
+            type: string
+          readOnly: true
+        branch_name:
+          type: string
+          readOnly: true
+          default: ''
+        clan:
+          type: string
+          readOnly: true
+          default: ''
       required:
+      - branch_name
+      - clan
       - code
       - id
+      - legacy_code
+      - members
       - representative
     FamilyRequest:
       type: object
@@ -10009,6 +10094,23 @@ components:
         parent:
           type: integer
           nullable: true
+        legacy_code:
+          type: string
+          readOnly: true
+          nullable: true
+        members:
+          type: array
+          items:
+            type: string
+          readOnly: true
+        branch_name:
+          type: string
+          readOnly: true
+          default: ''
+        clan:
+          type: string
+          readOnly: true
+          default: ''
         representative_person:
           type: string
           format: uuid
@@ -10017,12 +10119,113 @@ components:
         revision:
           type: integer
           readOnly: true
+        registration_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        ancestry:
+          type: integer
+          readOnly: true
+          nullable: true
       required:
+      - ancestry
+      - branch_name
+      - clan
       - code
       - id
+      - legacy_code
+      - members
+      - registration_id
       - representative
       - representative_person
       - revision
+    BranchFormRequest:
+      type: object
+      properties:
+        owner:
+          type: string
+          format: uuid
+        clan:
+          type: string
+          minLength: 1
+          maxLength: 80
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+      required:
+      - clan
+      - name
+      - owner
+    BranchRecord:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        number:
+          type: integer
+          readOnly: true
+        clan:
+          type: string
+          maxLength: 80
+        name:
+          type: string
+          maxLength: 80
+      required:
+      - clan
+      - id
+      - name
+      - number
+    RegisterFormRequest:
+      type: object
+      properties:
+        owner:
+          type: string
+          format: uuid
+        submission_id:
+          type: string
+          format: uuid
+        ancestry:
+          type: integer
+          minimum: 1
+        family:
+          type: integer
+          minimum: 1
+          nullable: true
+        representative:
+          type: string
+          minLength: 1
+          maxLength: 120
+        revision:
+          type: integer
+          minimum: 0
+      required:
+      - ancestry
+      - family
+      - owner
+      - representative
+      - revision
+      - submission_id
+    Registration:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        registration_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        code:
+          type: string
+          maxLength: 32
+      required:
+      - code
+      - id
+      - registration_id
     TreeSnapshot:
       type: object
       properties:
@@ -10031,6 +10234,10 @@ components:
           format: uuid
         community:
           type: string
+        branches:
+          type: array
+          items:
+            $ref: '#/components/schemas/BranchRecord'
         families:
           type: array
           items:
@@ -10048,6 +10255,7 @@ components:
           format: date-time
       required:
       - as_of
+      - branches
       - changes
       - community
       - families

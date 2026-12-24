@@ -1,8 +1,10 @@
 from django.urls import path
 
-from . import api, audit, genealogy, households, meetings, treasury, welfare
+from . import api, audit, branches, genealogy, households, meetings, treasury, welfare
 
 urlpatterns = [
+    path("<slug:slug>/tree/branches/", branches.BranchCreate.as_view()),
+    path("<slug:slug>/tree/register/", branches.RegisterHousehold.as_view()),
     path("<slug:slug>/tree/changes/", genealogy.HouseholdChanges.as_view()),
     path("<slug:slug>/tree/", genealogy.FamilyTree.as_view()),
     path("my/welfare/", welfare.MyWelfare.as_view()),

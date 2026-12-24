@@ -10,7 +10,8 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
 from .api import AssignedCommunityMixin, FamilySerializer
-from .models import Community, Family, FamilyPerson, HouseholdChange
+from .branches import BranchRecord, allocate
+from .models import AncestralBranch, Community, Family, FamilyPerson, HouseholdChange
 
 PRIVATE = {"Cache-Control": "private, no-store"}
 
@@ -31,7 +32,14 @@ class PersonRecord(serializers.ModelSerializer):
 
 class TreeHousehold(FamilySerializer):
     class Meta(FamilySerializer.Meta):
-        fields = (*FamilySerializer.Meta.fields, "representative_person", "revision")
+        fields = (
+            *FamilySerializer.Meta.fields,
+            "representative_person",
+            "revision",
+            "registration_id",
+            "ancestry",
+        )
+        read_only_fields = ("ancestry",)
 
 
 class HouseholdChangeRecord(serializers.ModelSerializer):
@@ -54,6 +62,7 @@ class HouseholdChangeRecord(serializers.ModelSerializer):
 class TreeSnapshot(serializers.Serializer):
     owner = serializers.UUIDField()
     community = serializers.CharField()
+    branches = BranchRecord(many=True)
     families = TreeHousehold(many=True)
     changes = HouseholdChangeRecord(many=True)
     people = PersonRecord(many=True)
@@ -140,7 +149,10 @@ class FamilyTree(AssignedCommunityMixin, generics.GenericAPIView):
             "owner": request.user.pk,
             "community": slug,
             "as_of": timezone.now(),
-            "families": Family.objects.filter(community=self.community),
+            "branches": AncestralBranch.objects.filter(community=self.community),
+            "families": Family.objects.filter(community=self.community)
+            .select_related("ancestry")
+            .prefetch_related("people"),
             "people": self.people(),
             "changes": HouseholdChange.objects.filter(
                 family__community=self.community
@@ -233,6 +245,11 @@ def next_branch_code(family):
     code = f"{family.code}-{number}"
     if len(code) > 32:
         raise ValidationError("Branch code is too long.")
+    while Family.objects.filter(community=family.community, legacy_code=code).exists():
+        number += 1
+        code = f"{family.code}-{number}"
+        if len(code) > 32:
+            raise ValidationError("Branch code is too long.")
     return code
 
 
@@ -296,7 +313,11 @@ class HouseholdChanges(AssignedCommunityMixin, generics.GenericAPIView):
                     branch = Family.objects.create(
                         community=community,
                         parent=family,
-                        code=next_branch_code(family),
+                        **(
+                            allocate(family.ancestry)
+                            if family.ancestry_id
+                            else {"code": next_branch_code(family)}
+                        ),
                         representative=people[branch_head].name,
                         representative_person=people[branch_head],
                     )

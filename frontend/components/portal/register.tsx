@@ -9,7 +9,13 @@ import { apiClient, ApiError } from "@/lib/api/client"
 
 type Translate = (ne: string, en: string) => string
 type Community = { slug: string; name: string; nepali_name: string; code_prefix: string }
-type Family = { id: number; code: string; representative: string }
+type Family = { id: number; code: string; representative: string; members?: string[]; legacy_code?: string; clan?: string; branch_name?: string }
+
+function matchesFamily(f: Family, search: string) {
+  const q = search.trim().toLowerCase().replace(/[०-९]/g, n => String(n.charCodeAt(0) - 2406))
+  return [f.code, f.representative, f.legacy_code, f.clan, f.branch_name, ...(f.members ?? [])]
+    .some(value => value?.toLowerCase().includes(q))
+}
 type Ceremony = { id: number; kind: string; recipient: string; date: string; host: number; gift_cost: string | null }
 type Entry = { id: number; revision: number; family: number; contributor: string; amount: string }
 
@@ -196,14 +202,14 @@ function Register({ community, t }: { community: Community; t: Translate }) {
       <h2 className={heading}>{t("परिवार दर्ता", "Family register")} · {list.length}</h2>
       <a className="block py-2 font-semibold underline underline-offset-4"
         href={`/recorder/tree.html?community=${encodeURIComponent(community.slug)}&lang=${t("ne","en")}`}>
-        {t("वंशवृक्ष र पुस्ता", "Family tree and generations")}
+        {t("वंशवृक्ष र पुस्ता · शाखा र घरको कोड", "Family tree and generations · Branches and household codes")}
       </a>
       <a href={historyUrl} className="block font-semibold underline underline-offset-4">
         {t("परिवारको सहयोग इतिहास हेर्नुहोस् वा अफलाइन राख्नुहोस्", "View or save family contribution history offline")}
       </a>
       <label>{t("परिवार खोज्नुहोस्", "Find a family")}<input className={input} value={search} onChange={e => setSearch(e.target.value)} /></label>
-      <ul className="max-h-48 overflow-y-auto">{list.filter(f => (f.code + " " + f.representative).toLowerCase().includes(search.trim().toLowerCase())).map(f => <li key={f.id}><a className="inline-block py-2 underline underline-offset-4" href={historyUrl + "#" + f.id}>{f.code} · {f.representative}</a></li>)}</ul>
-      <details><summary className="cursor-pointer font-semibold">{t("परिवार थप्नुहोस्", "Add family")}</summary>
+      <ul className="max-h-48 overflow-y-auto">{list.filter(f => matchesFamily(f, search)).map(f => <li key={f.id}><a className="inline-block py-2 underline underline-offset-4" href={historyUrl + "#" + f.id}>{f.code} · {f.representative}{f.branch_name && " · " + f.branch_name}</a></li>)}</ul>
+      <details><summary className="cursor-pointer font-semibold">{t("पुरानो कोडबाट परिवार थप्नुहोस्", "Add family with a legacy code")}</summary>
         <WriteForm path={base + "/families"} title={t("परिवार दर्ता गर्नुहोस्", "Register family")} t={t}>
           <FamilyField families={list} name="parent" optional label={t("छुट्टिएको भए मूल परिवार", "Parent household if separated")} />
           <Field name="code" label={t("स्थायी परिवार कोड", "Permanent family code")} example={community.code_prefix + "001 / " + community.code_prefix + "001-1"} />
