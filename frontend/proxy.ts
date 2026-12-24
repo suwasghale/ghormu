@@ -85,6 +85,7 @@ export const KNOWN_ROOTS: ReadonlySet<string> = new Set([
   'resend-verification',
   'icons',
   'images',
+  'map',
   'vendor',
 ])
 

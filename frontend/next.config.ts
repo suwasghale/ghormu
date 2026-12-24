@@ -44,6 +44,8 @@ const nextConfig: NextConfig = {
       // expired.
       { source: "/recorder/worker.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] },
       { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] },
+      // Satellite and height pictures: the same address is always the same place.
+      { source: "/map/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=2592000" }] },
       // Administrative image previews can reference external HTTPS images.
       { source: "/admin/:path*", headers: securityHeaders({ anyImageHost: true }) },
     ];

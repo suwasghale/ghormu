@@ -527,6 +527,39 @@ html[data-site="public"][lang="ne"] .tracking-tight {
   box-shadow: 0 6px 18px rgb(0 0 0 / 0.25);
 }
 
+/* The moving road map: place names, and the vehicle on the road. */
+.route-label {
+  pointer-events: none;
+  padding: 0.15rem 0.6rem;
+  border-radius: 0.375rem;
+  background: #fff;
+  color: var(--color-ink);
+  /* MapLibre sets Helvetica on the map, which has no Devanagari. */
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.route-far .route-label-minor {
+  display: none;
+}
+
+.route-vehicle {
+  /* Taps go through to the map, which stops the ride. */
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 3px solid #fff;
+  border-radius: 9999px;
+  background: var(--color-laliguras);
+  color: #fff;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.45);
+  z-index: 1;
+}
+
 /* Outranks MapLibre's own rule, which loads later and leaves links grey
    and undecorated: told apart from the credit text by colour alone. */
 .maplibregl-map .maplibregl-ctrl-attrib a {

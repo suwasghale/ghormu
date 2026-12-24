@@ -4,6 +4,7 @@ import { Container } from "@/components/site/section"
 import { TransportDirectory } from "@/components/site/transport-directory"
 import { VillageReports } from "@/components/site/village-reports"
 import { WaysToReach } from "@/components/site/ways-to-reach"
+import route from "@/content/route"
 import { getDictionary, localizePath } from "@/lib/i18n"
 import { pageLocale, pageMetadata } from "@/lib/i18n/page"
 
@@ -34,6 +35,9 @@ export default async function TransportPage({ params }: Props) {
       <div className="mt-10 grid gap-10 lg:grid-cols-[2fr_1fr]">
         <div className="min-w-0">
           <WaysToReach locale={locale} heading="h2" />
+          <Link href={`${localizePath(locale, "/explore/travel-guide")}#route-map`} className="mt-6 inline-block py-1 font-semibold text-brand underline underline-offset-4">
+            {route[locale].link}
+          </Link>
           <h2 className="mt-12 mb-4 font-display text-2xl font-semibold">{timetable[locale]}</h2>
           <TransportDirectory locale={locale} />
         </div>

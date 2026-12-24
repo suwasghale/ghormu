@@ -18,6 +18,7 @@ import {
 import { Faq } from "@/components/site/faq"
 import { PageHero } from "@/components/site/page-hero"
 import { buttonStyles, Section, SectionHeader } from "@/components/site/section"
+import { RouteMap } from "@/components/site/route-map"
 import { WaysToReach } from "@/components/site/ways-to-reach"
 import { WeatherPanel } from "@/components/site/weather-panel"
 import { directionsUrl, ghormu, openStreetMapUrl } from "@/config/place"
@@ -140,6 +141,9 @@ export default async function TravelGuidePage({ params }: PageProps) {
               ))}
             </ul>
           </div>
+        </div>
+        <div id="route-map" className="mt-16 scroll-mt-24">
+          <RouteMap locale={locale} />
         </div>
       </Section>
 
