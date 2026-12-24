@@ -382,6 +382,33 @@ only after server sync. Sync before finalizing and refresh the portal.
 Finalization still requires connectivity. Completed records keep the names,
 codes and priority recorded at handover.
 
+## Residence and notification contacts (5.7)
+
+Apply communities migration 0017. In **Portal → Family register → Residence
+and notification contacts**, open or unlock the private family tree. Select
+a household by name or code. The directory filters by Ghormu, Bramrang,
+Arukharka or Others. For Others, enter the actual village or town. Changing
+residence adds a dated residence entry and keeps the household code, payment
+history and contribution eligibility unchanged.
+
+Choose Nepali or English and a preferred method. Email and phone require a
+named primary recipient with the corresponding address or number. A recipient
+may differ from the household representative. Manual follow-up can be saved
+with no email or phone. An optional alternate needs a name and contact method.
+To clear old details choose manual follow-up, empty the contact fields and
+save. Saving does not send messages or grant account access.
+
+Assigned community administrators can see the directory. Contact details
+stay out of the contribution register, receipts and history exports. The
+encrypted tree now contains contact details. Refresh online before travel
+and use only a private device. Multiple household edits can wait offline,
+with the latest local edit per household retained. Reconnect with the tree
+unlocked or choose **Sync now**. Under **Notification method → Pending sync**
+review conflicts against the current server copy. Discard your local edit
+to keep the server version or explicitly confirm the replacement. Refresh
+the directory after changing households or representatives. A newly split
+household starts without contact details.
+
 ## Buses and jeeps
 
 Open /ne/explore/transport or /en/explore/transport. In Django admin, add one Transport service per departure and direction. Enter the other endpoint, boarding point, operating days and operator. Use Nepal time and the one-way fare per seat in NPR. Leave the time or fare blank if unconfirmed. Keep private numbers out of public text. Confirm permission again on each save to display a phone number.

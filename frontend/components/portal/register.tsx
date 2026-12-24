@@ -227,6 +227,10 @@ function Register({ community, t }: { community: Community; t: Translate }) {
         href={`/recorder/tree.html?community=${encodeURIComponent(community.slug)}&lang=${t("ne","en")}`}>
         {t("वंशवृक्ष र पुस्ता · शाखा, हस्तान्तरण र प्रतिनिधि", "Family tree and generations · Branches, handover priority and delegation")}
       </a>
+      <a className="block py-2 font-semibold underline underline-offset-4"
+        href={`/recorder/tree.html?community=${encodeURIComponent(community.slug)}&lang=${t("ne","en")}#contacts`}>
+        {t("बसोबास र सूचना सम्पर्क", "Residence and notification contacts")}
+      </a>
       <a href={historyUrl} className="block font-semibold underline underline-offset-4">
         {t("परिवारको सहयोग इतिहास हेर्नुहोस् वा अफलाइन राख्नुहोस्", "View or save family contribution history offline")}
       </a>

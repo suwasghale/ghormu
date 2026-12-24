@@ -5,7 +5,7 @@ import path from "node:path"
 import type { AddressInfo } from "node:net"
 
 function isAsset(url: string) {
-  return /^\/recorder\/(tree\.html|tree\.js|welfare\.html|welfare\.js|treasury\.html|treasury\.js|meetings\.html|meetings\.js|issues\.js|issues\.html|family\.html|family\.js|family\.webmanifest|device\.js|index\.html|worker\.js|recorder\.js|history\.js|corrections\.js|exports\.js|workbook\.js|manifest\.webmanifest)$/.test(url) ||
+  return /^\/recorder\/(tree\.html|tree\.js|contacts\.js|welfare\.html|welfare\.js|treasury\.html|treasury\.js|meetings\.html|meetings\.js|issues\.js|issues\.html|family\.html|family\.js|family\.webmanifest|device\.js|index\.html|worker\.js|recorder\.js|history\.js|corrections\.js|exports\.js|workbook\.js|manifest\.webmanifest)$/.test(url) ||
     /^\/icons\/web-app-manifest-(192x192|512x512)\.png$/.test(url)
 }
 
@@ -261,7 +261,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v16")
+      const cache = await caches.open("ceremony-recorder-shell-v17")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")
@@ -960,6 +960,81 @@ test("family tree follows generations and syncs an encrypted offline child", asy
     expect(delegations).toHaveLength(1)
     expect(await page.evaluate(()=>document.body.scrollWidth<=innerWidth)).toBe(true)
   } finally {
+    server.closeAllConnections()
+    await new Promise<void>(resolve=>server.close(()=>resolve()))
+  }
+})
+
+
+test("private contacts queue multiple households and preserve a conflicting server edit", async ({context,page})=>{
+  const owner="3dc7111a-c023-4bb9-a74a-ce75d85cf5d9"
+  const families=[{id:1,code:"GH001",representative:"House A"},{id:2,code:"GH002",representative:"House B"}]
+  const contacts:Array<{family:number;revision:number;recipient:string;residence:string;channel:string;email:string;submission_id:string}>=[]
+  let writes=0
+  const server=createServer(async(req,res)=>{
+    const url=new URL(req.url!,"http://localhost").pathname
+    if(isAsset(url)){
+      res.setHeader("Content-Type",assetType(url))
+      return res.end(await readFile(path.join(process.cwd(),"public",url)))
+    }
+    res.setHeader("Content-Type","application/json")
+    const json=(value:unknown)=>res.end(JSON.stringify(value))
+    if(url==="/api/proxy/auth/me")return json({data:{id:owner}})
+    if(url==="/api/proxy/communities/ghale/tree")return json({
+      owner,community:"ghale",as_of:new Date().toISOString(),people:[],contacts,residences:[],families
+    })
+    if(url!=="/api/proxy/communities/ghale/tree/contacts")return res.writeHead(404).end()
+    const chunks=[]
+    for await(const chunk of req)chunks.push(chunk)
+    const body=JSON.parse(Buffer.concat(chunks).toString())
+    writes++
+    contacts.push({...body,revision:1})
+    return json(contacts.at(-1))
+  })
+  await new Promise<void>(resolve=>server.listen(0,"127.0.0.1",resolve))
+  try {
+    await page.setViewportSize({width:360,height:740})
+    await page.goto("http://127.0.0.1:"+(server.address() as AddressInfo).port+"/recorder/tree.html?community=ghale&lang=en#contacts")
+    await page.getByLabel("Device passphrase").fill("contact test device")
+    await page.getByText("Enable offline tree").click()
+    await expect(page.getByRole("status")).toHaveText("Up to date.")
+    await context.setOffline(true)
+    const box=page.locator("#contacts")
+    await box.getByRole("button",{name:/House A/}).click()
+    await box.getByRole("combobox",{name:"Residence",exact:true}).selectOption("other")
+    await box.getByLabel("Village or town").fill("Example town")
+    await box.getByLabel("Preferred method").selectOption("email")
+    await box.getByLabel("Primary recipient").fill("Child")
+    await box.getByLabel("Primary email").fill("private@example.org")
+    await box.getByLabel("Primary phone").fill("+977 9800000000")
+    await box.getByText("Save contact").click()
+    await expect(box).toContainText("Pending sync 1")
+    await box.getByRole("button",{name:/House B/}).click()
+    await box.getByRole("combobox",{name:"Residence",exact:true}).selectOption("bramrang")
+    await box.getByText("Save contact").click()
+    await expect(box).toContainText("Pending sync 2")
+    await expect(page.getByText("Remove saved copy")).toBeDisabled()
+    await page.reload()
+    await expect(page.locator("#desk")).toBeEmpty()
+    await page.getByLabel("Device passphrase").fill("contact test device")
+    await page.getByText("Unlock").click()
+    await expect(box).toContainText("Pending sync 2")
+    contacts.push({family:2,revision:1,recipient:"Existing",residence:"ghormu",channel:"manual",email:"",submission_id:"other"})
+    await context.setOffline(false)
+    await expect(page.getByRole("status")).toContainText("Review pending contacts")
+    expect(writes).toBe(1)
+    expect(contacts[1]).toMatchObject({family:1,recipient:"Child",email:"private@example.org",channel:"email",place:"Example town"})
+    await box.getByRole("button",{name:/House B/}).click()
+    await expect(box).toContainText("Changed elsewhere")
+    page.on("dialog",d=>d.accept())
+    await box.getByText("Discard local contact edit").click()
+    await expect(box).toContainText("Pending sync 0")
+    await box.getByLabel("Residence group").selectOption("other")
+    await expect(box.locator("article")).toHaveCount(1)
+    await box.getByRole("button",{name:/House A/}).click()
+    await expect(box.getByLabel("Primary email")).toHaveValue("private@example.org")
+    expect(await page.evaluate(()=>document.body.scrollWidth<=innerWidth)).toBe(true)
+  }finally{
     server.closeAllConnections()
     await new Promise<void>(resolve=>server.close(()=>resolve()))
   }

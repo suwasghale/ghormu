@@ -18,6 +18,7 @@ from .api import (
     with_verifiers,
 )
 from .branches import BranchRecord, allocate
+from .contacts import ContactRecord, ResidenceRecord
 from .models import (
     AncestralBranch,
     Ceremony,
@@ -27,7 +28,9 @@ from .models import (
     HandoverMember,
     HandoverPlan,
     HouseholdChange,
+    HouseholdContact,
     KinshipRole,
+    ResidenceChange,
     VerificationGrant,
 )
 
@@ -116,6 +119,8 @@ class GrantRecord(serializers.ModelSerializer):
 
 
 class TreeSnapshot(serializers.Serializer):
+    contacts = ContactRecord(many=True)
+    residences = ResidenceRecord(many=True)
     open_events = CeremonySerializer(many=True)
     delegations = GrantRecord(many=True)
     owner = serializers.UUIDField()
@@ -207,6 +212,12 @@ class FamilyTree(AssignedCommunityMixin, generics.GenericAPIView):
             "owner": request.user.pk,
             "community": slug,
             "as_of": timezone.now(),
+            "contacts": HouseholdContact.objects.filter(
+                family__community=self.community
+            ).order_by("family_id"),
+            "residences": ResidenceChange.objects.filter(
+                family__community=self.community
+            ).order_by("-pk"),
             "open_events": with_verifiers(
                 Ceremony.objects.filter(
                     host__community=self.community,

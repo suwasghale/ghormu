@@ -2769,6 +2769,38 @@ paths:
               schema:
                 $ref: '#/components/schemas/GrantRecord'
           description: ''
+  /api/v1/communities/{slug}/tree/contacts/:
+    post:
+      operationId: communities_tree_contacts_create
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContactFormRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ContactFormRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ContactFormRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactRecord'
+          description: ''
   /api/v1/communities/{slug}/tree/:
     get:
       operationId: communities_tree_retrieve
@@ -10446,6 +10478,183 @@ components:
       - member
       - reason
       - recorded_at
+    ChannelEnum:
+      enum:
+      - manual
+      - phone
+      - email
+      type: string
+      description: |-
+        * `manual` - Manual
+        * `phone` - Phone
+        * `email` - Email
+    ContactFormRequest:
+      type: object
+      properties:
+        owner:
+          type: string
+          format: uuid
+        family:
+          type: integer
+          minimum: 1
+        revision:
+          type: integer
+          minimum: 0
+        submission_id:
+          type: string
+          format: uuid
+        residence:
+          $ref: '#/components/schemas/ResidenceEnum'
+        place:
+          type: string
+          maxLength: 100
+        recipient:
+          type: string
+          maxLength: 120
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        phone:
+          type: string
+          maxLength: 32
+        backup_name:
+          type: string
+          maxLength: 120
+        backup_email:
+          type: string
+          format: email
+          maxLength: 254
+        backup_phone:
+          type: string
+          maxLength: 32
+        channel:
+          $ref: '#/components/schemas/ChannelEnum'
+        notice_language:
+          $ref: '#/components/schemas/NoticeLanguageEnum'
+      required:
+      - backup_email
+      - backup_name
+      - backup_phone
+      - channel
+      - email
+      - family
+      - notice_language
+      - owner
+      - phone
+      - place
+      - recipient
+      - residence
+      - revision
+      - submission_id
+    ContactRecord:
+      type: object
+      properties:
+        family:
+          type: integer
+          readOnly: true
+        revision:
+          type: integer
+          readOnly: true
+        submission_id:
+          type: string
+          format: uuid
+          readOnly: true
+        residence:
+          allOf:
+          - $ref: '#/components/schemas/ResidenceEnum'
+          readOnly: true
+        place:
+          type: string
+          readOnly: true
+        recipient:
+          type: string
+          readOnly: true
+        email:
+          type: string
+          format: email
+          readOnly: true
+        phone:
+          type: string
+          readOnly: true
+        backup_name:
+          type: string
+          readOnly: true
+        backup_email:
+          type: string
+          format: email
+          readOnly: true
+        backup_phone:
+          type: string
+          readOnly: true
+        channel:
+          allOf:
+          - $ref: '#/components/schemas/ChannelEnum'
+          readOnly: true
+        notice_language:
+          allOf:
+          - $ref: '#/components/schemas/NoticeLanguageEnum'
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - backup_email
+      - backup_name
+      - backup_phone
+      - channel
+      - email
+      - family
+      - notice_language
+      - phone
+      - place
+      - recipient
+      - residence
+      - revision
+      - submission_id
+      - updated_at
+    NoticeLanguageEnum:
+      enum:
+      - ne
+      - en
+      type: string
+      description: |-
+        * `ne` - Nepali
+        * `en` - English
+    ResidenceEnum:
+      enum:
+      - ghormu
+      - bramrang
+      - arukharka
+      - other
+      type: string
+      description: |-
+        * `ghormu` - Ghormu
+        * `bramrang` - Bramrang
+        * `arukharka` - Arukharka
+        * `other` - Others
+    ResidenceRecord:
+      type: object
+      properties:
+        family:
+          type: integer
+          readOnly: true
+        residence:
+          type: string
+          readOnly: true
+        place:
+          type: string
+          readOnly: true
+        recorded_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - family
+      - place
+      - recorded_at
+      - residence
     TreeHousehold:
       type: object
       properties:
@@ -10609,6 +10818,14 @@ components:
     TreeSnapshot:
       type: object
       properties:
+        contacts:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContactRecord'
+        residences:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResidenceRecord'
         open_events:
           type: array
           items:
@@ -10646,11 +10863,13 @@ components:
       - branches
       - changes
       - community
+      - contacts
       - delegations
       - families
       - open_events
       - owner
       - people
+      - residences
     VillageProposalSummary:
       type: object
       properties:

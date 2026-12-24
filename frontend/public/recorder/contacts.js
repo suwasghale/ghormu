@@ -1,0 +1,124 @@
+// Only the encrypted administrator tree holds these private details.
+let selectedHome, activeGroup="all", activeMethod="all", term=""
+export function contactRegister(parent,data,ui) {
+  if(!data.contacts || !data.families.length) return
+  const {add,field,choice,submit,t,when,button,dirty,status,update,discard,waiting}=ui
+  const saved=new Map(data.contacts.map(c=>[c.family,c]))
+  const local=new Map((data.contactQueue??[]).map(c=>[c.family,c]))
+  const areas={ghormu:t("घोर्मु","Ghormu"),bramrang:t("ब्राम्राङ","Bramrang"),
+    arukharka:t("आरुखर्क","Arukharka"),other:t("अन्य","Others")}
+  const methods={manual:t("व्यक्तिगत जानकारी","Manual follow-up"),phone:t("फोन","Phone call"),email:t("इमेल","Email")}
+  const all=t("सबै","All"),missing=t("दर्ता बाँकी","Not recorded")
+  const box=add(parent,"details")
+  box.id="contacts"
+  box.open=Boolean(selectedHome || local.size || location.hash==="#contacts")
+  add(box,"summary",t("बसोबास र सूचना सम्पर्क","Residence and notification contacts"))
+  add(box,"small",t("सम्पर्क विवरण व्यवस्थापकका लागि मात्र हो। अहिले कुनै सूचना पठाइँदैन।",
+    "Private to assigned administrators. Saving preferences does not send a message."))
+  const filters=add(box,"div","","filters")
+  const group=choice(filters,t("बसोबास क्षेत्र","Residence group"),{all,...areas,missing},activeGroup)
+  const method=choice(filters,t("सूचना माध्यम","Notification method"),{all,...methods,missing,pending:waiting},activeMethod)
+  const search=field(box,t("घर, स्थान वा सम्पर्क खोज्नुहोस्","Find household, place or contact"),"search",120,false)
+  search.autocomplete="off"
+  search.value=term
+  const count=add(box,"small")
+  const list=add(box,"div","","list")
+  const editor=add(box,"div")
+  const title=f=>f.code+" · "+f.representative
+  const locationOf=c=>[areas[c.residence],c.place].filter(Boolean).join(" · ")
+  function draw(){
+    activeGroup=group.value
+    activeMethod=method.value
+    term=search.value
+    const q=term.trim().toLowerCase().replace(/[०-९]/g,n=>String(n.charCodeAt(0)-2406))
+    list.replaceChildren()
+    for(const f of data.families){
+      const pending=local.get(f.id)
+      const c=pending??saved.get(f.id)
+      if(activeGroup!=="all" && activeGroup!==(c?.residence??"missing")) continue
+      if(activeMethod==="pending" ? !pending : activeMethod!=="all" && activeMethod!==(c?.channel??"missing")) continue
+      const values=[title(f),f.legacy_code,f.clan,f.branch_name,...(f.members??[]),c?.place,
+        c?.recipient,c?.phone,c?.email,c?.backup_name,c?.backup_phone,c?.backup_email]
+      if(!values.join(" ").toLowerCase().includes(q)) continue
+      const row=add(list,"article")
+      const open=add(row,"button",title(f))
+      open.onclick=()=>{
+        if(!ui.canLeave()) return
+        selectedHome=f.id
+        show(f)
+        editor.scrollIntoView({block:"nearest"})
+      }
+      add(row,"small",c?[locationOf(c),methods[c.channel],pending?waiting:""].filter(Boolean).join(" · "):missing)
+    }
+    count.textContent=list.childElementCount+" / "+data.families.length+" · "+waiting+" "+local.size
+  }
+  function show(f){
+    editor.replaceChildren()
+    const current=saved.get(f.id)
+    const draft=local.get(f.id)
+    const c=draft??current??{}
+    const conflict=draft && draft.revision!==(current?.revision??0)
+    add(editor,"h3",title(f))
+    if(draft){
+      add(editor,"p",conflict?t("अर्को परिवर्तन भेटियो। पहिले हालको विवरण जाँच्नुहोस्।","Changed elsewhere. Review the server copy before replacing it."):waiting)
+      if(conflict && current){
+        add(editor,"p",[locationOf(current),methods[current.channel],current.notice_language,current.recipient,
+          current.email,current.phone,current.backup_name,current.backup_email,current.backup_phone].filter(Boolean).join(" · "))
+      }
+      button(editor,t("स्थानीय सम्पर्क परिवर्तन हटाउनुहोस्","Discard local contact edit"),async()=>{
+        if(confirm(t("स्थानीय परिवर्तन मात्र हटाउने?","Discard this local edit? Uploaded changes cannot be undone."))) await discard(f.id)
+        else status("")
+      })
+    }
+    const form=add(editor,"form")
+    form.autocomplete="off"
+    form.oninput=dirty
+    const inputs={}
+    const pick=(k,name,opts,initial)=>inputs[k]=choice(form,name,opts,c[k]??initial)
+    function text(k,name,type="text",limit=120){
+      const node=field(form,name,type,limit,false)
+      node.value=c[k]??""
+      inputs[k]=node
+      return node
+    }
+    const area=pick("residence",t("बसोबास","Residence"),{"":"—",...areas},"")
+    const place=text("place",t("गाउँ वा सहर","Village or town"),"text",100)
+    const channel=pick("channel",t("रुचाइएको माध्यम","Preferred method"),methods,"manual")
+    pick("notice_language",t("सूचनाको भाषा","Notice language"),{ne:"नेपाली",en:"English"},"ne")
+    add(form,"small",t("परिवारको प्रतिनिधि र सूचना पाउने व्यक्ति फरक हुन सक्छन्।","The recipient can be someone other than the representative."))
+    const recipient=text("recipient",t("सूचना पाउने व्यक्ति","Primary recipient"))
+    const email=text("email",t("इमेल","Primary email"),"email",254)
+    const phone=text("phone",t("फोन नम्बर","Primary phone"),"tel",32)
+    const backup=text("backup_name",t("वैकल्पिक व्यक्ति","Alternate recipient"))
+    const mail2=text("backup_email",t("वैकल्पिक इमेल","Alternate email"),"email",254)
+    const phone2=text("backup_phone",t("वैकल्पिक फोन","Alternate phone"),"tel",32)
+    function rules(){
+      place.required=area.value==="other"
+      email.required=channel.value==="email"
+      phone.required=channel.value==="phone"
+      recipient.required=email.required||phone.required||!!(email.value||phone.value)
+      backup.required=!!(mail2.value||phone2.value)
+    }
+    form.addEventListener("input",rules)
+    rules()
+    submit(form,t("सम्पर्क सुरक्षित गर्नुहोस्","Save contact"),async()=>{
+      const values=Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.value.trim()]))
+      if([values.phone,values.backup_phone].some(v=>v&&!/^\+?[0-9]{7,15}$/.test(v.replace(/[ ().-]/g,""))))
+        return status(t("फोन नम्बर जाँच्नुहोस्।","Check the phone number (7–15 digits)."))
+      if(values.backup_name&&!values.backup_email&&!values.backup_phone)
+        return status(t("वैकल्पिक फोन वा इमेल चाहिन्छ।","Enter an alternate email or phone."))
+      if(conflict&&!confirm(t("सर्भरको विवरण बदल्ने?","Replace the reviewed server contact with this edit?"))) return status("")
+      await update({...values,owner:data.owner,family:f.id,revision:current?.revision??0,submission_id:crypto.randomUUID()})
+    })
+    const history=data.residences.filter(r=>r.family===f.id)
+    if(history.length){
+      const log=add(editor,"details")
+      add(log,"summary",t("बसोबास इतिहास","Residence history"))
+      for(const r of history) add(log,"p",locationOf(r)+" · "+when(r.recorded_at))
+    }
+  }
+  search.oninput=group.onchange=method.onchange=draw
+  draw()
+  const home=data.families.find(f=>f.id===selectedHome)
+  if(home) show(home)
+}

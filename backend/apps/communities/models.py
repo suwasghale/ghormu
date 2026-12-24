@@ -650,3 +650,50 @@ class VerificationGrant(models.Model):
                 name="one_grant_per_verifier",
             )
         ]
+
+
+class HouseholdContact(models.Model):
+    family = models.OneToOneField(
+        Family, on_delete=models.PROTECT, related_name="notification_contact"
+    )
+    residence = models.CharField(
+        max_length=12,
+        choices=[
+            ("ghormu", "Ghormu"),
+            ("bramrang", "Bramrang"),
+            ("arukharka", "Arukharka"),
+            ("other", "Others"),
+        ],
+    )
+    place = models.CharField(max_length=100, blank=True)
+    recipient = models.CharField(max_length=120, blank=True)
+    email = models.EmailField(blank=True)
+    phone = models.CharField(max_length=32, blank=True)
+    backup_name = models.CharField(max_length=120, blank=True)
+    backup_email = models.EmailField(blank=True)
+    backup_phone = models.CharField(max_length=32, blank=True)
+    channel = models.CharField(
+        max_length=8,
+        choices=[("manual", "Manual"), ("phone", "Phone"), ("email", "Email")],
+    )
+    notice_language = models.CharField(
+        max_length=2, choices=[("ne", "Nepali"), ("en", "English")]
+    )
+    revision = models.PositiveIntegerField()
+    submission_id = models.UUIDField(unique=True)
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return self.family.code
+
+
+class ResidenceChange(models.Model):
+    family = models.ForeignKey(Family, on_delete=models.PROTECT)
+    residence = models.CharField(max_length=12)
+    place = models.CharField(max_length=100, blank=True)
+    recorded_at = models.DateTimeField(auto_now_add=True)
+    recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+
+    def __str__(self):
+        return f"{self.family.code} · {self.residence}"

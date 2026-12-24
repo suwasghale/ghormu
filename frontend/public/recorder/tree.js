@@ -1,3 +1,4 @@
+import { contactRegister } from "./contacts.js"
 import { derive, session } from "./device.js"
 import { archive } from "./history.js"
 
@@ -96,6 +97,8 @@ async function refresh() {
   if (await identity()!==data.owner) throw Object.assign(Error(),{status:403})
   const next=await snapshot(data.owner)
   const known=new Set(next.people.map(p=>p.id))
+  next.contactQueue=(data.contactQueue??[]).filter(edit=>
+    !next.contacts?.some(c=>c.family===edit.family && c.submission_id===edit.submission_id))
   next.queue=data.queue.filter(p=>!known.has(p.id))
   const confirmed=data.pending?.delegation
     ? next.delegations?.some(g=>(data.pending.request.revoke?g.revocation_id:g.id)===data.pending.request.submission_id)
@@ -115,6 +118,18 @@ async function refresh() {
 async function sync() {
   const token=data.pending?.registration && data.pending.request.submission_id
   await refresh()
+  if (data.contactQueue.length) {
+    for(const edit of data.contactQueue){
+      const current=data.contacts?.find(c=>c.family===edit.family)
+      if((current?.revision??0)!==edit.revision) continue
+      try {
+        await api(path+"/contacts",edit)
+      } catch(error) {
+        if(error.status!==400) throw error
+      }
+    }
+    await refresh()
+  }
   if (data.pending) {
     try {
       const route=data.pending.delegation ? "/delegations" : data.pending.priority ? "/priorities" : data.pending.kinship ? "/kinship" :
@@ -135,6 +150,7 @@ async function sync() {
     }
     await refresh()
   }
+  if(data.contactQueue?.length) return status(t("सिङ्क बाँकी सम्पर्क जाँच्नुहोस्।","Review pending contacts. Check for changes or invalid details."))
   const saved=token && data.families.find(f=>f.registration_id===token)
   status(saved ? saved.code+" · "+saved.representative : t("अद्यावधिक भयो।","Up to date."))
 }
@@ -724,12 +740,13 @@ function render() {
     return sync()
   })
   button(controls,t("बन्द गर्नुहोस्","Lock"),()=>location.reload())
+  const contactCount=data.contactQueue?.length??0
   if (key) button(controls,t("स्थानीय प्रति हटाउनुहोस्","Remove saved copy"),async ()=>{
-    if (data.pending || data.queue.length || !confirm(t("उपकरणबाट हटाउने?","Remove this device copy?"))) return status("")
+    if (contactCount || data.pending || data.queue.length || !confirm(t("उपकरणबाट हटाउने?","Remove this device copy?"))) return status("")
     await archive("remove",key,null,slot)
     location.reload()
-  }).disabled=!!data.queue.length || !!data.pending
-  add(overview,"small",t("अन्तिम अद्यावधिक","Last refresh")+" · "+when(data.as_of)+" · "+waiting+" "+(data.queue.length+Number(!!data.pending)))
+  }).disabled=!!contactCount || !!data.queue.length || !!data.pending
+  add(overview,"small",t("अन्तिम अद्यावधिक","Last refresh")+" · "+when(data.as_of)+" · "+waiting+" "+(contactCount+data.queue.length+Number(!!data.pending)))
   if (data.pending) {
     add(overview,"p",[data.pending.summary,data.pending.request.reason].filter(Boolean).join(" · "))
     button(overview,t("स्थानीय अनुरोध हटाउनुहोस्","Discard pending household change"),async()=>{
@@ -751,6 +768,37 @@ function render() {
     }).disabled=used
     if (used) add(item,"small",t("पहिले सम्बन्धित दर्ता पठाउनुहोस्।","Another queued person depends on this record."))
   }
+  contactRegister(overview,data,{
+    t,when,add,button,choice,field,submit,status,waiting,
+    dirty:()=>{dirty=true},
+    canLeave:()=>{
+      if(dirty&&!confirm(t("नबचाएको विवरण हटाउने?","Discard unsaved form changes?"))) return false
+      dirty=false
+      return true
+    },
+    discard:async id=>{
+      await save({...data,contactQueue:data.contactQueue.filter(c=>c.family!==id)})
+      render()
+      status("")
+    },
+    update:async edit=>{
+      if(!key){
+        if(await identity()!==data.owner) throw Object.assign(Error(),{status:403})
+        try { await api(path+"/contacts",edit) }
+        catch(error){
+          if(error.status!==400) throw error
+          return status(t("विवरण जाँच्नुहोस् र फेरि सिङ्क गर्नुहोस्।","Check the details and sync to review the latest contact."))
+        }
+        await refresh()
+        return status(t("सम्पर्क सुरक्षित भयो।","Contact saved."))
+      }
+      const remaining=(data.contactQueue??[]).filter(c=>c.family!==edit.family)
+      await save({...data,contactQueue:[...remaining,edit]})
+      render()
+      if(navigator.onLine) await sync()
+      else status(waiting)
+    }
+  })
   branchRegister(overview)
   priorityRegister(overview)
   delegationRegister(overview)
@@ -811,6 +859,7 @@ async function start() {
   }
   add(gate,"p",t("आफ्नो उपकरणमा अनलाइन हुँदा पासवाक्य राख्नुहोस्। यो पृष्ठ बुकमार्क गर्नुहोस्। पासवाक्य हराएमा नपठाइएका विवरण फिर्ता आउँदैन।",
     "Set up online on a private device and bookmark this page. Keep the passphrase safe. Lost passphrases cannot recover unsynced people."))
+  add(gate,"small",t("यस प्रतिमा निजी फोन र इमेल पनि रहन्छन्।","The encrypted tree includes private household phone numbers and email addresses."))
   const form = add(gate,"form")
   const pass = field(form,t("पासवाक्य (कम्तीमा १२ अक्षर)","Device passphrase (12 characters minimum)"),"password",256)
   pass.minLength = 12
