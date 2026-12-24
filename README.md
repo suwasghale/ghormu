@@ -257,6 +257,29 @@ Losing the passphrase or clearing site data can lose unsynced entries. Access
 changes cannot erase a disconnected copy. Remove the saved copy before
 transferring the device.
 
+## Household separation and succession (5.2)
+
+Apply communities migration `0012_household_changes`. In **Family tree and
+generations**, select a household member and open **Choose representative
+or split household**. Existing names remain unlinked until an administrator
+selects a person. Appoint a representative for the original code or select
+members to move and choose a representative for each resulting household.
+At least one registered person must remain in each. The server allocates the
+next branch number on sync. For example, GH001-2 follows GH001-1.
+
+Review **Household history** on either household for the date, names and
+reason. Kinship links remain intact. Past contributions, ceremonies, assistance
+and account permissions stay on the original household. Review access separately
+after a change. A former representative may still have account access.
+
+Refresh online once after upgrading. With the encrypted tree enabled, sync
+queued people first. One confirmed household change can wait on the device.
+Further edits pause until it syncs or is discarded. Reconnect with the tree
+open and unlocked, or use **Sync now**. If the household changed elsewhere,
+review the updated register before discarding the local request and entering
+a new one. Discarding cannot reverse a change already accepted by the server.
+The encrypted copy also includes household history and reasons.
+
 ## Buses and jeeps
 
 Open /ne/explore/transport or /en/explore/transport. In Django admin, add one Transport service per departure and direction. Enter the other endpoint, boarding point, operating days and operator. Use Nepal time and the one-way fare per seat in NPR. Leave the time or fare blank if unconfirmed. Keep private numbers out of public text. Confirm permission again on each save to display a phone number.

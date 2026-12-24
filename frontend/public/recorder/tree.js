@@ -93,11 +93,25 @@ async function refresh() {
   const next=await snapshot(data.owner)
   const known=new Set(next.people.map(p=>p.id))
   next.queue=data.queue.filter(p=>!known.has(p.id))
+  if (data.pending && !next.changes?.some(c=>c.submission_id===data.pending.request.submission_id && c.recorded_by===data.owner)) {
+    next.pending=data.pending
+  }
   await save(next)
   render()
 }
 async function sync() {
   await refresh()
+  if (data.pending) {
+    try {
+      await api(path+"/changes",data.pending.request)
+    } catch (error) {
+      if (error.status!==400) throw error
+      return status(t("परिवर्तन लागू भएन। हालको विवरण जाँचेर स्थानीय अनुरोध हटाई फेरि प्रयास गर्नुहोस्।",
+        "Change declined. Review the refreshed household, discard the pending request and try again."))
+    }
+    await refresh()
+    if (data.pending) return status(waiting)
+  }
   if (data.queue.length) {
     for (const item of data.queue) {
       const result=await api(path,{...item,owner:data.owner})
@@ -207,7 +221,10 @@ function editor(person) {
   const family=field(form,t("घर","Household"),"select")
   family.add(new Option(t("घर छान्नुहोस्","Choose a household"),""))
   for(const f of data.families) family.add(new Option(f.code+" · "+f.representative,f.id))
-  if (person) family.value=String(person.family)
+  if (person) {
+    family.value=String(person.family)
+    family.disabled=house(person.family)?.representative_person===person.id
+  }
   const year=field(form,t("जन्म वर्ष (ई.सं., ऐच्छिक)","Birth year (AD, optional)"),"number",4,false)
   year.min=1
   year.max=new Date().toLocaleString("en-GB",{year:"numeric",timeZone:"Asia/Kathmandu"})
@@ -239,6 +256,79 @@ function editor(person) {
   })
 }
 
+function household(person) {
+  const f=house(person.family)
+  if (!f || !data.changes) return
+  const area=add(el("actions"),"section")
+  add(area,"h3",f.code+" · "+f.representative)
+  if (f.parent) add(area,"p",t("मूल घर","Parent household")+" · "+house(f.parent)?.code)
+  const branches=data.families.filter(h=>h.parent===f.id)
+  if (branches.length) add(area,"p",t("छुट्टिएका घर","Branches")+" · "+branches.map(h=>h.code).join(", "))
+  const events=data.changes.filter(c=>c.family===f.id || c.branch===f.id)
+  if (events.length) {
+    const log=add(area,"details")
+    add(log,"summary",t("घरको इतिहास","Household history"))
+    for (const c of events) {
+      add(log,"small",when(c.recorded_at))
+      add(log,"p",house(c.family).code+" · "+c.previous+" → "+c.representative)
+      if (c.branch) add(log,"p",house(c.branch).code+" · "+c.branch_head+" · "+t("सरेका सदस्य","Moved members")+" — "+c.moved.join(", "))
+      add(log,"p",c.reason)
+    }
+  }
+  if (data.queue.length || data.pending || (!key && !navigator.onLine)) return
+  const members=data.people.filter(p=>p.family===f.id)
+  const form=panel(area,t("प्रतिनिधि छान्नुहोस् वा घर छुट्याउनुहोस्","Choose representative or split household"))
+  form.oninput=()=>{dirty=true}
+  const mode=field(form,t("परिवर्तन","Change type"),"select")
+  mode.add(new Option(t("प्रतिनिधि चयन","Appoint representative"),"head"))
+  if (members.length>1) mode.add(new Option(t("घर छुट्याउने","Split household"),"split"))
+  const moving=add(form,"fieldset")
+  add(moving,"legend",t("नयाँ घरमा जाने सदस्य","Members moving to the new household"))
+  const checks=members.map(p=>{
+    const row=add(moving,"label")
+    const input=add(row,"input")
+    input.type="checkbox"
+    row.append(label(p))
+    return {p,input}
+  })
+  const head=field(form,f.code+" · "+t("प्रतिनिधि","Representative"),"select")
+  const branch=field(form,t("नयाँ घरको प्रतिनिधि","New household representative"),"select")
+  const selectedIds=()=>mode.value==="split" ? checks.filter(c=>c.input.checked).map(c=>c.p.id) : []
+  function choices() {
+    const split=mode.value==="split"
+    const ids=selectedIds()
+    moving.hidden=branch.parentElement.hidden=branch.disabled=!split
+    for (const select of [head,branch]) {
+      const current=select.value
+      select.replaceChildren(new Option(t("सदस्य छान्नुहोस्","Choose a member"),""))
+      for (const p of members) {
+        if (ids.includes(p.id)!==(select===branch) || (!split && p.id===f.representative_person)) continue
+        select.add(new Option(label(p),p.id))
+      }
+      if ([...select.options].some(o=>o.value===current)) select.value=current
+    }
+  }
+  mode.onchange=moving.onchange=choices
+  choices()
+  const reason=field(form,t("कारण","Reason for change"),"textarea",300)
+  add(form,"p",t("पुराना भुक्तानी र खाताको पहुँच मूल घरमै रहन्छन्। पोर्टलमा पहुँच छुट्टै जाँच्नुहोस्।",
+    "Past payments and account access stay with the original household. Review access separately in the portal."))
+  submit(form,t("परिवर्तन पुष्टि गर्नुहोस्","Confirm household change"),async()=>{
+    const ids=selectedIds()
+    const names=members.filter(p=>ids.includes(p.id)).map(p=>p.name)
+    const summary=f.code+" · "+f.representative+" → "+head.selectedOptions[0].text+
+      (ids.length ? "\n"+t("नयाँ घर","New household")+" · "+branch.selectedOptions[0].text+"\n"+names.join(", ") : "")
+    if (!reason.value.trim() || !confirm(summary+"\n"+t("इन्टरनेट हुँदा यो परिवर्तन लागू हुन्छ। जारी राख्ने?","Apply this change when online?"))) return status("")
+    const request={owner:data.owner,submission_id:crypto.randomUUID(),family:f.id,revision:f.revision,
+      roster:Object.fromEntries(members.map(p=>[p.id,p.revision])),representative:head.value,
+      moving:ids,branch_head:ids.length ? branch.value : null,reason:reason.value.trim()}
+    await save({...data,pending:{request,summary}})
+    render()
+    if (navigator.onLine) await sync()
+    else status(waiting)
+  })
+}
+
 function render() {
   dirty=false
   el("gate").hidden=true
@@ -254,11 +344,20 @@ function render() {
   })
   button(controls,t("बन्द गर्नुहोस्","Lock"),()=>location.reload())
   if (key) button(controls,t("स्थानीय प्रति हटाउनुहोस्","Remove saved copy"),async ()=>{
-    if (data.queue.length || !confirm(t("उपकरणबाट हटाउने?","Remove this device copy?"))) return status("")
+    if (data.pending || data.queue.length || !confirm(t("उपकरणबाट हटाउने?","Remove this device copy?"))) return status("")
     await archive("remove",key,null,slot)
     location.reload()
-  }).disabled=!!data.queue.length
-  add(overview,"small",t("अन्तिम अद्यावधिक","Last refresh")+" · "+when(data.as_of)+" · "+waiting+" "+data.queue.length)
+  }).disabled=!!data.queue.length || !!data.pending
+  add(overview,"small",t("अन्तिम अद्यावधिक","Last refresh")+" · "+when(data.as_of)+" · "+waiting+" "+(data.queue.length+Number(!!data.pending)))
+  if (data.pending) {
+    add(overview,"p",data.pending.summary+" · "+data.pending.request.reason)
+    button(overview,t("स्थानीय अनुरोध हटाउनुहोस्","Discard pending household change"),async()=>{
+      if (!confirm(t("स्थानीय अनुरोध मात्र हट्छ। लागू भइसकेको परिवर्तन उल्टिँदैन।","Remove this local request? This cannot undo a change already received."))) return status("")
+      await save({...data,pending:null})
+      render()
+      status("")
+    })
+  }
   for (const p of data.queue) {
     const item=add(overview,"div","","tools")
     add(item,"span",label(p))
@@ -294,6 +393,8 @@ function render() {
     picker.value=selected
     picker.onchange=()=>{pick(people.find(p=>p.id===picker.value));picker.value=selected}
     showTree(person)
+    household(person)
+    if (data.pending) return
     if (!data.queue.length && navigator.onLine) editor(person)
   } else add(el("report"),"p",t("पहिलो व्यक्तिको नाम थप्नुहोस्।","Add the first person to start the tree."))
   add(el("actions"),"small",t("बच्चाको विवरणमा आमाबुबा छान्नुहोस्। पुरानो विवरण सच्याउन इन्टरनेट चाहिन्छ।","Choose parents on the child’s record. Editing saved records requires a connection and an empty queue."))

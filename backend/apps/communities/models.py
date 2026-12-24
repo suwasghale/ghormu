@@ -22,6 +22,14 @@ class Family(models.Model):
     community = models.ForeignKey(Community, on_delete=models.PROTECT)
     code = models.CharField(max_length=32)
     representative = models.CharField(max_length=120)
+    representative_person = models.ForeignKey(
+        "FamilyPerson",
+        null=True,
+        editable=False,
+        related_name="+",
+        on_delete=models.PROTECT,
+    )
+    revision = models.PositiveIntegerField(default=0, editable=False)
     parent = models.ForeignKey("self", null=True, blank=True, on_delete=models.PROTECT)
 
     class Meta:
@@ -459,3 +467,22 @@ class FamilyPerson(models.Model):
 
     class Meta:
         ordering = ["name", "pk"]
+
+
+class HouseholdChange(models.Model):
+    submission_id = models.UUIDField(unique=True)
+    family = models.ForeignKey(Family, on_delete=models.PROTECT)
+    branch = models.OneToOneField(
+        Family, null=True, related_name="+", on_delete=models.PROTECT
+    )
+    previous = models.CharField(max_length=120)
+    representative = models.CharField(max_length=120)
+    branch_head = models.CharField(max_length=120, blank=True)
+    moved = models.JSONField()
+    reason = models.CharField(max_length=300)
+    payload = models.JSONField()
+    recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    recorded_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.family} ({self.recorded_at})"

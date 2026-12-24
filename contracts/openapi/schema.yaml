@@ -2577,6 +2577,38 @@ paths:
               schema:
                 $ref: '#/components/schemas/WelfareRecord'
           description: ''
+  /api/v1/communities/{slug}/tree/changes/:
+    post:
+      operationId: communities_tree_changes_create
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HouseholdActionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/HouseholdActionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/HouseholdActionRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HouseholdChangeRecord'
+          description: ''
   /api/v1/communities/{slug}/tree/:
     get:
       operationId: communities_tree_retrieve
@@ -9875,6 +9907,122 @@ components:
       - family
       - id
       - name
+    HouseholdActionRequest:
+      type: object
+      properties:
+        owner:
+          type: string
+          format: uuid
+        submission_id:
+          type: string
+          format: uuid
+        family:
+          type: integer
+          minimum: 1
+        revision:
+          type: integer
+          minimum: 0
+        roster:
+          type: object
+          additionalProperties:
+            type: integer
+            minimum: 1
+        representative:
+          type: string
+          format: uuid
+        moving:
+          type: array
+          items:
+            type: string
+            format: uuid
+        branch_head:
+          type: string
+          format: uuid
+          nullable: true
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 300
+      required:
+      - branch_head
+      - family
+      - moving
+      - owner
+      - reason
+      - representative
+      - revision
+      - roster
+      - submission_id
+    HouseholdChangeRecord:
+      type: object
+      properties:
+        submission_id:
+          type: string
+          format: uuid
+        family:
+          type: integer
+        branch:
+          type: integer
+          nullable: true
+        previous:
+          type: string
+          maxLength: 120
+        representative:
+          type: string
+          maxLength: 120
+        branch_head:
+          type: string
+          maxLength: 120
+        moved: {}
+        reason:
+          type: string
+          maxLength: 300
+        recorded_by:
+          type: string
+          format: uuid
+          description: Unique identifier for the user.
+        recorded_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - family
+      - moved
+      - previous
+      - reason
+      - recorded_at
+      - recorded_by
+      - representative
+      - submission_id
+    TreeHousehold:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        code:
+          type: string
+          maxLength: 32
+        representative:
+          type: string
+          maxLength: 120
+        parent:
+          type: integer
+          nullable: true
+        representative_person:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        revision:
+          type: integer
+          readOnly: true
+      required:
+      - code
+      - id
+      - representative
+      - representative_person
+      - revision
     TreeSnapshot:
       type: object
       properties:
@@ -9886,7 +10034,11 @@ components:
         families:
           type: array
           items:
-            $ref: '#/components/schemas/Family'
+            $ref: '#/components/schemas/TreeHousehold'
+        changes:
+          type: array
+          items:
+            $ref: '#/components/schemas/HouseholdChangeRecord'
         people:
           type: array
           items:
@@ -9896,6 +10048,7 @@ components:
           format: date-time
       required:
       - as_of
+      - changes
       - community
       - families
       - owner

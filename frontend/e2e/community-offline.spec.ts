@@ -259,7 +259,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v11")
+      const cache = await caches.open("ceremony-recorder-shell-v12")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")
@@ -752,6 +752,8 @@ test("private assistance survives offline reload, then moves through review and 
 
 test("family tree follows generations and syncs an encrypted offline child", async ({ context, page }) => {
   const owner = "3dc7111a-c023-4bb9-a74a-ce75d85cf5d9"
+  const changes:unknown[]=[]
+  const families=[{id:1,code:"GH001",representative:"Root",revision:0},{id:2,code:"GH001-1",representative:"Branch",revision:0}]
   const people = [
     {id:"a",name:"Maya",birth_year:1942,family:1,parents:[] as string[],partners:[],revision:1},
     {id:"b",name:"Sonam",birth_year:1972,family:2,parents:["a"],partners:[],revision:1},
@@ -766,9 +768,19 @@ test("family tree follows generations and syncs an encrypted offline child", asy
     res.setHeader("Content-Type","application/json")
     const json = (value:unknown) => res.end(JSON.stringify(value))
     if (url === "/api/proxy/auth/me") return json({ data:{id:owner} })
+    if (url === "/api/proxy/communities/ghale/tree/changes") {
+      const chunks=[]
+      for await (const chunk of req) chunks.push(chunk)
+      const body=JSON.parse(Buffer.concat(chunks).toString())
+      if (body.branch_head!==people[2].id || body.representative!=="b" || body.moving.join()!==people[2].id) return res.writeHead(400).end()
+      people[2].family=3
+      families.push({id:3,code:"GH001-1-1",representative:"Dawa",revision:0})
+      changes.push({...body,branch:3,previous:"Branch",representative:"Sonam",branch_head:"Dawa",moved:["Dawa"],recorded_at:new Date().toISOString(),recorded_by:owner})
+      return json(changes[0])
+    }
     if (url !== "/api/proxy/communities/ghale/tree") return res.writeHead(404).end()
     if (req.method === "GET") return json({owner,community:"ghale",as_of:new Date().toISOString(),people,
-      families:[{id:1,code:"GH001",representative:"Root"},{id:2,code:"GH001-1",representative:"Branch"}]})
+      families,changes})
     const chunks=[]
     for await (const chunk of req) chunks.push(chunk)
     const body=JSON.parse(Buffer.concat(chunks).toString())
@@ -809,6 +821,28 @@ test("family tree follows generations and syncs an encrypted offline child", asy
     await page.getByText("Sync now").click()
     await expect(page.locator("#overview")).toContainText("Pending sync 0")
     expect(people).toHaveLength(3)
+    await context.setOffline(true)
+    page.on("dialog",d=>d.accept())
+    await page.getByText("Choose representative or split household").click()
+    await form.getByLabel("Change type").selectOption("split")
+    await form.getByRole("checkbox",{name:/Dawa/}).check()
+    await form.getByLabel(/GH001-1 · Representative/).selectOption("b")
+    await form.getByLabel("New household representative").selectOption(people[2].id)
+    await form.getByLabel("Reason for change").fill("Separate kitchens")
+    await form.getByText("Confirm household change").click()
+    await expect(page.locator("#overview")).toContainText("Pending sync 1")
+    await page.reload()
+    await expect(page.locator("body")).not.toContainText("Separate kitchens")
+    await page.getByLabel("Device passphrase").fill("private family tree")
+    await page.getByText("Unlock").click()
+    await expect(page.locator("#overview")).toContainText("Separate kitchens")
+    await context.setOffline(false)
+    await expect(page.getByRole("status")).toHaveText("Up to date.")
+    await page.getByLabel("Select a person").selectOption(people[2].id)
+    await page.getByText("Household history").click()
+    await expect(page.locator("#actions")).toContainText("GH001-1-1 · Dawa")
+    await expect(page.getByText("Separate kitchens")).toBeVisible()
+    expect(changes).toHaveLength(1)
   } finally {
     server.closeAllConnections()
     await new Promise<void>(resolve=>server.close(()=>resolve()))

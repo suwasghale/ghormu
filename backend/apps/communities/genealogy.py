@@ -1,6 +1,6 @@
 from zoneinfo import ZoneInfo
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import F, Prefetch
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -10,7 +10,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
 from .api import AssignedCommunityMixin, FamilySerializer
-from .models import Community, Family, FamilyPerson
+from .models import Community, Family, FamilyPerson, HouseholdChange
 
 PRIVATE = {"Cache-Control": "private, no-store"}
 
@@ -29,10 +29,33 @@ class PersonRecord(serializers.ModelSerializer):
         )
 
 
+class TreeHousehold(FamilySerializer):
+    class Meta(FamilySerializer.Meta):
+        fields = (*FamilySerializer.Meta.fields, "representative_person", "revision")
+
+
+class HouseholdChangeRecord(serializers.ModelSerializer):
+    class Meta:
+        model = HouseholdChange
+        fields = (
+            "submission_id",
+            "family",
+            "branch",
+            "previous",
+            "representative",
+            "branch_head",
+            "moved",
+            "reason",
+            "recorded_by",
+            "recorded_at",
+        )
+
+
 class TreeSnapshot(serializers.Serializer):
     owner = serializers.UUIDField()
     community = serializers.CharField()
-    families = FamilySerializer(many=True)
+    families = TreeHousehold(many=True)
+    changes = HouseholdChangeRecord(many=True)
     people = PersonRecord(many=True)
     as_of = serializers.DateTimeField()
 
@@ -119,6 +142,9 @@ class FamilyTree(AssignedCommunityMixin, generics.GenericAPIView):
             "as_of": timezone.now(),
             "families": Family.objects.filter(community=self.community),
             "people": self.people(),
+            "changes": HouseholdChange.objects.filter(
+                family__community=self.community
+            ).order_by("-pk"),
         }
         return Response(
             TreeSnapshot(snapshot, context=self.get_serializer_context()).data,
@@ -158,6 +184,15 @@ class FamilyTree(AssignedCommunityMixin, generics.GenericAPIView):
                 return Response(PersonRecord(person).data, headers=PRIVATE)
             if data["revision"] != person.revision:
                 raise ValidationError("Record changed. Refresh the tree.")
+            if Family.objects.filter(representative_person=person).exists():
+                if person.family_id != family.pk:
+                    raise ValidationError(
+                        "Appoint a new representative before moving this person."
+                    )
+                if person.name != data["name"]:
+                    family.representative = data["name"]
+                    family.revision += 1
+                    family.save(update_fields=["representative", "revision"])
             person.revision += 1
         else:
             if data["revision"] != 0 or FamilyPerson.objects.filter(pk=pk).exists():
@@ -177,3 +212,121 @@ class FamilyTree(AssignedCommunityMixin, generics.GenericAPIView):
             updated_at=timezone.now(),
         )
         return Response(PersonRecord(person).data, headers=PRIVATE)
+
+
+class HouseholdAction(serializers.Serializer):
+    owner = serializers.UUIDField()
+    submission_id = serializers.UUIDField()
+    family = serializers.IntegerField(min_value=1)
+    revision = serializers.IntegerField(min_value=0)
+    roster = serializers.DictField(child=serializers.IntegerField(min_value=1))
+    representative = serializers.UUIDField()
+    moving = serializers.ListField(child=serializers.UUIDField())
+    branch_head = serializers.UUIDField(allow_null=True)
+    reason = serializers.CharField(max_length=300)
+
+
+def next_branch_code(family):
+    codes = Family.objects.filter(parent=family).values_list("code", flat=True)
+    numbers = [code.rsplit("-", 1)[-1] for code in codes]
+    number = max((int(n) for n in numbers if n.isdecimal()), default=0) + 1
+    code = f"{family.code}-{number}"
+    if len(code) > 32:
+        raise ValidationError("Branch code is too long.")
+    return code
+
+
+class HouseholdChanges(AssignedCommunityMixin, generics.GenericAPIView):
+    serializer_class = HouseholdAction
+    queryset = HouseholdChange.objects.none()
+
+    @extend_schema(responses=HouseholdChangeRecord)
+    @transaction.atomic
+    def post(self, request, slug):
+        form = self.get_serializer(data=request.data)
+        form.is_valid(raise_exception=True)
+        data = form.validated_data
+        community = Community.objects.select_for_update().get(pk=self.community.pk)
+        if (
+            data["owner"] != request.user.pk
+            or not community.administrators.filter(pk=request.user.pk).exists()
+        ):
+            raise PermissionDenied()
+        previous = HouseholdChange.objects.filter(
+            submission_id=data["submission_id"]
+        ).first()
+        if previous:
+            if (
+                previous.recorded_by_id != request.user.pk
+                or previous.family.community_id != community.pk
+                or previous.payload != form.data
+            ):
+                raise ValidationError("Submission ID already used.")
+            return Response(HouseholdChangeRecord(previous).data, headers=PRIVATE)
+
+        family = get_object_or_404(
+            Family.objects.select_for_update(), community=community, pk=data["family"]
+        )
+        people = {p.pk: p for p in family.people.all()}
+        if family.revision != data["revision"] or data["roster"] != {
+            str(p.pk): p.revision for p in people.values()
+        }:
+            raise ValidationError("Household changed. Review the current register.")
+        moving = set(data["moving"])
+        head = data["representative"]
+        branch_head = data["branch_head"]
+        if (
+            head not in people
+            or head in moving
+            or len(moving) != len(data["moving"])
+            or not moving <= people.keys()
+        ):
+            raise ValidationError("Check household members.")
+        if moving:
+            if branch_head not in moving:
+                raise ValidationError("Select a representative from the new household.")
+        elif branch_head is not None or family.representative_person_id == head:
+            raise ValidationError("Select a new representative.")
+
+        old_name = family.representative
+        branch = None
+        if moving:
+            try:
+                with transaction.atomic():
+                    branch = Family.objects.create(
+                        community=community,
+                        parent=family,
+                        code=next_branch_code(family),
+                        representative=people[branch_head].name,
+                        representative_person=people[branch_head],
+                    )
+            except IntegrityError as exc:
+                raise ValidationError(
+                    "Branch code unavailable. Refresh and retry."
+                ) from exc
+            family.people.filter(pk__in=moving).update(
+                family=branch,
+                revision=F("revision") + 1,
+                edited_by=request.user,
+                updated_at=timezone.now(),
+            )
+
+        family.representative_person = people[head]
+        family.representative = people[head].name
+        family.revision += 1
+        family.save(
+            update_fields=["representative_person", "representative", "revision"]
+        )
+        event = HouseholdChange.objects.create(
+            family=family,
+            branch=branch,
+            submission_id=data["submission_id"],
+            previous=old_name,
+            representative=family.representative,
+            branch_head=branch.representative if branch else "",
+            moved=[people[pk].name for pk in data["moving"]],
+            reason=data["reason"],
+            payload=form.data,
+            recorded_by=request.user,
+        )
+        return Response(HouseholdChangeRecord(event).data, headers=PRIVATE)
