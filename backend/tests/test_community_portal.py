@@ -72,9 +72,25 @@ def test_separate_admins_and_ceremony_register(api_client, user, other_user):
         ).status_code
         == 400
     )
+    final = {"gift_cost": 50, "expected_total": "550.50"}
+    assert api_client.post(handover, final).status_code == 400
+    plan = {
+        "owner": str(user.pk),
+        "submission_id": str(uuid4()),
+        "hosts": {str(host): 0},
+        "verifiers": [str(receiver.pk)],
+        "member_homes": {str(receiver.pk): family},
+    }
     assert (
         api_client.post(
-            handover, {"gift_cost": 50, "expected_total": "550.50"}
+            base + "ghale/tree/priorities/", plan, format="json"
+        ).status_code
+        == 200
+    )
+    verifier = api_client.get(events).data[0]["verifiers"][0]["id"]
+    assert (
+        api_client.post(
+            handover, {**final, "verifier": verifier, "present": True}
         ).status_code
         == 200
     )

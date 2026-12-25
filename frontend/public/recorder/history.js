@@ -1,4 +1,4 @@
-import { exportLedger, paise, receipt } from "./exports.js"
+import { exportLedger, itemText, paise, receipt } from "./exports.js"
 
 // The encrypted archive lives outside the recorder's small, frequently written queue.
 export async function archive(operation, key, snapshot, slot = "history", salt) {
@@ -131,13 +131,13 @@ export function displayHistory(snapshot, pack, t) {
         if (row.family === id) given += value
         if (host) received += value
         count++
-        add(item, "p", [host ? t("प्राप्त", "Received") : t("दिएको", "Given"), name(row.family), row.contributor, money(value)].join(" · "))
+        add(item, "p", [host ? t("प्राप्त", "Received") : t("दिएको", "Given"), name(row.family), row.contributor, money(value),itemText(row.items)].filter(Boolean).join(" · "))
         const button = add(item, "button", t("रसिद", "Receipt"))
         button.onclick = () => receipt(t, snapshot.community, c, row, snapshot.families)
       }
       for (const row of waiting) {
         add(item, "p", [row.state === "review" ? t("जाँच आवश्यक", "Needs review") : t("सिङ्क बाँकी", "Pending sync"),
-          name(row.family), row.contributor, money(paise(row.amount)), t("जम्मामा समावेश छैन", "Excluded from totals")].join(" · "), "waiting")
+          name(row.family), row.contributor, money(paise(row.amount)),itemText(row.items), t("जम्मामा समावेश छैन", "Excluded from totals")].join(" · "), "waiting")
       }
       if (host && !peer) {
         const total = all.reduce((sum, row) => sum + paise(row.amount), 0n)

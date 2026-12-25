@@ -242,6 +242,7 @@ def test_attendance_batch_conflict_and_checklist(setup, api_client, user, other_
     snapshot = api_client.get(tree).json()["sagun"][0]
     assert snapshot["contributed"] == [first.family_id]
     assert len(snapshot["records"]) == 4
+    assert send(change(second.pk, "followup", "later")).data[0]["answer"] == "later"
     notice.ceremony.finalized_at = timezone.now()
     notice.ceremony.save()
     assert send({**conflict, "revision": 1}).data == []

@@ -2,11 +2,15 @@
 
 import { useState, type FormEvent } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { ItemFields, type Item } from "./items"
+import { itemText } from "@/public/recorder/exports.js"
 import { apiClient, ApiError } from "@/lib/api/client"
 
 type Translate = (ne: string, en: string) => string
-type Entry = { id: number; family: number; contributor: string; amount: string; revision: number }
+type Entry = { items?: Item[]; id: number; family: number; contributor: string; amount: string; revision: number }
 type RecordLine = {
+  items?: Item[]
+  previous_items?: Item[]
   action: "recorded" | "corrected" | "handover"
   actor: string | null
   at: string | null
@@ -35,15 +39,16 @@ export function CorrectionForm({ base, entry, code, t, close }: {
     if (!String(data.reason).trim() || !String(data.contributor).trim()) {
       return setError(t("नाम र कारण लेख्नुहोस्।", "Enter the name and reason."))
     }
-    if (String(data.contributor).trim() === entry.contributor && Number(data.amount) === Number(entry.amount)) {
-      return setError(t("नाम वा रकम सच्याउनुहोस्।", "Change the name or amount first."))
+    const items: Item[] = JSON.parse(String(data.items))
+    if (itemText(items) === itemText(entry.items) && String(data.contributor).trim() === entry.contributor && Number(data.amount) === Number(entry.amount)) {
+      return setError(t("नाम वा रकम सच्याउनुहोस्।", "Change the name, cash or items first."))
     }
-    if (!confirm([code, entry.contributor + " · " + entry.amount + " → " + data.contributor + " · " + data.amount,
+    if (!confirm([code, entry.contributor + " · " + entry.amount + " " + itemText(entry.items) + " → " + data.contributor + " · " + data.amount + " " + itemText(items),
       t("सच्याएको विवरण र कारण अभिलेखमा राख्ने?", "Save this correction and its reason in the audit log?")].join("\n"))) return
     setBusy(true)
     try {
       await apiClient.post(base + "/contributions/" + entry.id + "/corrections", {
-        ...data, expected_revision: entry.revision, request_id: requestId,
+        ...data, items, expected_revision: entry.revision, request_id: requestId,
       })
       await Promise.all(["contributions", "audit"].map(key => cache.invalidateQueries({ queryKey: [base + "/" + key] })))
       close()
@@ -57,7 +62,8 @@ export function CorrectionForm({ base, entry, code, t, close }: {
     <h4 className="font-semibold">{t("सहयोग सच्याउनुहोस्", "Correct contribution")} · {code}</h4>
     <p>{t("हालको विवरण", "Current entry")} · {entry.contributor} · NPR {entry.amount}</p>
     <label>{t("रकम बुझाउने", "Contributor name")}<input autoFocus required className={input} name="contributor" maxLength={120} defaultValue={entry.contributor} /></label>
-    <label>{t("सच्याएको रकम", "Correct amount (NPR)")}<input required className={input} name="amount" type="number" min="0.01" step="0.01" max="9999999999.99" defaultValue={entry.amount} /></label>
+    <label>{t("सच्याएको रकम", "Correct amount (NPR)")}<input required className={input} name="amount" type="number" min="0" step="0.01" max="9999999999.99" defaultValue={entry.amount} /></label>
+    <ItemFields t={t} initial={entry.items} />
     <label>{t("सच्याउनुको कारण", "Reason for correction")}<textarea required className={input} name="reason" maxLength={500} /></label>
     {error && <p role="alert">{error}</p>}
     <div className="flex gap-4">
@@ -88,6 +94,7 @@ export function AuditLog({ base, t }: { base: string; t: Translate }) {
           <li key={i} className="space-y-1 py-3">
             <strong>{line.family} {labels[line.action]} {line.revision ? "· v" + line.revision : ""}</strong>
             <p>{line.previous_amount && line.previous_contributor + " · NPR " + line.previous_amount + " → "}{line.contributor} NPR {line.amount}</p>
+            {(!!line.items?.length || !!line.previous_items?.length) && <p>{line.previous_items && (itemText(line.previous_items) || "—") + " → "}{itemText(line.items) || "—"}</p>}
             {line.reason && <p>{t("कारण", "Reason")} · {line.reason}</p>}
             <p className="text-sm">{line.actor ?? t("पुरानो अभिलेखमा विवरण छैन", "Legacy record · admin unknown")}</p>
             {line.at && <time className="text-sm" dateTime={line.at}>{new Date(line.at).toLocaleString(t("ne-NP","en-GB"), { timeZone: "Asia/Kathmandu" })} NPT</time>}

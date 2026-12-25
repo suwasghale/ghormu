@@ -21,6 +21,7 @@ export function attendance(parent,data,{t,add,button,field,choice,submit,dirty,c
   const families=new Map(data.families.map(f=>[f.id,f.code+" · "+f.representative]))
   const contacts=new Map(data.contacts?.map(c=>[c.family,c]))
   const labels={
+    contacted:t("सम्पर्क भयो","Contacted"),later:t("पछि सम्पर्क","Follow up later"),clear:t("बाँकी","Pending"),
     acknowledged:t("निमन्त्रणा पाएको","Acknowledged"),attending:t("आउने","Attending"),absent:t("अनुपस्थित","Absent"),
     undecided:t("अनिश्चित","Undecided"),present:t("उपस्थित","Present"),unchecked:t("जाँच बाँकी","Unchecked")
   }
@@ -65,7 +66,7 @@ export function attendance(parent,data,{t,add,button,field,choice,submit,dirty,c
     const aliases=new Map()
     for(const person of data.people) aliases.set(person.family,(aliases.get(person.family)??"")+" "+person.name)
     const rows=n.invitations.map(i=>({
-      ...i,reply:get(i.id,"reply"),visit:get(i.id,"visit"),home:families.get(i.family),
+      ...i,followup:get(i.id,"followup"),reply:get(i.id,"reply"),visit:get(i.id,"visit"),home:families.get(i.family),
       area:contacts.get(i.family)?.residence??"unknown",paid:paid.has(i.family)
     }))
     const expected=r=>r.reply?.answer==="attending"
@@ -119,9 +120,10 @@ export function attendance(parent,data,{t,add,button,field,choice,submit,dirty,c
     find.value=search
     const tools=add(body,"div","","filters")
     const region=choice(tools,t("क्षेत्र","Area"),{all:t("सबै","All"),...areas},area)
-    const filters={all:()=>true,unchecked,present,expected,unpaid,remote,waiting:r=>!r.reply,absent:r=>r.visit?.answer==="absent"}
+    const filters={all:()=>true,outstanding:r=>!r.paid,later:r=>!r.paid&&r.followup?.answer==="later",unchecked,present,expected,unpaid,remote,waiting:r=>!r.reply,absent:r=>r.visit?.answer==="absent"}
     const show=choice(tools,t("देखाउनुहोस्","Show households"),{
       all:t("सबै","All"),unchecked:labels.unchecked,present:labels.present,absent:labels.absent,expected:labels.attending,
+      outstanding:t("योगदान दर्ता बाँकी","No contribution recorded")+" ("+rows.filter(r=>!r.paid).length+")",later:labels.later,
       waiting:t("जवाफ बाँकी","No reply"),unpaid:t("उपस्थित, योगदान दर्ता छैन","Present without contribution")+" ("+rows.filter(unpaid).length+")",
       remote:t("योगदान छ, उपस्थिति छैन","Contribution without check-in")+" ("+rows.filter(remote).length+")"
     },filter)
@@ -140,7 +142,14 @@ export function attendance(parent,data,{t,add,button,field,choice,submit,dirty,c
         add(card,"strong",r.home)
         add(card,"p",[areas[r.area],describe(r.reply)||t("जवाफ बाँकी","No reply"),describe(r.visit)||labels.unchecked,
           r.paid?t("योगदान दर्ता भयो","Contribution recorded"):t("योगदान दर्ता छैन","No contribution recorded")].join(" · "))
-        if(n.closed || ["visit","reply"].some(section=>conflicts.has(recordKey({notice:n.id,invitation:r.id,section})))) continue
+        if(n.closed || ["visit","reply","followup"].some(section=>conflicts.has(recordKey({notice:n.id,invitation:r.id,section})))) continue
+        if(!r.paid && !conflicts.has(recordKey({notice:n.id,invitation:r.id,section:"followup"}))) {
+          const follow=add(card,"details")
+          add(follow,"summary",t("योगदानबारे सम्पर्क","Contribution follow-up")+" · "+(describe(r.followup)||labels.clear))
+          const c=contacts.get(r.family)
+          if(c?.phone) add(follow,"p",[c.recipient,c.phone].join(" · "))
+          for(const answer of ["contacted","later","clear"]) button(follow,labels[answer],()=>save(r.id,"followup",{answer}))
+        }
         if(!present(r)) button(card,t("उपस्थित जनाउनुहोस्","Mark present")+(r.reply?.representative?" · "+r.reply.representative:""),()=>save(r.id,"visit",{answer:"present",representative:r.reply?.representative||""}))
         const details=add(card,"details")
         add(details,"summary",t("जवाफ वा प्रतिनिधि दर्ता","Reply or representative"))

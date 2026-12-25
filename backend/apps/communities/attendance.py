@@ -61,7 +61,12 @@ class AttendanceForm(serializers.Serializer):
         elif (
             not data["invitation"]
             or data["checks"]
-            or answer not in {"reply": REPLIES, "visit": VISITS}.get(section, set())
+            or answer
+            not in {
+                "reply": REPLIES,
+                "visit": VISITS,
+                "followup": {"contacted", "later", "clear"},
+            }.get(section, set())
         ):
             raise ValidationError("Invalid attendance response.")
         if data["representative"] and answer not in ("present", "attending"):

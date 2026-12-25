@@ -16,6 +16,10 @@ from . import (
 )
 
 urlpatterns = [
+    path(
+        "my/households/<int:link>/settlements/<int:event>/acknowledge/",
+        households.Acknowledge.as_view(),
+    ),
     path("<slug:slug>/tree/attendance/", attendance.Attendance.as_view()),
     path("my/households/<int:link>/reply/", households.Reply.as_view()),
     path("<slug:slug>/tree/contacted/", invitations.Contacted.as_view()),

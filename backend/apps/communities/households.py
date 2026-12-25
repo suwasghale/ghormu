@@ -11,7 +11,7 @@ from rest_framework import generics, serializers
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
-from .api import AssignedCommunityMixin
+from .api import AssignedCommunityMixin, DonatedItem
 from .attendance import AttendanceForm, record, visible
 from .audit import apply_change
 from .calendar_bs import nepali_date
@@ -51,12 +51,21 @@ class HouseholdEvent(serializers.ModelSerializer):
 
 
 class HouseholdEntry(serializers.ModelSerializer):
+    items = DonatedItem(many=True, read_only=True)
     family = HouseholdLabel()
     ceremony = HouseholdEvent()
 
     class Meta:
         model = Contribution
-        fields = ("id", "family", "ceremony", "amount", "contributor", "revision")
+        fields = (
+            "id",
+            "family",
+            "ceremony",
+            "amount",
+            "contributor",
+            "revision",
+            "items",
+        )
 
 
 class ProposalInput(serializers.Serializer):
@@ -112,7 +121,29 @@ class MemberInvitation(serializers.Serializer):
         return MemberReply(row).data if row else None
 
 
+class HostSettlement(serializers.ModelSerializer):
+    day = serializers.SerializerMethodField()
+
+    def get_day(self, obj) -> str:
+        return nepali_date(obj.date)
+
+    class Meta:
+        model = Ceremony
+        fields = (
+            "id",
+            "recipient",
+            "day",
+            "gift_cost",
+            "verifier_label",
+            "finalized_at",
+            "received_by_name",
+            "acknowledged_at",
+        )
+        read_only_fields = fields
+
+
 class HouseholdSnapshot(serializers.Serializer):
+    settlements = HostSettlement(many=True)
     invitations = MemberInvitation(many=True)
     assistance = AssistanceReceipt(many=True)
     id = serializers.IntegerField()
@@ -182,6 +213,9 @@ class MyHouseholds(generics.GenericAPIView):
                 for i in invitations
                 if visible(i) and starts(i.notice) > timezone.now()
             ]
+            link.settlements = Ceremony.objects.filter(
+                host=link.family, finalized_at__isnull=False, gift_cost__isnull=False
+            ).order_by("-finalized_at")
             link.assistance = receipts.get(link.family_id, [])
             link.entries = (
                 visible_entries(link.family)
@@ -198,6 +232,54 @@ class MyHouseholds(generics.GenericAPIView):
                 }
             )
         )
+
+
+class AcknowledgeForm(serializers.Serializer):
+    owner = serializers.UUIDField()
+    name = serializers.CharField(max_length=120)
+    finalized_at = serializers.DateTimeField()
+    received = serializers.BooleanField()
+
+
+class Acknowledge(generics.GenericAPIView):
+    serializer_class = AcknowledgeForm
+
+    @extend_schema(responses=HostSettlement)
+    @transaction.atomic
+    def post(self, request, link, event):
+        access = get_object_or_404(
+            memberships(request.user).select_for_update(), pk=link
+        )
+        ceremony = get_object_or_404(
+            Ceremony.objects.select_for_update(),
+            pk=event,
+            host=access.family,
+            gift_cost__isnull=False,
+            finalized_at__isnull=False,
+        )
+        form = self.get_serializer(data=request.data)
+        form.is_valid(raise_exception=True)
+        data = form.validated_data
+        if (
+            data["owner"] != request.user.pk
+            or not data["received"]
+            or data["finalized_at"] != ceremony.finalized_at
+        ):
+            raise ValidationError("Review the settlement and confirm receipt.")
+        if ceremony.acknowledged_at:
+            if (
+                ceremony.acknowledged_by_id != request.user.pk
+                or ceremony.received_by_name != data["name"]
+            ):
+                raise ValidationError("Receipt has already been acknowledged.")
+        else:
+            ceremony.acknowledged_by = request.user
+            ceremony.received_by_name = data["name"]
+            ceremony.acknowledged_at = timezone.now()
+            ceremony.save(
+                update_fields=["acknowledged_by", "received_by_name", "acknowledged_at"]
+            )
+        return private(HostSettlement(ceremony))
 
 
 class Reply(generics.GenericAPIView):

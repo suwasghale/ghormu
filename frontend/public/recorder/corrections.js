@@ -1,3 +1,37 @@
+import { itemText } from "./exports.js"
+
+export function appendItem(list,t,item={}) {
+  if(list.children.length>=30) return
+  const row=document.createElement("fieldset")
+  for(const [key,title] of [["name",t("सामग्री","Item name")],["quantity",t("परिमाण","Quantity")],["unit",t("एकाइ","Unit")]]) {
+    const caption=document.createElement("label")
+    caption.textContent=title
+    const input=document.createElement("input")
+    input.name=key
+    input.required=true
+    input.maxLength=key==="name"?80:24
+    if(key==="quantity") Object.assign(input,{type:"number",min:"0.001",max:"999999999.999",step:"0.001"})
+    input.value=item[key]??""
+    caption.append(input)
+    row.append(caption)
+  }
+  const remove=document.createElement("button")
+  remove.type="button"
+  remove.textContent=t("हटाउनुहोस्","Remove item")
+  remove.onclick=()=>row.remove()
+  row.append(remove)
+  list.append(row)
+  if(!item.name) row.querySelector("input").focus()
+}
+
+export function readItems(list) {
+  return Array.from(list.children,row=>({
+      name:row.querySelector("[name=name]").value.trim(),
+      quantity:Number(row.querySelector("[name=quantity]").value).toFixed(3),
+      unit:row.querySelector("[name=unit]").value.trim()
+    }))
+}
+
 // Only confirmed server values feed totals and receipts. A proposed change
 // travels separately, even when the original is waiting for its first upload.
 export function hasOutstanding(pack) {
@@ -35,7 +69,7 @@ export async function uploadCorrections(current, api, persist) {
 }
 
 function describe(row) {
-  return row.contributor + " · NPR " + row.amount
+  return [row.contributor + " · NPR " + row.amount,itemText(row.items)].filter(Boolean).join(" · ")
 }
 
 export function renderCorrections(pack, t, queue, discard) {
@@ -83,13 +117,19 @@ export function renderCorrections(pack, t, queue, discard) {
   const name = field(t("रकम बुझाउनेको नाम", "Correct contributor name"))
   name.maxLength = 120
   const amount = field(t("सच्याएको रकम (रु.)", "Correct amount (NPR)"))
-  Object.assign(amount, { type: "number", min: "0.01", max: "9999999999.99", step: "0.01" })
+  Object.assign(amount, { type: "number", min: "0", max: "9999999999.99", step: "0.01" })
+  const goods=add(form,"div","")
+  const more=add(form,"button",t("जिन्सी सामग्री थप्नुहोस्","Add item"))
+  more.type="button"
+  more.onclick=()=>appendItem(goods,t)
   const reason = field(t("सच्याउनुको कारण", "Reason for correction"))
   reason.maxLength = 500
   const selected = () => choices.find(e => e.family === Number(select.value))
   select.onchange = () => {
     name.value = selected()?.contributor ?? ""
     amount.value = selected()?.amount ?? ""
+    goods.replaceChildren()
+    for(const item of selected()?.items??[]) appendItem(goods,t,item)
     reason.value = ""
   }
   const error = add(form, "p", "")
@@ -99,14 +139,14 @@ export function renderCorrections(pack, t, queue, discard) {
     event.preventDefault()
     const before = selected()
     const payload = { request_id: crypto.randomUUID(), expected_revision: before.revision ?? 0,
-      contributor: name.value.trim(), amount: Number(amount.value).toFixed(2), reason: reason.value.trim() }
-    if (!payload.reason || !payload.contributor || describe(before) === describe(payload)) {
-      error.textContent = t("नाम वा रकम सच्याएर कारण लेख्नुहोस्।", "Change the name or amount and give a reason.")
+      contributor: name.value.trim(), items:readItems(goods), amount: Number(amount.value).toFixed(2), reason: reason.value.trim() }
+    if (!payload.reason || !payload.contributor || (!Number(payload.amount) && !payload.items.length) || payload.items.some(i=>!i.name||!i.unit) || describe(before) === describe(payload)) {
+      error.textContent = t("नाम वा रकम सच्याएर कारण लेख्नुहोस्।", "Check the name, amount or items and explain the change.")
       return
     }
     if (!confirm([code(before.family), describe(before) + " → " + describe(payload), payload.reason].join("\n"))) return
     const pending = before.state === "pending"
     queue({ family: before.family, localId: pending ? before.id : null, entryId: pending ? null : before.id,
-      before: { contributor: before.contributor, amount: before.amount }, payload, state: "pending" })
+      before: { contributor: before.contributor, amount: before.amount,items:before.items }, payload, state: "pending" })
   }
 }

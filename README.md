@@ -496,6 +496,31 @@ Unlock and sync before finalizing handover. A conflict preserves the device
 edit for comparison while totals use the server version. Review both values,
 discard the local edit, then re-enter the intended change if needed.
 
+## Ceremony settlement (5.11)
+
+Apply communities migration 0021 before deploying the updated recorder.
+Refresh saved devices online before leaving coverage. Each household can
+give cash, goods, or both on one receipt. Add up to 30 items with a name,
+positive quantity (up to three decimal places) and unit. Leave cash blank
+for goods alone. Totals group identical names and units. The register never
+converts goods to cash. Use a correction with a reason to change an entry.
+
+Open Preparation and attendance and select No contribution recorded to
+review invited households. Record manual follow-up or mark a household for
+later. A missing record does not imply a fixed debt. Sync all recording
+devices before reviewing the totals. Offline edits are encrypted locally.
+
+Configure the host's handover list for sagun ceremonies. A present listed
+verifier or authorized delegate must check the collection. Finalization is
+online and locks the ledger. Only the collective gift expense reduces cash.
+Use the Nepali report button to print or save a PDF.
+
+After finalization, a verified account linked to the host household can
+review Handovers in its passbook and confirm receipt by name. A downloaded
+settlement can be acknowledged offline and synced after reconnecting.
+The server records the account and confirmation time. This is a household
+acknowledgement, not a cryptographic signature.
+
 ## Buses and jeeps
 
 Open /ne/explore/transport or /en/explore/transport. In Django admin, add one Transport service per departure and direction. Enter the other endpoint, boarding point, operating days and operator. Use Nepal time and the one-way fare per seat in NPR. Leave the time or fare blank if unconfirmed. Keep private numbers out of public text. Confirm permission again on each save to display a phone number.

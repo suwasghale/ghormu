@@ -1,6 +1,6 @@
 import { derive, session } from "./device.js"
-import { hasOutstanding, needsUpload, renderCorrections, uploadCorrections } from "./corrections.js"
-import { exportLedger, printRegister, receipt } from "./exports.js"
+import { appendItem, readItems, hasOutstanding, needsUpload, renderCorrections, uploadCorrections } from "./corrections.js"
+import { exportLedger, itemText, printRegister, receipt } from "./exports.js"
 import { archive, displayHistory } from "./history.js"
 
 const params = new URLSearchParams(location.search)
@@ -145,7 +145,7 @@ function render() {
     for (const row of pack.received) {
       const button = document.createElement("button")
       const code = pack.families.find(f => f.id === row.family)?.code ?? "#" + row.family
-      button.textContent = [code, row.contributor, row.amount].join(" · ")
+      button.textContent = [code, row.contributor, row.amount,itemText(row.items)].filter(Boolean).join(" · ")
       button.onclick = () => receipt(t, pack.community, ceremony, row, pack.families)
       receipts.append(button)
     }
@@ -161,7 +161,7 @@ function render() {
   }))
   const used = new Set([...pack.received.map(e => e.family), ...pack.entries.map(e => e.family)])
   const select = byId("family")
-  const available = pack.families.filter(f => !used.has(f.id))
+  const available = pack.families.filter(f => f.id!==ceremony?.host && !used.has(f.id))
   const search = byId("familySearch")
   function filterFamilies() {
     const selected = select.value
@@ -186,7 +186,7 @@ function render() {
     const state = row.state === "synced" ? t("सिङ्क भयो", "Synced") : row.state === "review" ?
       t("जाँच आवश्यक", "Needs review") : t("फोनमा सुरक्षित", "Saved on device")
     const shown = row.state === "synced" ? pack.received.find(r => r.family === row.family) ?? row : row
-    item.textContent = [family?.code, shown.contributor, "NPR " + shown.amount, state].join(" · ")
+    item.textContent = [family?.code, shown.contributor, "NPR " + shown.amount,itemText(shown.items),state].filter(Boolean).join(" · ")
     if (row.state === "pending" && ceremony) {
       const slip = document.createElement("button")
       slip.textContent = t("अस्थायी निस्सा", "Provisional slip")
@@ -195,7 +195,7 @@ function render() {
     }
     if (row.state === "review") {
       const reason = document.createElement("p")
-      reason.textContent = row.server ? t("सर्भरमा", "Server record") + " · " + row.server.contributor + " · NPR " + row.server.amount :
+      reason.textContent = row.server ? t("सर्भरमा", "Server record") + " · " + row.server.contributor + " · NPR " + row.server.amount+" "+itemText(row.server.items) :
         t("प्रविष्टि अस्वीकृत भयो। पोर्टलको दर्तासँग जाँच गर्नुहोस्।", "Entry rejected. Check the ceremony register in the portal.")
       const button = document.createElement("button")
       button.textContent = t("जाँचपछि स्थानीय प्रविष्टि हटाउनुहोस्", "Discard reviewed local entry")
@@ -324,6 +324,9 @@ byId("unlock").onsubmit = event => {
   })
 }
 
+label("addGoods","जिन्सी सामग्री थप्नुहोस्","Add item")
+byId("addGoods").onclick=()=>appendItem(byId("goods"),t)
+
 byId("record").onsubmit = event => {
   event.preventDefault()
   run(async () => {
@@ -331,9 +334,13 @@ byId("record").onsubmit = event => {
     if (!contributor || !pack.families.some(f => f.id === family) || pack.entries.some(e => e.family === family) || pack.received.some(e => e.family === family)) {
       throw Error(t("परिवार र नाम जाँच गर्नुहोस्।", "Check the family and contributor name."))
     }
-    const entry = { id: crypto.randomUUID(), family, contributor, amount: Number(byId("amount").value).toFixed(2), state: "pending" }
+    const items=readItems(byId("goods"))
+    const amount=Number(byId("amount").value).toFixed(2)
+    if((!items.length && Number(amount)===0)||items.some(i=>!i.name||!i.unit)) throw Error(t("रकम वा सामग्रीको विवरण दिनुहोस्।","Enter cash or complete the item details."))
+    const entry = { id: crypto.randomUUID(), family, contributor, amount,items,state:"pending" }
     await persist({ ...pack, entries: [...pack.entries, entry] })
     byId("record").reset()
+    byId("goods").replaceChildren()
     status(t("फोनमा सुरक्षित भयो।", "Saved on this device."))
     if (navigator.onLine) await sync(false)
   })
@@ -350,7 +357,7 @@ async function sync(refreshArchive = true) {
   for (const row of pack.entries.filter(e => e.state === "pending")) {
     let update, server
     try {
-      server = await api(pack.path, { family: row.family, contributor: row.contributor, amount: row.amount, submission_id: row.id, offline_owner: pack.owner })
+      server = await api(pack.path, { family: row.family, contributor: row.contributor, amount: row.amount,items:row.items??[], submission_id: row.id, offline_owner: pack.owner })
       update = { ...row, state: "synced" }
     } catch (error) {
       if (error.status !== 400) throw error

@@ -1,6 +1,6 @@
 import { archive } from "./history.js"
 import { derive, session } from "./device.js"
-import { paise, receipt } from "./exports.js"
+import { paise, receipt, itemText, itemTotals } from "./exports.js"
 
 const english = new URLSearchParams(location.search).get("lang") === "en"
 const t = (ne, en) => english ? en : ne
@@ -12,6 +12,7 @@ const status = message => { el("status").textContent = message }
 const kinds = { marriage: t("विवाह", "Marriage"), chhewar: t("छेवर", "Chhewar"), gufa_basne: t("गुफा बस्ने", "Gufa Basne"), other: t("अन्य", "Other") }
 const decisions = { pending: t("समीक्षामा", "Pending review"), approved: t("स्वीकृत", "Approved"), declined: t("अस्वीकृत", "Declined") }
 const labels = {
+  settlementLabel:t("हस्तान्तरण","Handovers"),
   inviteLabel:t("निमन्त्रणा","Invitations"),
   title: t("मेरो परिवारको पासबुक","My household passbook"),
   historyLabel: t("समारोह योगदान","Ceremony history"),
@@ -83,7 +84,7 @@ function assistance(account) {
 function corrections(account) {
   const area=el("requests")
   area.replaceChildren()
-  const local=queued().filter(q=>!q.invitation && q.link===account.id)
+  const local=queued().filter(q=>!q.invitation && !q.settlement && q.link===account.id)
   for (const request of [...local,...account.requests]) {
     const entry=account.entries.find(r=>r.id===request.contribution)
     const item=add(area,"article","")
@@ -161,6 +162,71 @@ function proposal(article, account, row) {
     })
   }
 }
+function acknowledge({link,settlement,owner,name,received,finalized_at}) {
+  return api(base+"/"+link+"/settlements/"+settlement+"/acknowledge",{owner,name,received,finalized_at})
+}
+
+function settlements(account) {
+  const panel=el("settlements")
+  panel.replaceChildren()
+  const local=queued().filter(q=>q.link===account.id && q.settlement)
+  el("settlementLabel").textContent=labels.settlementLabel+(local.length?" ("+local.length+")":"")
+  for(const item of local) {
+    const row=add(panel,"article","")
+    add(row,"p",[item.title,item.name,item.blocked?t("हस्तान्तरण जाँच्नुहोस्","Review handover"):waiting].join(" · "))
+    add(row,"button",t("स्थानीय पुष्टि हटाउनुहोस्","Discard local acknowledgement")).onclick=()=>run(async()=>{
+      if(!confirm(t("यो फोनको पुष्टि हटाउने?","Discard this local acknowledgement?"))) return
+      await persist({...data,queue:queued().filter(q=>q.submission_id!==item.submission_id)})
+      show()
+      status("")
+    })
+  }
+  for(const event of account.settlements??[]){
+    const row=add(panel,"article","")
+    const title=event.recipient+" · "+event.day
+    add(row,"strong",title)
+    const entries=account.entries.filter(e=>e.ceremony.id===event.id)
+    const total=entries.reduce((sum,e)=>sum+paise(e.amount),0n)
+    add(row,"p",t("सङ्कलन","Collected")+" · "+money(total))
+    add(row,"p",t("उपहार खर्च","Gift cost")+" · "+money(paise(event.gift_cost)))
+    add(row,"h3",t("खुद हस्तान्तरण","Net handover")+" · "+money(total-paise(event.gift_cost)))
+    const items=itemTotals(entries)
+    if(items.length) add(row,"p",itemText(items))
+    if(event.verifier_label) add(row,"p",t("जाँच गर्ने व्यक्ति","Verified by")+" · "+event.verifier_label)
+    if(event.acknowledged_at) {
+      add(row,"p",t("बुझिलिने व्यक्ति","Receipt confirmed by")+" · "+event.received_by_name+" · "+new Date(event.acknowledged_at).toLocaleString(t("ne-NP","en-GB"),{timeZone:"Asia/Kathmandu"})+" NPT")
+      continue
+    }
+    if(local.some(q=>q.settlement===event.id)) continue
+    const form=add(row,"form","")
+    const person=add(add(form,"label",t("बुझिलिनेको नाम","Receiver name")),"input","")
+    person.maxLength=120
+    person.required=true
+    add(form,"button",t("प्राप्ति पुष्टि गर्नुहोस्","Confirm receipt")).type="submit"
+    form.onsubmit=e=>{
+      e.preventDefault()
+      const name=person.value.trim()
+      if(!name || !confirm(title+" · "+name+"\n"+money(total-paise(event.gift_cost))+" · "+itemText(items)+"\n"+
+        t("उल्लेखित रकम र सामग्री परिवारले प्राप्त गरेको पुष्टि गर्नुहुन्छ? यो परिवर्तन गर्न सकिँदैन।","Has your household received the listed cash and goods? This confirmation is permanent."))) return
+      run(async()=>{
+        const edit={link:account.id,settlement:event.id,title,name,received:true,owner:data.owner,submission_id:crypto.randomUUID(),finalized_at:event.finalized_at}
+        if(key) {
+          await persist({...data,queue:[...queued(),edit]})
+          show()
+          status(waiting)
+          if(navigator.onLine) await refresh()
+        } else {
+          if(await identity()!==data.owner) throw Error()
+          Object.assign(event,await acknowledge(edit))
+          render()
+          status(t("प्राप्ति पुष्टि भयो।","Receipt confirmed."))
+        }
+      })
+    }
+  }
+  if(!panel.children.length) add(panel,"p",t("हस्तान्तरण विवरण छैन।","No finalized handovers for this household."))
+}
+
 function invitations(account) {
   const panel=el("invites")
   panel.replaceChildren()
@@ -218,6 +284,7 @@ function invitations(account) {
 
 function render() {
   const account = household()
+  settlements(account)
   invitations(account)
   assistance(account)
   corrections(account)
@@ -239,6 +306,7 @@ function render() {
     const article = add(list, "article", "")
     add(article, "strong", c.date + " · " + kinds[c.kind] + " · " + c.recipient)
     add(article, "h2", (sent ? t("दिएको", "Given") : t("पाएको", "Received")) + " · " + money(paise(row.amount)))
+    if(row.items?.length) add(article,"p",itemText(row.items))
     add(article, "p", name(peer) + " · " + row.contributor)
     add(article, "button", t("रसिद", "Receipt")).onclick = () =>
       receipt(t, account.community, { ...c, host: c.host.id }, { ...row, family: row.family.id }, [row.family, c.host])
@@ -271,6 +339,7 @@ function show() {
     el("requests").replaceChildren()
     el("assistance").replaceChildren()
     el("invites").replaceChildren()
+    el("settlements").replaceChildren()
     panel("history")
     el("house").replaceChildren()
     el("peer").replaceChildren()
@@ -311,6 +380,10 @@ async function refresh() {
   const byLink = new Map(latest.households.map(h=>[h.id,h]))
   latest.queue = queued().filter(item => {
     const account = byLink.get(item.link)
+    if(item.settlement) {
+      const event=account?.settlements?.find(s=>s.id===item.settlement)
+      return account && !event?.acknowledged_at
+    }
     if(item.invitation) {
       const invite=account?.invitations?.find(i=>i.id===item.invitation)
       return account && invite?.reply?.submission_id!==item.submission_id
@@ -322,6 +395,21 @@ async function refresh() {
   if (!latest.queue.length) return status("")
   for (const item of latest.queue) {
     const account=byLink.get(item.link)
+    if(item.settlement) {
+      const event=account.settlements?.find(s=>s.id===item.settlement)
+      if(!event || event.finalized_at!==item.finalized_at){
+        item.blocked=true
+        continue
+      }
+      try {
+        Object.assign(event,await acknowledge(item))
+        data.queue=data.queue.filter(q=>q.submission_id!==item.submission_id)
+      } catch(error) {
+        if(error.status===400 || error.status===404) item.blocked=true
+        else break
+      }
+      continue
+    }
     if(item.invitation) {
       const invite=account.invitations?.find(i=>i.id===item.invitation)
       if(!invite || (invite.reply?.revision??0)!==item.revision){

@@ -59,6 +59,7 @@ def test_history_scopes_both_sides_and_preserves_branches(api_client, user, othe
             "family": branch.pk,
             "amount": "50.50",
             "contributor": "Branch",
+            "items": [],
         }
     ]
     assert api_client.post(url, {}).status_code == 405

@@ -4,7 +4,8 @@ import { useState, useSyncExternalStore, type FormEvent, type ReactNode } from "
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query"
 import { FamilyAccounts } from "./accounts"
 import { AuditLog, CorrectionForm } from "./audit"
-import { exportLedger, receipt } from "@/public/recorder/exports.js"
+import { ItemFields, type Item } from "./items"
+import { exportLedger, receipt, itemTotals, itemText, printRegister } from "@/public/recorder/exports.js"
 import { apiClient, ApiError } from "@/lib/api/client"
 
 type Translate = (ne: string, en: string) => string
@@ -17,10 +18,11 @@ function matchesFamily(f: Family, search: string) {
     .some(value => value?.toLowerCase().includes(q))
 }
 type Ceremony = { id: number; kind: string; recipient: string; date: string; host: number; gift_cost: string | null
+  day?: string; acknowledged_at?: string | null; received_by_name?: string
   requires_verifier?: boolean; verifier_label?: string
   verifiers?: { id: number; priority: number; name: string; code: string; grant?: string; principal?: string }[]
 }
-type Entry = { id: number; revision: number; family: number; contributor: string; amount: string }
+type Entry = { items?: Item[]; id: number; revision: number; family: number; contributor: string; amount: string }
 
 function useRows<T>(path: string) {
   return useQuery({ queryKey: [path], queryFn: () => apiClient.get<T[]>(path, { cache: "no-store" }), retry: false })
@@ -36,12 +38,17 @@ function WriteForm({ path, refresh, title, children, t, confirm }: {
 }) {
   const cache = useQueryClient()
   const [busy, setBusy] = useState(false)
+  const [version, setVersion] = useState(0)
   const [message, setMessage] = useState("")
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy || (confirm && !window.confirm(confirm))) return
     const form = event.currentTarget
-    const data = Object.fromEntries(new FormData(form))
+    const data: Record<string, unknown> = Object.fromEntries(new FormData(form))
+    if (typeof data.items === "string") {
+      data.items = JSON.parse(data.items)
+      if (!data.amount) data.amount = "0"
+    }
     if (!data.parent) delete data.parent
     if (typeof data.verifier === "string" && data.verifier.includes("/")) {
       const [verifier, grant] = data.verifier.split("/")
@@ -53,6 +60,7 @@ function WriteForm({ path, refresh, title, children, t, confirm }: {
     try {
       await apiClient.post(path, data)
       form.reset()
+      setVersion(v => v + 1)
       if (/\/(contributions|handover)$/.test(path)) {
         await cache.invalidateQueries({ queryKey: [path.replace(/\/[^/]+$/, "/audit")] })
       }
@@ -66,7 +74,7 @@ function WriteForm({ path, refresh, title, children, t, confirm }: {
       setBusy(false)
     }
   }
-  return <form onSubmit={submit} className="grid gap-3 print:hidden">
+  return <form key={version} onSubmit={submit} className="grid gap-3 print:hidden">
     {children}
     <div><button className={action} disabled={busy}>{title}</button></div>
     {message && <p role="status">{message}</p>}
@@ -122,7 +130,8 @@ function Ledger({ ceremony, events, families, t }: { ceremony: Ceremony; events:
   const group = events.split("/")[1]
   const total = rows.reduce((sum, row) => sum + Math.round(Number(row.amount) * 100), 0) / 100
   const recorded = new Set(rows.map(row => row.family))
-  const remaining = families.filter(f => !recorded.has(f.id))
+  const remaining = families.filter(f => f.id !== ceremony.host && !recorded.has(f.id))
+  const withItems = rows.filter(row => row.items?.length).length
   const currency = new Intl.NumberFormat(t("ne-NP", "en-NP"), { style: "currency", currency: "NPR" })
   return <section className={card}>
     {ceremony.gift_cost === null && <a className="inline-block underline print:hidden"
@@ -130,15 +139,17 @@ function Ledger({ ceremony, events, families, t }: { ceremony: Ceremony; events:
       {t("यस फोनमा अफलाइन दर्ता खोल्नुहोस्", "Open offline recorder on this device")}
     </a>}
     <h3 className={heading}>{ceremony.recipient} · {kindNames(t)[ceremony.kind]}</h3>
-    <p>{ceremony.date} · {families.find(f => f.id === ceremony.host)?.code}</p>
+    <p>{ceremony.day ?? ceremony.date} · {families.find(f => f.id === ceremony.host)?.code}</p>
     {ceremony.gift_cost === null && remaining.length > 0 && <WriteForm path={base + "/contributions"} title={t("योगदान दर्ता गर्नुहोस्", "Record contribution")} t={t}>
       <FamilyField families={remaining} name="family" label={t("योगदान दिने परिवार", "Contributing family")} />
-      <Field label={t("रकम बुझाउने व्यक्ति", "Person handing over the money")} name="contributor" />
-      <Field label={t("प्राप्त रकम (रु.)", "Amount received (NPR)")} name="amount" type="number" />
+      <Field label={t("योगदान बुझाउने व्यक्ति", "Contributor name")} name="contributor" />
+      <label>{t("नगद (रु.)", "Cash received (NPR)")}<input className={input} type="number" name="amount" min="0" max="9999999999.99" step="0.01" placeholder="0.00" /></label>
+      <ItemFields t={t} />
     </WriteForm>}
     <table className="w-full text-left wrap-anywhere"><caption className="text-left font-semibold">{t("योगदान विवरण", "Contributions")}</caption>
       <thead><tr><th>{t("परिवार", "Family")}</th><th>{t("व्यक्ति", "Contributor")}</th><th className="text-right">{t("रकम", "Amount")}</th></tr></thead>
       <tbody>{rows.map(row => <tr key={row.id}><td>{families.find(f => f.id === row.family)?.code}</td><td>{row.contributor}
+          {!!row.items?.length && <span className="block">{itemText(row.items)}</span>}
           {row.revision > 0 && <small className="block">{t("संशोधन", "Revision")} {row.revision}</small>}
           {ceremony.gift_cost === null && <button type="button" className="block min-h-11 underline print:hidden"
             onClick={() => setEditing(row)}>{t("सच्याउनुहोस्", "Correct")}</button>}
@@ -153,6 +164,7 @@ function Ledger({ ceremony, events, families, t }: { ceremony: Ceremony; events:
     {editing && ceremony.gift_cost === null && <CorrectionForm key={editing.id} base={base} entry={editing}
       code={families.find(f => f.id === editing.family)?.code ?? ""} t={t} close={() => setEditing(null)} />}
     <p>{t("जम्मा संकलन", "Total collected")} <strong>{currency.format(total)}</strong></p>
+    {withItems > 0 && <p>{t("जिन्सी जम्मा", "Goods received")} · {itemText(itemTotals(rows))}</p>}
     {rows.length > 0 && <div className="space-y-2 print:hidden">
       <p className="text-sm">{t("सिङ्क भएका विवरण मात्र। डाउनलोड गरिएका फाइल गोप्य राख्नुहोस्।", "Synced entries only. Keep downloaded files private.")}</p>
       <div className="flex flex-wrap gap-3">
@@ -170,11 +182,14 @@ function Ledger({ ceremony, events, families, t }: { ceremony: Ceremony; events:
       <p>{t("हस्तान्तरण रकम", "Net handover")} <strong>{currency.format(total - Number(ceremony.gift_cost))}</strong></p>
       {ceremony.verifier_label && <p>{t("जाँच्ने व्यक्ति", "Verified by")} · {ceremony.verifier_label}</p>}
       <p className="hidden pt-8 print:block">{t("प्राप्तकर्ताको हस्ताक्षर", "Recipient signature")} __________________</p>
+      <p>{ceremony.acknowledged_at ? t("बुझिलिने व्यक्ति", "Receipt confirmed by") + " · " + ceremony.received_by_name + " · " + new Date(ceremony.acknowledged_at).toLocaleString(t("ne-NP","en-GB"),{ timeZone:"Asia/Kathmandu" }) + " NPT" : t("आयोजकको पुष्टि बाँकी", "Awaiting host acknowledgement")}</p>
+      <button className={action + " print:hidden"} onClick={() => printRegister((ne: string) => ne, group, ceremony, rows, families)}>नेपाली हस्तान्तरण प्रतिवेदन</button>
       <button className={action + " print:hidden"} onClick={() => window.print()}>{t("विवरण छाप्नुहोस्", "Print handover")}</button>
     </> : pending ? <p role="status">{t("हस्तान्तरणअघि यस फोनका अफलाइन प्रविष्टि सिङ्क गरी जाँच गर्नुहोस्।", "Sync and review this device’s offline entries before handover.")}</p> : !editing && rows.length > 0 && <WriteForm path={base + "/handover"} refresh={events} t={t} title={t("हस्तान्तरण पूरा गर्नुहोस्", "Finalize handover")}
       confirm={t("सबै फोनबाट अफलाइन योगदान सिङ्क भएको जाँच गर्नुभयो? हस्तान्तरणपछि थप दर्ता गर्न मिल्दैन।", "Have all family requests been reviewed and recording devices synced? Finalizing closes this register to further contributions.")}>
       {rows.some(row => row.revision > 0) && <input type="hidden" name="expected_revisions"
         value={rows.reduce((sum, row) => sum + row.revision, 0)} />}
+      {withItems > 0 && <input type="hidden" name="expected_item_entries" value={withItems} />}
       <input type="hidden" name="expected_total" value={total.toFixed(2)} />
       {ceremony.requires_verifier && <>
         <label>{t("हस्तान्तरण जाँच्ने व्यक्ति", "Handover verifier")}

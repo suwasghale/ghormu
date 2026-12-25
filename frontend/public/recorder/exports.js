@@ -1,5 +1,23 @@
 import { workbook } from "./workbook.js"
 
+export function itemText(items) {
+  return (items??[]).map(i=>i.name+" × "+String(i.quantity).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/,"")+" "+i.unit).join(" · ")
+}
+
+// Sum thousandths exactly. Never mix different units or infer a cash value.
+export function itemTotals(rows) {
+  const groups=new Map()
+  for(const row of rows) for(const {name,quantity,unit} of row.items??[]) {
+    const id=JSON.stringify([name,unit])
+    const [whole,part=""]=String(quantity).split(".")
+    const value=BigInt(whole)*1000n+BigInt(part.padEnd(3,"0"))
+    groups.set(id,{name,unit,value:value+(groups.get(id)?.value??0n)})
+  }
+  return Array.from(groups.values(),({name,unit,value})=>({
+    name,unit,quantity:String(value/1000n)+"."+String(value%1000n).padStart(3,"0")
+  }))
+}
+
 export function paise(value) {
   const [whole, fraction = ""] = String(value).split(".")
   return BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0"))
@@ -57,7 +75,8 @@ export function receipt(t, group, ceremony, row, families) {
   add("strong", new Intl.NumberFormat(t("ne-NP", "en-IN"), {
     style: "currency", currency: "NPR", minimumFractionDigits: 2, maximumFractionDigits: 2,
   }).format(Number(row.amount)))
-  add("p", [ceremony.date, kind(t, ceremony)].join(" · "))
+  if(row.items?.length) add("p",itemText(row.items))
+  add("p", [ceremony.day??ceremony.date, kind(t, ceremony)].join(" · "))
   add("p", t("आयोजक परिवार", "Host household") + " · " + name(ceremony.host))
   add("p", t("प्राप्तकर्ता", "Recipient") + " · " + ceremony.recipient)
   add("p", t("सहयोगी परिवार", "Contributing household") + " · " + name(row.family))
@@ -85,20 +104,28 @@ export function printRegister(t, group, ceremony, rows, families) {
   const names = new Map(families.map(f => [f.id, f.code + " · " + f.representative]))
   const format = amount => t("रु. ", "NPR ") + amount / 100n + "." + String(amount % 100n).padStart(2, "0")
   add("div", t("गोप्य", "CONFIDENTIAL") + " · " + group).className = "watermark"
-  add("h1", [group, kind(t, ceremony), ceremony.date].join(" · "))
+  add("style", "@media print{body.print-register> :not(#ceremonyPrint){display:none!important}#ceremonyPrint{color:#111;background:white;font:12pt/1.55 system-ui;overflow-wrap:anywhere}#ceremonyPrint p{break-inside:avoid}}")
+  add("h1", [group, kind(t, ceremony), ceremony.day??ceremony.date].join(" · "))
   add("p", [t("आयोजक", "Host"), names.get(ceremony.host), t("प्राप्तकर्ता", "Recipient"), ceremony.recipient].join(" · "))
   add("strong", t("सिङ्क भएको सहयोग मात्र", "Synced contributions only"))
   let total = 0n
   for (const row of rows) {
     const amount = paise(row.amount)
     total += amount
-    add("p", [reference(group, ceremony, row), names.get(row.family), row.contributor, format(amount)].join(" · "))
+    add("p", [reference(group, ceremony, row), names.get(row.family), row.contributor, format(amount), itemText(row.items)].filter(Boolean).join(" · "))
   }
   add("h2", t("जम्मा सङ्कलन", "Collected") + " · " + format(total))
+  const totals=itemTotals(rows)
+  if(totals.length) {
+    add("h2",t("जिन्सी सामग्री","Goods received"))
+    for(const item of totals) add("p",itemText([item]))
+  }
   if (ceremony.gift_cost == null) add("p", t("हस्तान्तरण बाँकी", "Handover open"))
   else {
     const cost = paise(ceremony.gift_cost)
     add("p", [t("उपहार खर्च", "Gift cost"), format(cost), t("खुद हस्तान्तरण", "Net handover"), format(total - cost)].join(" · "))
+    if(ceremony.verifier_label) add("p",t("जाँच गर्ने व्यक्ति","Verified by")+" · "+ceremony.verifier_label)
+    if(ceremony.acknowledged_at) add("p",t("बुझिलिने व्यक्ति","Receipt confirmed by")+" · "+ceremony.received_by_name+" · "+new Date(ceremony.acknowledged_at).toLocaleString(t("ne-NP","en-GB"),{timeZone:"Asia/Kathmandu"})+" NPT")
     add("p", t("प्राप्तकर्ताको हस्ताक्षर", "Recipient signature") + " ______________")
   }
   document.getElementById("ceremonyPrint")?.remove()
@@ -128,7 +155,7 @@ export function exportLedger(t, group, families, records, selection = null) {
   const eventHeaders = [t("समारोह नं.", "Ceremony ID"), t("मिति (ई.सं.)", "Date (AD)"), t("समारोह", "Ceremony"),
     t("आयोजक", "Host household"), t("प्राप्तकर्ता", "Recipient")]
   const entries = [[t("रसिद नं.", "Receipt no."), ...eventHeaders, t("सहयोगी परिवार", "Giving household"),
-    t("रकम बुझाउने", "Handed over by"), t("सहयोग (रु.)", "Amount (NPR)"), t("संशोधन", "Revision")]]
+    t("रकम बुझाउने", "Handed over by"), t("सहयोग (रु.)", "Amount (NPR)"), t("संशोधन", "Revision"),t("जिन्सी सामग्री","Goods")]]
   const handovers = [[...eventHeaders, t("जम्मा (रु.)", "Collected (NPR)"), t("उपहार खर्च (रु.)", "Gift cost (NPR)"),
     t("खुद हस्तान्तरण (रु.)", "Net handover (NPR)"), t("स्थिति", "Status")]]
   let given = 0n, received = 0n
@@ -139,14 +166,14 @@ export function exportLedger(t, group, families, records, selection = null) {
       if (row.state && row.state !== "synced") continue
       const amount = paise(row.amount)
       total += amount
-      entries.push([reference(group, c, row), ...event, label(row.family), row.contributor, amount, String(row.revision ?? 0)])
+      entries.push([reference(group, c, row), ...event, label(row.family), row.contributor, amount, String(row.revision ?? 0),itemText(row.items)])
       if (selection?.id === row.family) given += amount
       if (selection?.id === c.host) received += amount
     }
     // Never subtract a whole ceremony's gift from a filtered exchange.
     if (selection && (selection.peer || selection.id !== c.host)) continue
     const cost = c.gift_cost == null ? null : paise(c.gift_cost)
-    handovers.push([...event, total || null, cost, cost === null ? null : total - cost,
+    handovers.push([...event, total, cost, cost === null ? null : total - cost,
       cost === null ? t("खुला", "Open") : t("हस्तान्तरण भयो", "Finalized")])
   }
   const summary = [

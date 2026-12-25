@@ -3,6 +3,31 @@ import { fireEvent, render, screen } from "@testing-library/react"
 import { expect, it, vi } from "vitest"
 import Portal from "./register"
 import { apiClient } from "@/lib/api/client"
+import { printRegister } from "@/public/recorder/exports.js"
+
+it("prints a Nepali settlement with exact goods totals separate from cash", () => {
+  const print = vi.spyOn(window, "print").mockImplementation(() => {})
+  const rice = (quantity: string, unit: string) => ({ name: "चामल", quantity, unit })
+  const rows = [
+    { family: 2, amount: "100.50", items: [rice("0.125", "kg")] },
+    { family: 3, amount: "0", items: [rice("0.250", "kg"), rice("1", "bag")] },
+  ]
+  try {
+    printRegister((ne: string) => ne, "ghale", {
+      id: 1, host: 1, day: "२ माघ २०८३", kind: "marriage", recipient: "Host",
+      gift_cost: "20.25", verifier_label: "Verifier", received_by_name: "Receiver",
+      acknowledged_at: "2027-01-16T10:00:00Z",
+    }, rows, [])
+    const report = document.getElementById("ceremonyPrint")
+    for (const text of ["२ माघ २०८३", "चामल × 0.375 kg", "चामल × 1 bag", "80.25", "Verifier", "Receiver"]) {
+      expect(report).toHaveTextContent(text)
+    }
+    expect(print).toHaveBeenCalledOnce()
+  } finally {
+    window.dispatchEvent(new Event("afterprint"))
+    print.mockRestore()
+  }
+})
 
 it.each([false,true])("finalizes the reviewed amount with delegation %s", async delegated => {
   const event = { id: 8, recipient: "Host", kind: "chhewar", host: 2, date: "2026-12-04", gift_cost: null as string | null,

@@ -123,6 +123,16 @@ class HandoverMember(models.Model):
 
 
 class Ceremony(models.Model):
+    acknowledged_at = models.DateTimeField(null=True, editable=False)
+    acknowledged_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        editable=False,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    received_by_name = models.CharField(max_length=120, blank=True, editable=False)
+
     verified_by = models.ForeignKey(
         HandoverMember, null=True, editable=False, on_delete=models.PROTECT
     )
@@ -161,6 +171,8 @@ class Ceremony(models.Model):
 
 
 class Contribution(models.Model):
+    items = models.JSONField(default=list, blank=True)
+
     def __str__(self):
         return f"{self.contributor} · NPR {self.amount}"
 
@@ -183,7 +195,9 @@ class Contribution(models.Model):
                 fields=["ceremony", "submission_id"], name="ceremony_submission_id"
             ),
             models.CheckConstraint(
-                condition=models.Q(amount__gt=0), name="positive_contribution"
+                condition=models.Q(amount__gt=0)
+                | (models.Q(amount=0) & ~models.Q(items=[])),
+                name="cash_or_goods",
             ),
         ]
 
@@ -202,6 +216,8 @@ class ContributionCorrection(models.Model):
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     changed_at = models.DateTimeField(auto_now_add=True)
     reason = models.CharField(max_length=500)
+    previous_items = models.JSONField(default=list, blank=True)
+    items = models.JSONField(default=list, blank=True)
     previous_contributor = models.CharField(max_length=120)
     previous_amount = models.DecimalField(max_digits=12, decimal_places=2)
     contributor = models.CharField(max_length=120)

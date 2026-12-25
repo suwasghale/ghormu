@@ -1,4 +1,5 @@
 import re
+from decimal import Decimal
 
 from django.db import IntegrityError, transaction
 from django.db.models import Sum
@@ -10,6 +11,7 @@ from rest_framework import generics, serializers
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
+from .calendar_bs import nepali_date
 from .models import Ceremony, Community, Contribution, Family, FamilyProposal
 
 
@@ -91,7 +93,7 @@ class VerifierOption(serializers.Serializer):
 
 
 def with_verifiers(query):
-    return query.select_related("host__handover_plan").prefetch_related(
+    return query.select_related("host__handover_plan", "sagunnotice").prefetch_related(
         "host__handover_plan__members__person",
         "host__handover_plan__members__household",
         "grants__delegate",
@@ -124,11 +126,18 @@ def active_grants(ceremony):
 
 
 class CeremonySerializer(serializers.ModelSerializer):
+    day = serializers.SerializerMethodField()
+
+    def get_day(self, obj) -> str:
+        return nepali_date(obj.date)
+
     verifiers = serializers.SerializerMethodField()
     requires_verifier = serializers.SerializerMethodField()
 
     def get_requires_verifier(self, obj) -> bool:
-        return obj.host.handover_plan_id is not None and obj.gift_cost is None
+        return (
+            obj.host.handover_plan_id is not None or hasattr(obj, "sagunnotice")
+        ) and obj.gift_cost is None
 
     @extend_schema_field(VerifierOption(many=True))
     def get_verifiers(self, obj):
@@ -166,6 +175,10 @@ class CeremonySerializer(serializers.ModelSerializer):
             "kind",
             "date",
             "recipient",
+            "day",
+            "finalized_at",
+            "acknowledged_at",
+            "received_by_name",
             "gift_cost",
             "requires_verifier",
             "verifiers",
@@ -181,11 +194,28 @@ class CeremonySerializer(serializers.ModelSerializer):
         return fields
 
 
+class DonatedItem(serializers.Serializer):
+    name = serializers.CharField(max_length=80)
+    quantity = serializers.DecimalField(
+        max_digits=12, decimal_places=3, min_value=Decimal("0.001")
+    )
+    unit = serializers.CharField(max_length=24)
+
+    def validate_quantity(self, value):
+        return format(value, ".3f")
+
+
 class ContributionSerializer(serializers.ModelSerializer):
+    items = DonatedItem(many=True, required=False, max_length=30)
+    amount = serializers.DecimalField(
+        max_digits=12, decimal_places=2, min_value=0, default=Decimal("0.00")
+    )
     submission_id = serializers.UUIDField(required=False, write_only=True)
     offline_owner = serializers.UUIDField(required=False, write_only=True)
 
     def validate(self, attrs):
+        if not attrs["amount"] and not attrs.get("items"):
+            raise ValidationError("Enter a cash amount or at least one item.")
         owner = attrs.pop("offline_owner", None)
         if ("submission_id" in attrs or owner is not None) and (
             owner != self.context["request"].user.pk or "submission_id" not in attrs
@@ -202,6 +232,7 @@ class ContributionSerializer(serializers.ModelSerializer):
             "family",
             "contributor",
             "amount",
+            "items",
             "revision",
             "submission_id",
             "offline_owner",
@@ -214,11 +245,6 @@ class ContributionSerializer(serializers.ModelSerializer):
             community=self.context["view"].community
         )
         return fields
-
-    def validate_amount(self, amount):
-        if amount <= 0:
-            raise ValidationError("Enter a positive amount.")
-        return amount
 
 
 class AssignedCommunityMixin:
@@ -313,6 +339,8 @@ class Contributions(CommunityRegister):
                     and receipt.family_id == data["family"].pk
                     and amount == data["amount"]
                     and name == data["contributor"]
+                    and (original.previous_items if original else receipt.items)
+                    == data.get("items", [])
                 ):
                     serializer.instance = receipt
                     return
@@ -321,6 +349,8 @@ class Contributions(CommunityRegister):
                 )
         if ceremony.gift_cost is not None:
             raise ValidationError("The handover is complete.")
+        if ceremony.host_id == data["family"].pk and hasattr(ceremony, "sagunnotice"):
+            raise ValidationError("A host cannot contribute to its own ceremony.")
         self.save_unique(serializer, ceremony=ceremony, recorded_by=self.request.user)
 
 
@@ -329,6 +359,7 @@ class HandoverSerializer(serializers.Serializer):
     verifier = serializers.IntegerField(min_value=1, required=False)
     present = serializers.BooleanField(required=False)
 
+    expected_item_entries = serializers.IntegerField(min_value=0, default=0)
     expected_revisions = serializers.IntegerField(min_value=0, default=0)
     expected_total = serializers.DecimalField(
         max_digits=18, decimal_places=2, min_value=0
@@ -360,6 +391,13 @@ class Handover(generics.GenericAPIView):
             total=Sum("amount"), revisions=Sum("revision")
         )
         total = summary["total"] or 0
+        if (
+            Contribution.objects.filter(ceremony=ceremony).exclude(items=[]).count()
+            != form.validated_data["expected_item_entries"]
+        ):
+            raise ValidationError(
+                "Items have changed. Refresh and review the register."
+            )
         if (summary["revisions"] or 0) != form.validated_data["expected_revisions"]:
             raise ValidationError(
                 "Corrections have changed. Reload and review the register."
@@ -382,7 +420,11 @@ class Handover(generics.GenericAPIView):
         ):
             raise ValidationError("The completed verifier cannot be changed.")
         if ceremony.gift_cost is None:
-            if ceremony.host.handover_plan_id or verifier is not None:
+            if (
+                ceremony.host.handover_plan_id
+                or verifier is not None
+                or hasattr(ceremony, "sagunnotice")
+            ):
                 member = next(
                     (m for m in eligible_members(ceremony) if m.pk == verifier), None
                 )
@@ -430,9 +472,19 @@ class Handover(generics.GenericAPIView):
 
 
 class HistoryEntrySerializer(serializers.ModelSerializer):
+    items = DonatedItem(many=True, read_only=True)
+
     class Meta:
         model = Contribution
-        fields = ("id", "revision", "ceremony", "family", "contributor", "amount")
+        fields = (
+            "id",
+            "revision",
+            "ceremony",
+            "family",
+            "contributor",
+            "amount",
+            "items",
+        )
 
 
 class HistorySerializer(serializers.Serializer):

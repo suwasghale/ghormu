@@ -43,6 +43,7 @@ test("offline ceremony survives restart, interrupted sync and a second device's 
       const original = received.find(r => url === ledger + "/" + r.id + "/corrections")
       if (!original) return res.writeHead(404).end()
       original.amount = data.amount
+      Object.assign(original,{items:data.items})
       return json({ ...original, revision: 1 })
     }
     if (url === ledger && req.method === "GET") return json(received)
@@ -83,6 +84,12 @@ test("offline ceremony survives restart, interrupted sync and a second device's 
     }
     await page.getByLabel("Search by member").fill("Spouse")
     await expect(page.locator("#family option")).toHaveCount(2)
+    for(const [i,name,unit] of [[0,"Rice","kg"],[1,"Milk","L"]] as const){
+      await page.getByRole("button",{name:"Add item"}).click()
+      await page.getByLabel("Item name").nth(i).fill(name)
+      await page.getByLabel("Quantity").nth(i).fill("2.5")
+      await page.getByLabel("Unit",{exact:true}).nth(i).fill(unit)
+    }
     await record("1", "Offline contributor")
     await record("2", "Second contributor")
     const panel = page.locator("#corrections")
@@ -90,6 +97,7 @@ test("offline ceremony survives restart, interrupted sync and a second device's 
       await panel.locator("summary").click()
       await panel.getByLabel("Entry to correct").selectOption(family)
       await panel.getByLabel("Correct amount").fill("1300")
+      if(family==="1") await panel.getByLabel("Quantity").first().fill("3.25")
       await panel.getByLabel("Reason for correction").fill("Checked cash again")
       page.once("dialog", d => d.accept())
       await panel.getByRole("button", { name: "Save correction" }).click()
@@ -111,6 +119,8 @@ test("offline ceremony survives restart, interrupted sync and a second device's 
     await expect(conflict).toContainText("Another person")
     expect(received).toHaveLength(2)
     expect(corrected).toEqual([ledger + "/2/corrections"])
+    expect(received[1]).toMatchObject({items:[{name:"Rice",quantity:"3.250",unit:"kg"},{name:"Milk",quantity:"2.500",unit:"L"}]})
+    await expect(page.locator("li").filter({hasText:"Offline contributor"})).toContainText("Rice × 3.25 kg")
     expect(received.map(row => row.amount)).toEqual(["1150.00", "1300.00"])
     await expect(panel).toContainText("Correction needs review")
     page.once("dialog", dialog => dialog.accept())
@@ -261,7 +271,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v20")
+      const cache = await caches.open("ceremony-recorder-shell-v21")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")
@@ -367,6 +377,7 @@ test("household history stays private offline and refreshes access on reconnect"
   const row = { id: 99, family, ceremony, contributor: "Original", amount: "135.75", revision: 0 }
   const entries = [row, { ...row, id: 101, amount:"5.00", ceremony:{ ...ceremony, id:13, date:"2024-02-02", host:{ ...peer,id:8,code:"GH008" } } }, { ...row, id: 100, family: peer, amount: "200.50", ceremony: { ...ceremony, id: 12, host: family, date: "2025-12-20", closed: true } }]
   let revoked = false
+  const settlement={id:12,recipient:"Our child",day:"२ माघ २०८३",gift_cost:"10.00",finalized_at:"2027-01-16T13:00:00Z",acknowledged_at:"",received_by_name:""}
   let response:Record<string,unknown>|null=null
   const requests: unknown[] = []
   const server = createServer(async (req, res) => {
@@ -380,11 +391,18 @@ test("household history stays private offline and refreshes access on reconnect"
     const json = (value: unknown) => res.end(JSON.stringify(value))
     if (url.endsWith("/auth/me")) return json({ data: { id: owner } })
     if (url.endsWith("/my/households")) return json({ owner, as_of: new Date().toISOString(),
-      households: revoked ? [] : [{ id: 3, community: "ghale", family, entries, requests,
+      households: revoked ? [] : [{ id: 3, community: "ghale", family, entries, requests, settlements:[settlement],
         invitations:[{id:55,notice:owner,host:peer,kind:"marriage",recipient:"Guest",venue:"Hall",starts_at:"10:30",day:"२ माघ २०८३",reply:response}], assistance: [
         { date:"2026-11-08", amount:"123.45", reference:"AID-CONFIRMED", reversed_on:null },
         { date:"2026-11-10", amount:"50.00", reference:"AID-REVERSED", reversed_on:"2026-11-12" },
       ] }] })
+    if(url.endsWith("/my/households/3/settlements/12/acknowledge")){
+      const chunks=[]
+      for await(const chunk of req)chunks.push(chunk)
+      settlement.received_by_name=JSON.parse(Buffer.concat(chunks).toString()).name
+      settlement.acknowledged_at=new Date().toISOString()
+      return json(settlement)
+    }
     if(url.endsWith("/my/households/3/reply")){
       const chunks=[]
       for await(const chunk of req)chunks.push(chunk)
@@ -438,6 +456,12 @@ test("household history stays private offline and refreshes access on reconnect"
     await expect(page.locator("#gh-receipt")).toContainText("ghale-11-5")
     await page.keyboard.press("Escape")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
+    await page.locator("#settlementLabel").click()
+    await expect(page.locator("#settlements")).toContainText("190.50")
+    await page.getByLabel("Receiver name").fill("Host representative")
+    page.once("dialog",d=>d.accept())
+    await page.getByRole("button",{name:"Confirm receipt"}).click()
+    await expect(page.locator("#settlements")).toContainText("Pending sync")
     await page.locator("#inviteLabel").click()
     await page.getByLabel("Invitation reply").selectOption("attending")
     await page.getByLabel("Expected representative").fill("Delegate")
@@ -462,6 +486,7 @@ test("household history stays private offline and refreshes access on reconnect"
     expect(requests).toHaveLength(1)
     await context.setOffline(false)
     await expect.poll(()=>requests.length).toBe(2)
+    expect(settlement.received_by_name).toBe("Host representative")
     expect(response).toMatchObject({answer:"attending",representative:"Delegate"})
     await page.locator("#sync").click()
     await expect(page.locator("#requests")).not.toContainText("Pending sync")
@@ -471,6 +496,7 @@ test("household history stays private offline and refreshes access on reconnect"
     await expect(page.locator("#status")).toContainText("Ask your community administrator")
     await expect(page.locator("#assistance")).toBeEmpty()
     await expect(page.locator("#invites")).toBeEmpty()
+    await expect(page.locator("#settlements")).toBeEmpty()
     await page.reload()
     await expect(page.locator("#view")).toBeVisible()
     await expect(page.locator("#unlock")).toBeHidden()
@@ -1158,6 +1184,9 @@ test("sagun draft survives offline restart and confirmation opens one ceremony",
     await roster.getByLabel("Venue ready").check()
     await roster.getByText("Save checklist").click()
     await expect(roster.getByText(/Preparation checklist/)).toContainText("1/5")
+    await roster.getByText(/Contribution follow-up/).click()
+    await roster.getByRole("button",{name:"Follow up later"}).click()
+    await expect(roster.getByText(/Contribution follow-up/)).toContainText("Follow up later")
     await roster.getByText("Reply or representative").click()
     await roster.getByLabel("Actual attendance").selectOption("present")
     await roster.getByLabel("Attending representative").fill("Delegate")
@@ -1172,7 +1201,7 @@ test("sagun draft survives offline restart and confirmation opens one ceremony",
     expect(await page.evaluate(()=>document.body.scrollWidth<=innerWidth)).toBe(true)
     await context.setOffline(false)
     await expect(page.getByRole("status")).toHaveText("Up to date.")
-    expect(records).toHaveLength(2)
+    expect(records).toHaveLength(3)
     await expect(roster).toContainText("Present · Delegate")
   }finally{
     server.closeAllConnections()
