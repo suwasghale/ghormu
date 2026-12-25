@@ -5,7 +5,7 @@ import path from "node:path"
 import type { AddressInfo } from "node:net"
 
 function isAsset(url: string) {
-  return /^\/recorder\/(tree\.html|tree\.js|onboarding\.js|dashboard\.js|dashboard\.css|contacts\.js|sagun\.js|attendance\.js|bs-months\.js|welfare\.html|welfare\.js|treasury\.html|treasury\.js|meetings\.html|meetings\.js|issues\.js|issues\.html|family\.html|family\.js|family\.webmanifest|device\.js|index\.html|worker\.js|recorder\.js|history\.js|exchange\.js|corrections\.js|exports\.js|workbook\.js|manifest\.webmanifest)$/.test(url) ||
+  return /^\/recorder\/(tree\.html|tree\.js|verification\.js|onboarding\.js|dashboard\.js|dashboard\.css|contacts\.js|sagun\.js|attendance\.js|bs-months\.js|welfare\.html|welfare\.js|treasury\.html|treasury\.js|meetings\.html|meetings\.js|issues\.js|issues\.html|family\.html|family\.js|family\.webmanifest|device\.js|index\.html|worker\.js|recorder\.js|history\.js|exchange\.js|corrections\.js|exports\.js|workbook\.js|manifest\.webmanifest)$/.test(url) ||
     /^\/icons\/web-app-manifest-(192x192|512x512)\.png$/.test(url)
 }
 
@@ -284,7 +284,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v24")
+      const cache = await caches.open("ceremony-recorder-shell-v25")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")
@@ -1311,6 +1311,82 @@ test("review a branch import offline and reconcile a lost response without dupli
     await expect(status).toHaveText("Up to date.")
     await expect(page.locator("#onboarding")).toContainText("B · GH-01-02 · Sonam")
     expect(writes).toBe(1)
+  }finally{
+    server.closeAllConnections()
+    await new Promise<void>(resolve=>server.close(()=>resolve()))
+  }
+})
+
+test("offline household review filters branches and prints only a private checklist",async ({page,context})=>{
+  const owner="3dc7111a-c023-4bb9-a74a-ce75d85cf5d9"
+  const families=["Maya","Sonam","Pema","Pema"].map((representative,i)=>({
+    id:i+1,code:"GH-01-0"+(i+1),representative,representative_person:"p"+i,ancestry:i===3?null:4,
+    verifier_order:i===1?[]:[i?"p0":"p1"],handover_plan:i===1?null:"plan",members:[representative],revision:0,
+  }))
+  const people=families.map((f,i)=>({
+    id:f.representative_person,name:f.representative,family:f.id,role:["cheli","bhanja","main","main"][i],
+    participation:i===3?"exempt":"independent",exemption_reason:i===3?"confidential reason":"",
+    married:true,separated:false,parents:[],partners:[],revision:1,
+  }))
+  const contacts=families.slice(0,3).map((f,i)=>({
+    family:f.id,residence:"ghormu",recipient:f.representative,channel:i?"email":"manual",
+    email:i?"private@example.org":"",phone:"",revision:1,notice_language:"ne",
+  }))
+  const server=createServer(async(req,res)=>{
+    const url=new URL(req.url!,"http://localhost").pathname
+    if(isAsset(url)){
+      res.setHeader("Content-Type",assetType(url))
+      return res.end(await readFile(path.join(process.cwd(),"public",url)))
+    }
+    res.setHeader("Content-Type","application/json")
+    if(url==="/api/proxy/auth/me") return res.end(JSON.stringify({data:{id:owner}}))
+    if(url==="/api/proxy/communities/ghale/tree") return res.end(JSON.stringify({
+      owner,community:"ghale",as_of:new Date().toISOString(),people,changes:[],families,contacts,residences:[],
+      branches:[{id:4,number:1,clan:"Example",name:"East"}],
+    }))
+    res.writeHead(404).end()
+  })
+  await new Promise<void>(resolve=>server.listen(0,"127.0.0.1",resolve))
+  try{
+    const origin="http://127.0.0.1:"+(server.address() as AddressInfo).port
+    await page.setViewportSize({width:375,height:740})
+    await page.goto(origin+"/recorder/tree.html?community=ghale&lang=en#verification")
+    await page.getByLabel("Device passphrase").fill("private family tree")
+    await page.getByText("Enable offline tree").click()
+    await expect(page.getByRole("status")).toHaveText("Up to date.")
+    await context.setOffline(true)
+    await page.reload()
+    await expect(page.locator("#desk")).toBeEmpty()
+    await page.getByLabel("Device passphrase").fill("private family tree")
+    await page.getByText("Unlock").click()
+    const review=page.locator("#verification")
+    await expect(review).toContainText("1 / 4 households with no flags")
+    await expect(review.locator("article")).toHaveCount(3)
+    await expect(review).toContainText("Email → GH-01-03")
+    await expect(review).not.toContainText("private@example")
+    await review.getByRole("button",{name:/East.*1 \/ 3/}).click()
+    await review.getByLabel("Review filter").selectOption("duplicate")
+    await expect(review.locator("article")).toHaveCount(2)
+    await review.getByLabel("Code or representative").fill("०२")
+    await expect(review.locator("article")).toHaveCount(1)
+    await expect(review.locator("article")).toContainText("Parent relationship")
+    await expect(review.locator("article")).toContainText("Contribution eligibility")
+    expect(await page.evaluate(()=>document.body.scrollWidth<=innerWidth)).toBe(true)
+    await review.getByText("Review handover").click()
+    await expect(page.locator("#overview").getByRole("combobox",{name:"Host household",exact:true})).toHaveValue("2")
+    await review.getByText("Review contact").click()
+    await expect(page.locator("#contacts h3")).toContainText("Sonam")
+    await page.evaluate(()=>{window.print=()=>{}})
+    await review.getByText("Print checklist").click()
+    await page.emulateMedia({media:"print"})
+    await expect(page.locator("main")).toBeHidden()
+    const sheet=page.locator("#verification-sheet")
+    await expect(sheet).toBeVisible()
+    await expect(sheet.locator("tbody tr")).toHaveCount(1)
+    await expect(sheet).toContainText("Sonam")
+    await expect(sheet).not.toContainText(/private@example|confidential reason|Pema|Maya/)
+    await page.evaluate(()=>window.dispatchEvent(new Event("afterprint")))
+    await expect(sheet).toHaveCount(0)
   }finally{
     server.closeAllConnections()
     await new Promise<void>(resolve=>server.close(()=>resolve()))

@@ -316,6 +316,10 @@ function Register({ community, t }: { community: Community; t: Translate }) {
         href={`/recorder/tree.html?community=${encodeURIComponent(community.slug)}&lang=${t("ne","en")}#onboarding`}>
         {t("एकैपटक धेरै घर थप्नुहोस्", "Import households")}
       </a>
+      <a className="block py-2 font-semibold underline underline-offset-4"
+        href={`/recorder/tree.html?community=${encodeURIComponent(community.slug)}&lang=${t("ne","en")}#verification`}>
+        {t("घरधुरी विवरण जाँच", "Household verification")}
+      </a>
       <a href={historyUrl} className="block font-semibold underline underline-offset-4">
         {t("परिवारको सहयोग इतिहास हेर्नुहोस् वा अफलाइन राख्नुहोस्", "View or save family contribution history offline")}
       </a>

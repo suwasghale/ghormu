@@ -42,15 +42,17 @@ export function contactRegister(parent,data,ui) {
       if(!values.join(" ").toLowerCase().includes(q)) continue
       const row=add(list,"article")
       const open=add(row,"button",title(f))
-      open.onclick=()=>{
-        if(!ui.canLeave()) return
-        selectedHome=f.id
-        show(f)
-        editor.scrollIntoView({block:"nearest"})
-      }
+      open.onclick=()=>openHome(f)
       add(row,"small",c?[locationOf(c),methods[c.channel],pending?waiting:""].filter(Boolean).join(" · "):missing)
     }
     count.textContent=list.childElementCount+" / "+data.families.length+" · "+waiting+" "+local.size
+  }
+  function openHome(f){
+    if(!ui.canLeave()) return
+    box.open=true
+    selectedHome=f.id
+    show(f)
+    editor.scrollIntoView({block:"nearest"})
   }
   function show(f){
     editor.replaceChildren()
@@ -121,4 +123,5 @@ export function contactRegister(parent,data,ui) {
   draw()
   const home=data.families.find(f=>f.id===selectedHome)
   if(home) show(home)
+  return openHome
 }

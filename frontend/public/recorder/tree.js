@@ -1,3 +1,4 @@
+import { verification } from "./verification.js"
 import { onboarding } from "./onboarding.js"
 import { renderDashboard } from "./dashboard.js"
 import { attendance, recordKey, currentRecord } from "./attendance.js"
@@ -705,6 +706,12 @@ function priorityRegister(parent) {
     }
   }
   form.oninput=e=>{if(e.target!==start) dirty=true}
+  return home=>{
+    form.closest("details").open=true
+    start.value=String(home.id)
+    start.dispatchEvent(new Event("change"))
+    start.focus()
+  }
 }
 
 function branchRegister(parent) {
@@ -786,6 +793,14 @@ function render() {
     location.reload()
   }).disabled=!!queuedCount || !!data.queue.length || !!data.pending
   add(overview,"small",t("अन्तिम अद्यावधिक","Last refresh")+" · "+when(data.as_of)+" · "+waiting+" "+(queuedCount+data.queue.length+Number(!!data.pending)))
+  verification(overview,data,{
+    add,field,choice,t,states,branchLabel,pick,when,
+    openContact:home=>openContact?.(home),
+    openPlan:home=>{
+      if(dirty) return status(t("पहिले फारम सेभ गर्नुहोस्।","Save the open form first."))
+      openPlan?.(home)
+    }
+  })
   if(data.dashboard){
     const panel=add(overview,"details")
     panel.id="dashboard"
@@ -868,7 +883,7 @@ function render() {
       else status(waiting)
     }
   })
-  contactRegister(overview,data,{
+  const openContact=contactRegister(overview,data,{
     t,when,add,button,choice,field,submit,status,waiting,
     dirty:()=>{dirty=true},
     canLeave:()=>{
@@ -910,7 +925,7 @@ function render() {
     }
   })
   branchRegister(overview)
-  priorityRegister(overview)
+  const openPlan=priorityRegister(overview)
   delegationRegister(overview)
   if(data.people.some(p=>p.role)) kinRegister(overview)
   if (!data.families.length) return add(overview,"p",t("पहिले पोर्टलमा घर दर्ता गर्नुहोस्।","Register a household in the portal first."))

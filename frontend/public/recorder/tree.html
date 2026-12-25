@@ -47,7 +47,21 @@ input[type="checkbox"]{display:inline-block;width:1.25rem;min-height:1.25rem;ver
 .focus h2{margin:.15rem 0}.focus small{color:#e0eee5}
 #actions{border-top:1px solid #bbcabf}
 #results button{width:100%;text-align:left;margin:.15rem 0}
-@media print{body{display:none}}
+#verification .verification-counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.4rem}
+#verification .verification-counts button{text-align:left;background:#e5eee5;border:0}
+#verification article h3{margin-top:0}
+#verification .tools{margin:.75rem 0}
+#verification-sheet{display:none}
+@media print{
+  body{color:black;background:white}
+  body>:not(#verification-sheet){display:none!important}
+  #verification-sheet{display:block;font-size:10pt;overflow-wrap:anywhere}
+  #verification-sheet h1{font-size:16pt}
+  #verification-sheet table{width:100%;border-collapse:collapse}
+  #verification-sheet tr{break-inside:avoid}
+  #verification-sheet th,#verification-sheet td{border:1px solid #888;text-align:left;vertical-align:top;padding:6pt}
+  #verification-sheet td:last-child{width:21%}
+}
 </style>
 <script type="module" src="./tree.js"></script>
 </head>

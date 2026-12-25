@@ -556,6 +556,18 @@ C,01,Example grandchild,son,B,yes,yes,other,Kathmandu
 - Review the names and links before confirming. A matching representative name in the same branch or an unnumbered household requires manual review. Register genuine namesakes individually. Use the existing tree for parents already registered or exempt households.
 - Only confirmed batches are queued. Keep the original sheet private until sync succeeds. When a conflict blocks the batch, refresh and check the register before discarding and correcting the local request. Discarding a local request cannot undo a completed import.
 
+### Household verification
+
+Open **Family register → Household verification** after importing or updating households. Refresh the encrypted tree online before a village meeting. The review runs on the same device after an offline restart and unlock. It uses the last synced records. Sync pending edits before relying on the counts.
+
+Each branch shows households with no flags divided by registered households. Select a branch, narrow the review by issue, or search by representative, current code or legacy code. Both Nepali and Western digits work. The checks cover branch assignments, linked representatives, member classification, parent relationships, contribution eligibility, residence, contact preferences and a handover verifier outside the host household.
+
+- A manual contact with a named recipient can be complete without email or phone. Shared members do not add contribution obligations. A recorded exemption with a reason and an optional next-generation daughter are valid.
+- The same representative name within a branch or a shared primary phone or email across households prompts comparison. Compare the household codes before changing anything. No records are merged automatically.
+- Use the person, contact and handover shortcuts to investigate issues in the existing editors. After syncing, reopen the review to see the updated counts. No flags means the automatic checks passed. It does not record a village official's approval.
+
+**Print checklist** prints the filtered households with codes, representatives, branches, issue categories and space for handwritten notes. It omits contact values, exemption reasons and the rest of the family tree. Keep the printed names private.
+
 ### Community overview
 
 Open the portal and select the community you administer. The overview groups independent households by role and residence using the invitation rules. A household with multiple eligible people counts once. Missing contact records appear under Unknown.
