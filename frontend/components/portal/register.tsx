@@ -1,6 +1,8 @@
 "use client"
 
-import { useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react"
+import { renderDashboard } from "@/public/recorder/dashboard.js"
+import "@/public/recorder/dashboard.css"
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react"
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query"
 import { FamilyAccounts } from "./accounts"
 import { AuditLog, CorrectionForm } from "./audit"
@@ -60,6 +62,7 @@ function WriteForm({ path, refresh, title, children, t, confirm }: {
     setMessage("")
     try {
       await apiClient.post(path, data)
+      void cache.invalidateQueries({ queryKey: [path.split("/").slice(0, 2).join("/") + "/dashboard"] })
       form.reset()
       setVersion(v => v + 1)
       if (/\/(contributions|handover)$/.test(path)) {
@@ -138,6 +141,48 @@ function pendingRegister(): string | null {
   } catch {
     return null
   }
+}
+
+function CommunityOverview({ base, english, select }: { base: string; english: boolean; select: (id: string) => void }) {
+  const path = base + "/dashboard"
+  const tree = "/recorder/tree.html?community=" + encodeURIComponent(base.split("/")[1]) + "&lang=" + (english ? "en" : "ne")
+  const root = useRef<HTMLDivElement>(null)
+  const pending = useSyncExternalStore(watchRecorder, pendingRegister, () => null)
+  const cache = useQueryClient()
+  const { data, isError, isFetching } = useQuery({
+    queryKey: [path], retry: false,
+    queryFn: async () => (await apiClient.get<{ events: unknown[] }>(path, { cache: "no-store" })) ?? null,
+  })
+  useEffect(() => {
+    if (!root.current || !Array.isArray(data?.events) || isError) return
+    renderDashboard(root.current, data, (ne: string, en: string) => english ? en : ne, {
+      notices: tree + "#sagun",
+      attendanceUrl: (id: number) => tree + "&event=" + id + "#attendance",
+      ledger(id: number) {
+        select(String(id))
+        document.getElementById("ceremony-register")?.scrollIntoView?.()
+      },
+      corrections() {
+        const panel = document.getElementById("family-accounts") as HTMLDetailsElement | null
+        if (panel) {
+          panel.open = true
+          panel.scrollIntoView?.()
+        }
+      },
+    })
+  }, [data, english, tree, select, isError])
+  function refresh() {
+    void cache.invalidateQueries({ predicate: query => String(query.queryKey[0]).startsWith(base + "/") })
+  }
+  return <section className={card + " print:hidden"}>
+    {pending?.startsWith(base + "/ceremonies/") && <p className="font-semibold">{english ? "Unsynced recorder entries are excluded from this overview." : "सिङ्क हुन बाँकी योगदान यहाँ समावेश छैनन्।"}</p>}
+    {isError && <p>{english ? "Could not load the overview." : "सारांश खोल्न सकिएन।"}</p>}
+    <div hidden={isError} ref={root} className="gh-dashboard" />
+    <div className="mt-3 flex flex-wrap gap-x-5 items-center underline">
+      <button type="button" className="min-h-11" disabled={isFetching} onClick={refresh}>{english ? "Refresh overview" : "सारांश अद्यावधिक गर्नुहोस्"}</button>
+      <a href={tree + "#dashboard"}>{english ? "Open offline overview" : "अफलाइन सारांश खोल्नुहोस्"}</a>
+    </div>
+  </section>
 }
 
 function Ledger({ ceremony, events, families, t }: { ceremony: Ceremony; events: string; families: Family[]; t: Translate }) {
@@ -243,6 +288,7 @@ function Register({ community, t }: { community: Community; t: Translate }) {
   const list = families.data
   const ceremony = ceremonies.data.find(e => String(e.id) === selected) ?? ceremonies.data[0]
   return <>
+    <CommunityOverview base={base} english={t("ne", "en") === "en"} select={setSelected} />
     <a className="block py-3 font-semibold underline underline-offset-4 print:hidden"
       href={`/recorder/meetings.html?community=${encodeURIComponent(community.slug)}&lang=${t("ne","en")}`}>
       {t("बैठक, उपस्थिति र निर्णय", "Meetings, attendance and decisions")}
@@ -279,7 +325,7 @@ function Register({ community, t }: { community: Community; t: Translate }) {
         </WriteForm>
       </details>
     </section>
-    <section className={card + " print:hidden"}><h2 className={heading}>{t("समारोह", "Ceremonies")}</h2>
+    <section id="ceremony-register" className={card + " print:hidden"}><h2 className={heading}>{t("समारोह", "Ceremonies")}</h2>
       {list.length > 0 ? <a className="inline-block py-3 underline" href={`/recorder/tree.html?community=${encodeURIComponent(community.slug)}&lang=${t("ne","en")}#sagun`}>
         {t("समारोहको सूचना र सगुन दर्ता", "Ceremony notices and sagun")}
       </a> : <p>{t("पहिले आयोजक परिवार दर्ता गर्नुहोस्।", "Register the host family first.")}</p>}

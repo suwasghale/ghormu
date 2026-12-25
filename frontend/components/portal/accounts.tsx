@@ -30,6 +30,7 @@ export function FamilyAccounts({ base, families, t }: {
     try {
       await apiClient.post(url, data)
       if (ceremony) {
+        void cache.invalidateQueries({ queryKey: [base + "/dashboard"] })
         const event = base + "/ceremonies/" + ceremony
         await Promise.all(["contributions", "audit"].map(key => cache.invalidateQueries({ queryKey: [event + "/" + key] })))
       }
@@ -42,7 +43,7 @@ export function FamilyAccounts({ base, families, t }: {
       setBusy(false)
     }
   }
-  return <details className="border-t border-current/20 py-4 print:hidden">
+  return <details id="family-accounts" className="border-t border-current/20 py-4 print:hidden">
     <summary className="cursor-pointer font-semibold">{t("पारिवारिक खाता र अनुरोध", "Family accounts and requests")}
       {queue.data && " (" + queue.data.requests.length + ")"}</summary>
     <button type="button" className={action} onClick={() => queue.refetch()}>{t("फेरि हेर्नुहोस्", "Refresh")}</button>

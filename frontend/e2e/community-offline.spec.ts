@@ -5,11 +5,12 @@ import path from "node:path"
 import type { AddressInfo } from "node:net"
 
 function isAsset(url: string) {
-  return /^\/recorder\/(tree\.html|tree\.js|contacts\.js|sagun\.js|attendance\.js|bs-months\.js|welfare\.html|welfare\.js|treasury\.html|treasury\.js|meetings\.html|meetings\.js|issues\.js|issues\.html|family\.html|family\.js|family\.webmanifest|device\.js|index\.html|worker\.js|recorder\.js|history\.js|exchange\.js|corrections\.js|exports\.js|workbook\.js|manifest\.webmanifest)$/.test(url) ||
+  return /^\/recorder\/(tree\.html|tree\.js|dashboard\.js|dashboard\.css|contacts\.js|sagun\.js|attendance\.js|bs-months\.js|welfare\.html|welfare\.js|treasury\.html|treasury\.js|meetings\.html|meetings\.js|issues\.js|issues\.html|family\.html|family\.js|family\.webmanifest|device\.js|index\.html|worker\.js|recorder\.js|history\.js|exchange\.js|corrections\.js|exports\.js|workbook\.js|manifest\.webmanifest)$/.test(url) ||
     /^\/icons\/web-app-manifest-(192x192|512x512)\.png$/.test(url)
 }
 
 function assetType(url: string) {
+  if (url.endsWith(".css")) return "text/css"
   if (url.endsWith(".png")) return "image/png"
   if (url.endsWith(".webmanifest")) return "application/manifest+json"
   return url.endsWith(".js") ? "text/javascript" : "text/html"
@@ -283,7 +284,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v22")
+      const cache = await caches.open("ceremony-recorder-shell-v23")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")
@@ -1128,6 +1129,7 @@ test("sagun draft survives offline restart and confirmation opens one ceremony",
     const json=(value:unknown)=>res.end(JSON.stringify(value))
     if(url==="/api/proxy/auth/me")return json({data:{id:owner}})
     if(url==="/api/proxy/communities/ghale/tree")return json({
+      dashboard:{as_of:new Date().toISOString(),registered:2,active:1,roles:{main:1},areas:{ghormu:1},events:[],drafts:[]},
       owner,community:"ghale",as_of:new Date().toISOString(),people:[{id:owner,name:"Receiver",family:2,role:"main",participation:"independent",parents:[],partners:[],children:[]}],sagun,contacts:[],residences:[],families
     })
     if(url==="/api/proxy/communities/ghale/tree/attendance"){
@@ -1166,6 +1168,9 @@ test("sagun draft survives offline restart and confirmation opens one ceremony",
     await expect(page.locator("#desk")).toBeEmpty()
     await page.getByLabel("Device passphrase").fill("sagun test device")
     await page.getByText("Unlock").click()
+    await page.locator("#dashboard > summary").click()
+    await expect(page.locator("#dashboard")).toContainText("Unsynced changes are excluded")
+    await expect(page.locator("#dashboard .gd-metrics")).toContainText("1Active households")
     await expect(page.getByText(/Draft · GH001/)).toBeVisible()
     await expect(box.getByLabel("Recipient name")).toHaveValue("Child")
     await box.getByLabel("Venue").fill("Updated offline")

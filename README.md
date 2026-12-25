@@ -539,6 +539,14 @@ For offline use, save the encrypted family history or household passbook
 on a private device while online. Refresh it before leaving coverage.
 The BS selector covers the recorder calendar range of 2000–2090 BS.
 
+### Community overview
+
+Open the portal and select the community you administer. The overview groups independent households by role and residence using the invitation rules. A household with multiple eligible people counts once. Missing contact records appear under Unknown.
+
+Draft notices stay separate until sagun is confirmed. The calendar uses Bikram Sambat dates and Nepal time. Open a ceremony to check invitations, attendance, contributions, handover and host acknowledgement. Collection progress counts invited households that gave cash or goods, excluding the host. Contributions from outside the invitation list appear separately. There is no fixed contribution target.
+
+Before going offline, open **Open offline overview** and download or refresh the encrypted family tree. Unlock it on the same device to see the last synced figures. Pending local changes are excluded. After reconnecting, sync the recorder and refresh the family tree to update the snapshot.
+
 ## Buses and jeeps
 
 Open /ne/explore/transport or /en/explore/transport. In Django admin, add one Transport service per departure and direction. Enter the other endpoint, boarding point, operating days and operator. Use Nepal time and the one-way fare per seat in NPR. Leave the time or fare blank if unconfirmed. Keep private numbers out of public text. Confirm permission again on each save to display a phone number.

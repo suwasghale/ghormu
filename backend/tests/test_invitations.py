@@ -12,7 +12,9 @@ from apps.communities.models import (
     Community,
     Contribution,
     Family,
+    FamilyAccess,
     FamilyPerson,
+    FamilyProposal,
     HouseholdContact,
     SagunNotice,
 )
@@ -290,3 +292,87 @@ def test_household_can_only_reply_for_own_invitation(
     api_client.post(f"/api/v1/communities/ghale/accounts/{link}/revoke/")
     api_client.force_authenticate(other_user)
     assert reply(revision=2).status_code == 404
+
+
+def test_dashboard_scopes_households_and_event_counts(
+    setup, api_client, user, other_user
+):
+    person, submit, contact = setup
+    person(4, "cheli")
+    person(5, "main", "review")
+    person(6, "cheli", "exempt")
+    notice = submit()
+    invite = notice.invitations.get(family=contact.family)
+    invite.state = "sent"
+    invite.save()
+    for section, answer in [("visit", "present"), ("reply", "attending")]:
+        notice.records.create(
+            invitation=invite,
+            section=section,
+            answer=answer,
+            revision=1,
+            submission_id=uuid4(),
+            updated_by=user,
+        )
+    payment = Contribution.objects.create(
+        ceremony=notice.ceremony,
+        family=contact.family,
+        contributor="Private name",
+        amount=0,
+        items=[{"name": "Rice", "unit": "kg", "quantity": "1.000"}],
+        recorded_by=user,
+    )
+    link = FamilyAccess.objects.create(
+        family=contact.family, member=other_user, granted_by=user
+    )
+    FamilyProposal.objects.create(
+        access=link,
+        contribution=payment,
+        expected_revision=0,
+        contributor="Private name",
+        amount=1,
+        reason="Private reason",
+    )
+    outside = person(7, "main")
+    Contribution.objects.create(
+        ceremony=notice.ceremony,
+        family=outside.family,
+        contributor="Outside",
+        amount=55,
+        recorded_by=user,
+    )
+    SagunNotice.objects.create(
+        pk=uuid4(),
+        host=notice.host,
+        recipient="Draft",
+        kind="other",
+        submission_id=uuid4(),
+        updated_by=user,
+    )
+    other = Community.objects.create(slug="other", code_prefix="OT", name="Other")
+    Family.objects.create(community=other, code="OT001", representative="Other")
+    path = "/api/v1/communities/ghale/dashboard/"
+    response = api_client.get(path)
+    assert response.status_code == 200 and "no-store" in response["Cache-Control"]
+    data = response.json()
+    assert data["registered"] == 7 and data["active"] == 5
+    assert data["roles"] == {"main": 3, "cheli": 1, "bhanji": 1}
+    assert data["areas"] == {"ghormu": 1, "unknown": 4}
+    assert len(data["drafts"]) == 1 and data["drafts"][0]["date"] is None
+    (event,) = data["events"]
+    assert event["invitations"] == {"manual": 2, "sent": 1}
+    assert (
+        event["contributed"]
+        == event["outside"]
+        == event["expected"]
+        == event["present"]
+        == event["corrections"]
+        == 1
+    )
+    assert (
+        "Private" not in response.content.decode()
+        and contact.email not in response.content.decode()
+    )
+    assert api_client.get(tree).json()["dashboard"]["events"] == data["events"]
+    api_client.force_authenticate(other_user)
+    assert api_client.get(path).status_code == 404

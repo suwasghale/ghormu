@@ -19,6 +19,7 @@ from .api import (
 )
 from .branches import BranchRecord, allocate
 from .contacts import ContactRecord, ResidenceRecord
+from .dashboard import DashboardSnapshot, overview
 from .models import (
     AncestralBranch,
     Ceremony,
@@ -121,6 +122,7 @@ class GrantRecord(serializers.ModelSerializer):
 
 
 class TreeSnapshot(serializers.Serializer):
+    dashboard = DashboardSnapshot()
     sagun = SagunRecord(many=True)
     contacts = ContactRecord(many=True)
     residences = ResidenceRecord(many=True)
@@ -212,6 +214,7 @@ class FamilyTree(AssignedCommunityMixin, generics.GenericAPIView):
     @extend_schema(responses=TreeSnapshot)
     def get(self, request, slug):
         snapshot = {
+            "dashboard": overview(self.community),
             "owner": request.user.pk,
             "community": slug,
             "as_of": timezone.now(),

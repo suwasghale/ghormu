@@ -20,6 +20,19 @@ def starts(notice):
     return datetime.combine(notice.date, notice.starts_at, tzinfo=NEPAL)
 
 
+def active_households(community):
+    homes = {}
+    profiles = FamilyPerson.objects.filter(
+        family__community_id=community, participation="independent", role__in=WAVES
+    )
+    for family, role in profiles.order_by("family_id", "pk").values_list(
+        "family_id", "role"
+    ):
+        if family not in homes or WAVES[role] < WAVES[homes[family]]:
+            homes[family] = role
+    return homes
+
+
 def schedule_invitations(notice):
     """Called inside the confirmation transaction. Never send from the request."""
     now = timezone.now()
@@ -27,12 +40,11 @@ def schedule_invitations(notice):
     if remaining <= timedelta():
         return
     community = notice.host.community_id
-    profiles = FamilyPerson.objects.filter(
-        family__community_id=community, participation="independent", role__in=WAVES
-    ).exclude(family=notice.host)
-    households = {}
-    for family, role in profiles.values_list("family_id", "role"):
-        households[family] = min(households.get(family, 3), WAVES[role])
+    households = {
+        family: WAVES[role]
+        for family, role in active_households(community).items()
+        if family != notice.host_id
+    }
     emails = set(
         HouseholdContact.objects.filter(family__community_id=community, channel="email")
         .exclude(email="")

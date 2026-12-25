@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from "@testing-library/react"
+import { fireEvent, render, screen, within } from "@testing-library/react"
 import { expect, it, vi } from "vitest"
 import Portal from "./register"
 import { apiClient } from "@/lib/api/client"
@@ -177,6 +177,43 @@ it("links a verified member, approves a request and revokes household access", a
     expect(post).toHaveBeenCalledWith(base + "/accounts/8/revoke", {})
     await vi.waitFor(() => expect(screen.queryByText("Revoke access")).toBeNull())
   } finally {
+    vi.restoreAllMocks()
+  }
+})
+
+it("shows synced household progress and opens the BS calendar and correction queue", async () => {
+  const base = "communities/ghale"
+  const sources: Record<string, unknown> = {
+    communities: [{ slug: "ghale", name: "Ghale" }],
+    [base + "/accounts"]: { accounts: [], requests: [] },
+    [base + "/families"]: [],
+    [base + "/ceremonies"]: [],
+    [base + "/dashboard"]: {
+      as_of: "2026-04-14T00:00:00Z", active: 3, registered: 4, roles: { main: 3 }, areas: { unknown: 3 },
+      drafts: [{ recipient: "Draft", host: "House A", date: null }],
+      events: [{ id: 3, host: "House B", recipient: "Child", date: "2026-04-14", closed: true,
+        acknowledged: false, invitations: { sent: 1, manual: 1 }, expected: 1, present: 1, absent: 0,
+        contributed: 1, outside: 1, corrections: 1 }],
+    },
+  }
+  vi.spyOn(apiClient, "get").mockImplementation(async path => structuredClone(sources[path]))
+  const key = "ghormu.ceremony-recorder.v1"
+  localStorage.setItem(key, JSON.stringify({ pendingFor: base + "/ceremonies/3/contributions" }))
+  try {
+    render(<Portal english />)
+    expect(await screen.findByText(/Unsynced recorder/)).toBeInTheDocument()
+    fireEvent.click(await screen.findByText("Ceremony calendar"))
+    const month = screen.getByLabelText("Calendar month") as HTMLSelectElement
+    const baisakh = Array.from(month.options).find(o => o.text.endsWith("२०८३") && o.text.startsWith("वैशाख"))
+    fireEvent.change(month, { target: { value: baisakh!.value } })
+    expect(screen.getByRole("button", { name: /१ वैशाख २०८३ .*Child/ })).toBeInTheDocument()
+    const calendar = within(month.closest("details")!)
+    expect(calendar.getByRole("progressbar")).toHaveAttribute("max", "2")
+    expect(calendar.getByRole("progressbar")).toHaveAttribute("value", "1")
+    fireEvent.click(screen.getByRole("button", { name: /Correction requests.*1/ }))
+    expect(document.getElementById("family-accounts")).toHaveAttribute("open")
+  } finally {
+    localStorage.removeItem(key)
     vi.restoreAllMocks()
   }
 })

@@ -6,6 +6,7 @@ from . import (
     audit,
     branches,
     contacts,
+    dashboard,
     genealogy,
     households,
     invitations,
@@ -16,6 +17,7 @@ from . import (
 )
 
 urlpatterns = [
+    path("<slug:slug>/dashboard/", dashboard.Dashboard.as_view()),
     path(
         "my/households/<int:link>/settlements/<int:event>/acknowledge/",
         households.Acknowledge.as_view(),

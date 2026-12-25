@@ -1,9 +1,9 @@
 import { lengths } from "./bs-months.js"
 
-const months = "वैशाख जेठ असार साउन भदौ असोज कात्तिक मंसिर पुस माघ फागुन चैत".split(" ")
+export const months = "वैशाख जेठ असार साउन भदौ असोज कात्तिक मंसिर पुस माघ फागुन चैत".split(" ")
 const digits = n => String(n).replace(/\d/g, d => "०१२३४५६७८९"[d])
 const dayMs = 86400000
-const starts = {}
+export const starts = {}
 // BS 2000-01-01. Work in UTC whole days to avoid browser timezone offsets.
 let next = Date.UTC(1943, 3, 14)
 for (const [year, sizes] of Object.entries(lengths)) {

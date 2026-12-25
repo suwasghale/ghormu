@@ -1,3 +1,4 @@
+import { renderDashboard } from "./dashboard.js"
 import { attendance, recordKey, currentRecord } from "./attendance.js"
 import { sagunRegister } from "./sagun.js"
 import { contactRegister } from "./contacts.js"
@@ -770,6 +771,33 @@ function render() {
     location.reload()
   }).disabled=!!queuedCount || !!data.queue.length || !!data.pending
   add(overview,"small",t("अन्तिम अद्यावधिक","Last refresh")+" · "+when(data.as_of)+" · "+waiting+" "+(queuedCount+data.queue.length+Number(!!data.pending)))
+  if(data.dashboard){
+    const panel=add(overview,"details")
+    panel.id="dashboard"
+    panel.open=location.hash==="#dashboard"
+    add(panel,"summary",t("समुदायको सारांश","Community overview"))
+    let recorderPending=false
+    try {
+      recorderPending=JSON.parse(localStorage.getItem("ghormu.ceremony-recorder.v1"))?.pendingFor?.startsWith(base+"/ceremonies/")
+    } catch { /* Device storage unavailable */ }
+    if(queuedCount || data.pending || data.queue.length || recorderPending)
+      add(panel,"p",t("सिङ्क हुन बाँकी परिवर्तन यहाँ समावेश छैनन्।","Unsynced changes are excluded from this overview."))
+    function jump(id,event){
+      const box=el(id)
+      if(!box) return
+      if(event && dirty) return status(t("पहिले फारम सेभ गर्नुहोस्।","Save the open form first."))
+      box.open=true
+      const picker=box.querySelector("select")
+      if(event && picker){
+        picker.value=String(event)
+        picker.dispatchEvent(new Event("change"))
+      }
+      box.scrollIntoView()
+    }
+    renderDashboard(add(panel,"div","","gh-dashboard"),data.dashboard,t,{
+      notices:()=>jump("sagun"),attendance:event=>jump("attendance",event)
+    })
+  }
   if (data.pending) {
     add(overview,"p",[data.pending.summary,data.pending.request.reason].filter(Boolean).join(" · "))
     button(overview,t("स्थानीय अनुरोध हटाउनुहोस्","Discard pending household change"),async()=>{
