@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tan
 import { FamilyAccounts } from "./accounts"
 import { AuditLog, CorrectionForm } from "./audit"
 import { ItemFields, type Item } from "./items"
+import { earlierExchanges, referenceLines } from "@/public/recorder/exchange.js"
 import { exportLedger, receipt, itemTotals, itemText, printRegister } from "@/public/recorder/exports.js"
 import { apiClient, ApiError } from "@/lib/api/client"
 
@@ -87,11 +88,30 @@ function Field({ label, name, type = "text", example }: { label: string; name: s
     step={type === "number" ? "0.01" : undefined} /></label>
 }
 
-function FamilyField({ families, name, label, optional }: { families: Family[]; name: string; label: string; optional?: boolean }) {
-  return <label>{label}<select className={input} name={name} defaultValue="" required={!optional}>
+function FamilyField({ families, name, label, optional, onSelect }: { families: Family[]; name: string; label: string; optional?: boolean; onSelect?: (id: number) => void }) {
+  return <label>{label}<select className={input} name={name} defaultValue="" required={!optional} onChange={e => onSelect?.(Number(e.target.value))}>
     <option value="">—</option>
     {families.map(f => <option key={f.id} value={f.id}>{f.code} · {f.representative}</option>)}
   </select></label>
+}
+
+function GivingHousehold({ families, ceremony, group, t }: { families: Family[]; ceremony: Ceremony; group: string; t: Translate }) {
+  const [selected, select] = useState(0)
+  const family = families.find(f => f.id === selected)
+  const path = "communities/" + group + "/history"
+  const history = useQuery({
+    queryKey: [path], enabled: !!family, retry: false,
+    queryFn: () => apiClient.get<{ ceremonies: Ceremony[]; contributions: (Entry & { ceremony: number })[] }>(path, { cache: "no-store" }),
+  })
+  return <>
+    <FamilyField families={families} name="family" label={t("योगदान दिने परिवार", "Contributing family")} onSelect={select} />
+    {family && <aside className="border-l-2 pl-3 text-sm" aria-live="polite">
+      <strong>{family.representative} · {t("आयोजकसँगको अघिल्लो लेनदेन","Previous exchanges with host")}</strong>
+      {history.data ? referenceLines(t, kindNames(t), earlierExchanges(history.data.ceremonies, history.data.contributions,
+        selected, ceremony.host, ceremony.date)).map(line => <p key={line}>{line}</p>) :
+        <p>{history.isError ? t("विवरण उपलब्ध छैन।","History unavailable.") : t("लोड हुँदैछ","Loading history…")}</p>}
+    </aside>}
+  </>
 }
 
 function LoadState({ failed, t }: { failed: boolean; t: Translate }) {
@@ -141,7 +161,7 @@ function Ledger({ ceremony, events, families, t }: { ceremony: Ceremony; events:
     <h3 className={heading}>{ceremony.recipient} · {kindNames(t)[ceremony.kind]}</h3>
     <p>{ceremony.day ?? ceremony.date} · {families.find(f => f.id === ceremony.host)?.code}</p>
     {ceremony.gift_cost === null && remaining.length > 0 && <WriteForm path={base + "/contributions"} title={t("योगदान दर्ता गर्नुहोस्", "Record contribution")} t={t}>
-      <FamilyField families={remaining} name="family" label={t("योगदान दिने परिवार", "Contributing family")} />
+      <GivingHousehold families={remaining} ceremony={ceremony} group={group} t={t} />
       <Field label={t("योगदान बुझाउने व्यक्ति", "Contributor name")} name="contributor" />
       <label>{t("नगद (रु.)", "Cash received (NPR)")}<input className={input} type="number" name="amount" min="0" max="9999999999.99" step="0.01" placeholder="0.00" /></label>
       <ItemFields t={t} />

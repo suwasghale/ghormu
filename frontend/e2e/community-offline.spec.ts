@@ -5,7 +5,7 @@ import path from "node:path"
 import type { AddressInfo } from "node:net"
 
 function isAsset(url: string) {
-  return /^\/recorder\/(tree\.html|tree\.js|contacts\.js|sagun\.js|attendance\.js|bs-months\.js|welfare\.html|welfare\.js|treasury\.html|treasury\.js|meetings\.html|meetings\.js|issues\.js|issues\.html|family\.html|family\.js|family\.webmanifest|device\.js|index\.html|worker\.js|recorder\.js|history\.js|corrections\.js|exports\.js|workbook\.js|manifest\.webmanifest)$/.test(url) ||
+  return /^\/recorder\/(tree\.html|tree\.js|contacts\.js|sagun\.js|attendance\.js|bs-months\.js|welfare\.html|welfare\.js|treasury\.html|treasury\.js|meetings\.html|meetings\.js|issues\.js|issues\.html|family\.html|family\.js|family\.webmanifest|device\.js|index\.html|worker\.js|recorder\.js|history\.js|exchange\.js|corrections\.js|exports\.js|workbook\.js|manifest\.webmanifest)$/.test(url) ||
     /^\/icons\/web-app-manifest-(192x192|512x512)\.png$/.test(url)
 }
 
@@ -154,7 +154,7 @@ test("family history survives offline restart and reconciles local entries once"
     if (url.endsWith("/auth/me")) return json({ data: { id: owner } })
     if (url.endsWith("/history")) return json({
       owner, community: "ghale", families, ceremonies, as_of: new Date().toISOString(),
-      contributions: [{ ceremony: 3, family: 1, contributor: "Prior giver", amount: "500.50" },
+      contributions: [{ ceremony: 3, family: 1, contributor: "Prior giver", amount: "500.50", items:[{name:"Rice",quantity:"2.500",unit:"kg"}] },
         ...received.map(r => ({ ...r, ceremony: 4 }))],
     })
     if (url.endsWith("/ceremonies")) return json(ceremonies)
@@ -215,6 +215,9 @@ test("family history survives offline restart and reconciles local entries once"
     await page.locator("#chooseEvent").selectOption("4")
     await page.locator("#chooseButton").click()
     await page.locator("#family").selectOption("2")
+    await expect(page.locator("#previous")).toContainText("Last received")
+    await expect(page.locator("#previous")).toContainText("Rice × 2.5 kg")
+    await expect(page.locator("#amount")).toHaveValue("")
     await page.locator("#name").fill("Offline giver")
     await page.locator("#amount").fill("100.01")
     await page.locator("#save").click()
@@ -233,6 +236,15 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(page.locator("#status")).toContainText("Sync complete")
     await expect(report).toContainText("Given · NPR 100.01")
     await expect(report).not.toContainText("Pending sync")
+    await page.locator("#other").selectOption("1")
+    await expect(report).toContainText("Received before costs (1) · NPR 500.50 · Rice × 2.5 kg")
+    await page.locator("#year").selectOption("bs-2082")
+    await expect(report).not.toContainText("Offline giver")
+    await page.locator("#year").selectOption("")
+    await page.locator("#kind").selectOption("marriage")
+    await expect(report).not.toContainText("Prior giver")
+    await page.locator("#kind").selectOption("")
+    await page.locator("#other").selectOption("")
     await exportFile("#excelCeremony", "ceremony.xlsx")
     await page.evaluate(() => { window.print = () => {} })
     await page.locator("#pdfCeremony").click()
@@ -271,7 +283,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v21")
+      const cache = await caches.open("ceremony-recorder-shell-v22")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")
@@ -392,7 +404,7 @@ test("household history stays private offline and refreshes access on reconnect"
     if (url.endsWith("/auth/me")) return json({ data: { id: owner } })
     if (url.endsWith("/my/households")) return json({ owner, as_of: new Date().toISOString(),
       households: revoked ? [] : [{ id: 3, community: "ghale", family, entries, requests, settlements:[settlement],
-        invitations:[{id:55,notice:owner,host:peer,kind:"marriage",recipient:"Guest",venue:"Hall",starts_at:"10:30",day:"२ माघ २०८३",reply:response}], assistance: [
+        invitations:[{id:55,notice:owner,host:peer,kind:"marriage",recipient:"Guest",venue:"Hall",date:"2027-01-16",starts_at:"10:30",day:"२ माघ २०८३",reply:response}], assistance: [
         { date:"2026-11-08", amount:"123.45", reference:"AID-CONFIRMED", reversed_on:null },
         { date:"2026-11-10", amount:"50.00", reference:"AID-REVERSED", reversed_on:"2026-11-12" },
       ] }] })
@@ -456,6 +468,21 @@ test("household history stays private offline and refreshes access on reconnect"
     await expect(page.locator("#gh-receipt")).toContainText("ghale-11-5")
     await page.keyboard.press("Escape")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
+    await page.locator("#peer").selectOption("7")
+    await page.locator("#event").selectOption("11")
+    await page.locator("#year").selectOption("bs-2083")
+    await page.evaluate(()=>{window.print=()=>{}})
+    await page.locator("#printStatement").click()
+    await page.emulateMedia({media:"print"})
+    const sheet=page.locator("#exchangePrint")
+    await expect(sheet).toContainText("135.75")
+    await expect(sheet).not.toContainText("200.50")
+    await expect(sheet).not.toContainText("Recounted cash")
+    await page.evaluate(()=>window.dispatchEvent(new Event("afterprint")))
+    await page.emulateMedia({media:"screen"})
+    await page.locator("#peer").selectOption("")
+    await page.locator("#event").selectOption("")
+    await page.locator("#year").selectOption("")
     await page.locator("#settlementLabel").click()
     await expect(page.locator("#settlements")).toContainText("190.50")
     await page.getByLabel("Receiver name").fill("Host representative")
@@ -463,6 +490,9 @@ test("household history stays private offline and refreshes access on reconnect"
     await page.getByRole("button",{name:"Confirm receipt"}).click()
     await expect(page.locator("#settlements")).toContainText("Pending sync")
     await page.locator("#inviteLabel").click()
+    await page.getByText("Previous exchanges with host").click()
+    await expect(page.locator("#invites")).toContainText("Last received")
+    await expect(page.locator("#invites")).toContainText("200.50")
     await page.getByLabel("Invitation reply").selectOption("attending")
     await page.getByLabel("Expected representative").fill("Delegate")
     await page.getByText("Save reply").click()

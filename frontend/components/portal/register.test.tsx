@@ -4,6 +4,46 @@ import { expect, it, vi } from "vitest"
 import Portal from "./register"
 import { apiClient } from "@/lib/api/client"
 import { printRegister } from "@/public/recorder/exports.js"
+import { inYear } from "@/public/recorder/exchange.js"
+
+it("switches BS years on Baisakh 1 while keeping the AD year selectable", () => {
+  expect(inYear("2026-04-13", "bs-2082")).toBe(true)
+  expect(inYear("2026-04-14", "bs-2082")).toBe(false)
+  expect(inYear("2026-04-14", "bs-2083")).toBe(true)
+  expect(inYear("2026-04-14", "2026")).toBe(true)
+})
+
+it("compares only earlier exchanges between the selected household and host without setting a price", async () => {
+  const base = "communities/ghale"
+  const current = { id: 3, host: 1, date: "2026-09-02", kind: "marriage", recipient: "New", gift_cost: null }
+  const sources: Record<string, unknown> = {
+    communities: [{ slug: "ghale", name: "Ghale" }],
+    [base + "/accounts"]: { accounts: [], requests: [] },
+    [base + "/families"]: [1, 2, 3].map(id => ({ id, code: "GH0"+id, representative: "House "+id })),
+    [base + "/ceremonies"]: [current],
+    [base + "/ceremonies/3/contributions"]: [],
+    [base + "/history"]: {
+      ceremonies: [current, { ...current, id: 1, date: "2025-05-02", host: 2 }, { ...current, id: 2, date: "2025-09-04" }],
+      contributions: [
+        { ceremony: 1, family: 1, amount: "100.50" },
+        { ceremony: 2, family: 2, amount: "0", items: [{ name: "Rice", unit: "kg", quantity: "2.000" }] },
+        { ceremony: 3, family: 2, amount: "999.00" },
+        { ceremony: 1, family: 3, amount: "777.00" },
+      ],
+    },
+  }
+  vi.spyOn(apiClient, "get").mockImplementation(async path => structuredClone(sources[path]))
+  try {
+    render(<Portal english />)
+    fireEvent.change(await screen.findByLabelText("Contributing family"), { target: { value: "2" } })
+    expect(await screen.findByText(/Last received/)).toHaveTextContent("100.50")
+    expect(screen.getByText(/Last given/)).toHaveTextContent("Rice × 2 kg")
+    expect(screen.queryByText(/999.00|777.00/)).toBeNull()
+    expect(screen.getByLabelText("Cash received (NPR)")).toHaveValue(null)
+  } finally {
+    vi.restoreAllMocks()
+  }
+})
 
 it("prints a Nepali settlement with exact goods totals separate from cash", () => {
   const print = vi.spyOn(window, "print").mockImplementation(() => {})

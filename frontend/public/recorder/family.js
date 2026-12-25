@@ -1,3 +1,5 @@
+import { earlierExchanges, eventChoices, inYear, printStatement, referenceLines, yearOptions } from "./exchange.js"
+import { display } from "./sagun.js"
 import { archive } from "./history.js"
 import { derive, session } from "./device.js"
 import { paise, receipt, itemText, itemTotals } from "./exports.js"
@@ -24,7 +26,8 @@ const labels = {
   sync: t("अद्यावधिक गर्नुहोस्", "Refresh"), lock: t("बन्द गर्नुहोस्", "Lock"),
   houseLabel: t("मेरो परिवार", "My household"), findLabel: t("परिवार, कोड वा व्यक्ति", "Family, code or person"),
   peerLabel: t("अर्को परिवार", "Other household"),
-  yearLabel: t("वर्ष (ई.सं.)", "Year (AD)"), kindLabel: t("समारोह", "Ceremony"),
+  eventLabel:t("समारोह छान्नुहोस्","Specific ceremony"), printStatement:t("पारिवारिक विवरण छाप्नुहोस्","Print family statement"),
+  yearLabel: t("वर्ष", "Year"), kindLabel: t("समारोह", "Ceremony"),
   givenLabel: t("दिएको जम्मा", "Total given"), receivedLabel: t("पाएको जम्मा", "Total received"),
   saveLabel: t("अफलाइन हेर्न राख्नुहोस्", "Save for offline use"),
   newLabel: t("नयाँ गोप्य वाक्यांश (कम्तीमा १० अक्षर)", "New passphrase (at least 10 characters)"),
@@ -248,6 +251,14 @@ function invitations(account) {
     const title=i.recipient+" · "+kinds[i.kind]+" · "+i.day
     add(row,"strong",title)
     add(row,"p",[name(i.host),i.venue,i.starts_at.slice(0,5)+" NPT"].join(" · "))
+    if(i.date) {
+      const history=add(row,"details","")
+      add(history,"summary",t("आयोजकसँगको अघिल्लो लेनदेन","Previous exchanges with host"))
+      const events=account.entries.map(r=>({...r.ceremony,host:r.ceremony.host.id}))
+      const entries=account.entries.map(r=>({...r,ceremony:r.ceremony.id,family:r.family.id}))
+      const earlier=earlierExchanges(events,entries,account.family.id,i.host.id,i.date)
+      for(const line of referenceLines(t,kinds,earlier)) add(history,"p",line)
+    }
     if(i.reply) add(row,"p",[t("जवाफ","Reply"),options[i.reply.answer],i.reply.representative].filter(Boolean).join(" · "))
     if(local.some(q=>q.invitation===i.id)) continue
     const form=add(row,"form","")
@@ -293,6 +304,7 @@ function render() {
   const kind = el("kind").value
   const list = el("entries")
   list.replaceChildren()
+  const rows=[]
   let given = 0n, received = 0n
   for (const row of account.entries) {
     const c = row.ceremony
@@ -300,11 +312,14 @@ function render() {
     const peer = sent ? c.host : row.family
     if (el("peer").value && String(peer.id) !== el("peer").value) continue
     const text = [name(peer), c.recipient, row.contributor].join(" ").toLowerCase()
-    if (!text.includes(query) || !c.date.startsWith(year) || (kind && kind !== c.kind)) continue
+    if (!text.includes(query) || !inYear(c.date,year) || (kind && kind !== c.kind)) continue
+    if (el("event").value && String(c.id)!==el("event").value) continue
+    if(row.family.id===c.host.id) continue
+    rows.push({...row,peer:name(peer),event:c,sent})
     if (sent) given += paise(row.amount)
     else received += paise(row.amount)
     const article = add(list, "article", "")
-    add(article, "strong", c.date + " · " + kinds[c.kind] + " · " + c.recipient)
+    add(article, "strong", display(c.date) + " · " + kinds[c.kind] + " · " + c.recipient)
     add(article, "h2", (sent ? t("दिएको", "Given") : t("पाएको", "Received")) + " · " + money(paise(row.amount)))
     if(row.items?.length) add(article,"p",itemText(row.items))
     add(article, "p", name(peer) + " · " + row.contributor)
@@ -313,6 +328,18 @@ function render() {
     proposal(article, account, row)
   }
   if (!list.children.length) add(list, "p", t("कुनै विवरण भेटिएन।", "No matching contributions."))
+  const summary=el("goodsSummary")
+  summary.replaceChildren()
+  for(const sent of [true,false]) {
+    const items=itemTotals(rows.filter(r=>r.sent===sent))
+    if(items.length) add(summary,"p",(sent?t("दिएको जिन्सी","Goods given"):t("पाएको जिन्सी","Goods received"))+" · "+itemText(items))
+  }
+  const statement=el("printStatement")
+  statement.hidden=!rows.length
+  statement.onclick=()=>{
+    const selected=["peer","year","kind","event"].map(key=>el(key).selectedOptions[0].text)
+    printStatement(t,account.community+" · "+name(account.family),[...selected,query].filter(Boolean).join(" · "),el("stamp").textContent,rows,kinds)
+  }
   el("given").textContent = money(given)
   el("received").textContent = money(received)
 }
@@ -324,8 +351,9 @@ function filters() {
     peers.set(peer.id, name(peer))
   }
   options("peer", [["", t("सबै परिवार", "All households")], ...[...peers].sort((a,b) => a[1].localeCompare(b[1]))])
-  const years = [...new Set(household().entries.map(r => r.ceremony.date.slice(0,4)))]
-  options("year", [["", t("सबै वर्ष", "All years")], ...years.map(y => [y,y])])
+  const events=account.entries.map(r=>r.ceremony)
+  options("year", [["", t("सबै वर्ष", "All years")], ...yearOptions(events)])
+  options("event",[["",t("सबै समारोह","All ceremonies")],...eventChoices(events,kinds)])
   options("kind", [["", t("सबै समारोह", "All ceremonies")], ...Object.entries(kinds)])
   render()
 }
@@ -336,6 +364,10 @@ function show() {
   el("unlock").hidden = !salt
   if (el("desk").hidden) {
     el("entries").replaceChildren()
+    el("event").replaceChildren()
+    el("goodsSummary").replaceChildren()
+    el("printStatement").onclick=null
+    document.getElementById("exchangePrint")?.remove()
     el("requests").replaceChildren()
     el("assistance").replaceChildren()
     el("invites").replaceChildren()
@@ -460,10 +492,10 @@ async function run(task) {
   }
 }
 el("house").onchange = () => {
-  for (const id of ["find","peer","year","kind"]) el(id).value = ""
+  for (const id of ["find","peer","year","kind","event"]) el(id).value = ""
   filters()
 }
-el("find").oninput = el("peer").onchange = el("year").onchange = el("kind").onchange = render
+el("find").oninput = el("peer").onchange = el("year").onchange = el("kind").onchange = el("event").onchange = render
 el("view").onclick = el("sync").onclick = () => run(refresh)
 el("unlock").onsubmit = event => {
   event.preventDefault()

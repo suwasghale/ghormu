@@ -1,3 +1,4 @@
+import { earlierExchanges, referenceLines } from "./exchange.js"
 import { derive, session } from "./device.js"
 import { appendItem, readItems, hasOutstanding, needsUpload, renderCorrections, uploadCorrections } from "./corrections.js"
 import { exportLedger, itemText, printRegister, receipt } from "./exports.js"
@@ -163,6 +164,30 @@ function render() {
   const select = byId("family")
   const available = pack.families.filter(f => f.id!==ceremony?.host && !used.has(f.id))
   const search = byId("familySearch")
+  function reference(){
+    const aside=byId("previous")
+    aside.replaceChildren()
+    const family=Number(select.value)
+    aside.hidden=!family || !ceremony?.host
+    if(aside.hidden) return
+    if(!snapshot) {
+      aside.textContent=t("अघिल्लो योगदान हेर्न अनलाइन हुँदा पारिवारिक विवरण सेभ गर्नुहोस्।","Use Save family history offline while connected to see earlier exchanges.")
+      return
+    }
+    const familiesById=new Map(pack.families.map(f=>[f.id,f]))
+    const names=id=>familiesById.get(id)?.representative??"#"+id
+    const kinds={marriage:t("विवाह","Marriage"),chhewar:t("छेवर","Chhewar"),gufa_basne:t("गुफा बस्ने","Gufa Basne"),other:t("अन्य","Other")}
+    const rows=earlierExchanges(snapshot.ceremonies,snapshot.contributions,family,ceremony.host,ceremony.date)
+    const title=document.createElement("strong")
+    title.textContent=names(family)+t(" को हिसाब · "," · Previous exchanges with ")+names(ceremony.host)
+    aside.append(title)
+    for(const line of referenceLines(t,kinds,rows)){
+      const p=document.createElement("p")
+      p.textContent=line
+      aside.append(p)
+    }
+  }
+  select.onchange=reference
   function filterFamilies() {
     const selected = select.value
     const q = search.value.trim().toLowerCase().replace(/[०-९]/g, n => String(n.charCodeAt(0) - 2406))
@@ -174,6 +199,7 @@ function render() {
       }
     }
     if ([...select.options].some(o => o.value === selected)) select.value = selected
+    reference()
   }
   search.oninput = filterFamilies
   filterFamilies()

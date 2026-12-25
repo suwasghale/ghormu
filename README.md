@@ -521,6 +521,24 @@ settlement can be acknowledged offline and synced after reconnecting.
 The server records the account and confirmation time. This is a household
 acknowledgement, not a cryptographic signature.
 
+## Family exchanges and statements (5.12)
+
+In the community register, open family contribution history, select the
+household whose perspective you want, then choose the other household.
+Filter by BS or AD year, ceremony type or a specific ceremony. Linked
+members have the same filters in their private household passbook.
+Print family statement uses only the matching synced entries. Keep any
+saved PDF private. Goods are grouped by item name and unit in each direction.
+Received cash is shown before collective expenses. Contributions are voluntary.
+
+Selecting a contributing family shows its earlier exchanges with the host.
+In the passbook, expand Previous exchanges with host under an invitation.
+The comparison uses strictly earlier calendar dates, since the order of
+ceremonies on the same day may be unknown. It never fills in the amount.
+For offline use, save the encrypted family history or household passbook
+on a private device while online. Refresh it before leaving coverage.
+The BS selector covers the recorder calendar range of 2000–2090 BS.
+
 ## Buses and jeeps
 
 Open /ne/explore/transport or /en/explore/transport. In Django admin, add one Transport service per departure and direction. Enter the other endpoint, boarding point, operating days and operator. Use Nepal time and the one-way fare per seat in NPR. Leave the time or fare blank if unconfirmed. Keep private numbers out of public text. Confirm permission again on each save to display a phone number.

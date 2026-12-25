@@ -11009,6 +11009,9 @@ components:
         starts_at:
           type: string
           format: time
+        date:
+          type: string
+          format: date
         day:
           type: string
           readOnly: true
@@ -11018,6 +11021,7 @@ components:
           nullable: true
           readOnly: true
       required:
+      - date
       - day
       - host
       - id

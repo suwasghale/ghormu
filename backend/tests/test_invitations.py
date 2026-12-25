@@ -282,6 +282,7 @@ def test_household_can_only_reply_for_own_invitation(
     assert reply().status_code == 200
     assert reply().status_code == 400
     snapshot = api_client.get(mine).json()["households"][0]["invitations"]
+    assert snapshot[0]["date"] == notice.date.isoformat()
     assert len(snapshot) == 1 and snapshot[0]["reply"]["representative"] == "Helper"
     assert "updated_by" not in snapshot[0]["reply"]
     assert reply(revision=1, answer="undecided", representative="").status_code == 200

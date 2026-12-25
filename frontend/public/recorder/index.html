@@ -33,8 +33,9 @@ main{max-width:48rem}input,select{min-width:0;width:100%;box-sizing:border-box}l
 <section id="desk" hidden>
 <form id="choose" hidden><label><span id="chooseLabel"></span><select id="chooseEvent" required></select></label><button id="chooseButton"></button></form><div id="ceremonyDesk"><h2 id="eventTitle"></h2><div id="handoverPriority"></div>
 <form id="record"><label><span id="familySearchLabel"></span><input id="familySearch" type="search" autocomplete="off"></label><label><span id="familyLabel"></span><select id="family" required></select></label>
+<aside id="previous" hidden></aside>
 <label><span id="nameLabel"></span><input id="name" required maxlength="120"></label>
-<label><span id="amountLabel"></span><input id="amount" required type="number" min="0.01" max="9999999999.99" step=".01"></label><button id="save"></button></form>
+<label><span id="amountLabel"></span><input id="amount" type="number" min="0" max="9999999999.99" step=".01"></label><div id="goods"></div><button id="addGoods" type="button"></button><button id="save"></button></form>
 <div id="ceremonyExports" hidden><p id="exportNote"></p><button type="button" id="excelCeremony"></button> <button type="button" id="pdfCeremony"></button><details><summary id="receiptLabel"></summary><div id="receipts"></div></details></div>
 <div id="corrections"></div>
 <h2 id="entriesTitle"></h2><ul id="entries"></ul></div>
@@ -47,9 +48,12 @@ main{max-width:48rem}input,select{min-width:0;width:100%;box-sizing:border-box}l
 <label><span id="findLabel"></span><input type="search" autocomplete="off" id="find"></label>
 <label><span id="houseLabel"></span><select id="house"></select></label>
 <label><span id="yearLabel"></span><select id="year"></select></label>
+<label><span id="kindLabel"></span><select id="kind"></select></label>
+<label><span id="eventLabel"></span><select id="event"></select></label>
 <label><span id="otherLabel"></span><select id="other"></select></label>
 </div>
 <div id="report"></div>
+<button type="button" id="printStatement" hidden></button>
 <button type="button" id="printHistory"></button> <button type="button" id="excelHistory" hidden></button>
 <div class="watermark" id="watermark"></div>
 </section>

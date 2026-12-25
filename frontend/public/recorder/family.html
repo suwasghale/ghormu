@@ -45,6 +45,7 @@ h2{font-size:1.2rem}small{display:block;color:#52635c}
 <div class="views" role="group">
 <button id="historyLabel" aria-pressed="true" aria-controls="history"></button>
 <button id="inviteLabel" aria-pressed="false" aria-controls="invites"></button>
+<button id="settlementLabel" aria-pressed="false" aria-controls="settlements"></button>
 <button id="aidLabel" aria-pressed="false" aria-controls="assistance"></button>
 <button id="requestsLabel" aria-pressed="false" aria-controls="requests"></button>
 </div>
@@ -53,12 +54,15 @@ h2{font-size:1.2rem}small{display:block;color:#52635c}
 <label><span id="peerLabel"></span><select id="peer"></select></label>
 <label><span id="findLabel"></span><input id="find" type="search"></label>
 <label><span id="yearLabel"></span><select id="year"></select></label>
+<label><span id="eventLabel"></span><select id="event"></select></label>
 <label><span id="kindLabel"></span><select id="kind"></select></label>
 </div>
 <dl><div><dt id="givenLabel"></dt><dd id="given"></dd></div><div><dt id="receivedLabel"></dt><dd id="received"></dd></div></dl>
+<div id="goodsSummary"></div><button type="button" id="printStatement" hidden></button>
 <div id="entries"></div>
 </div>
 <section id="invites" hidden></section>
+<section id="settlements" hidden></section>
 <section id="assistance" hidden></section>
 <section id="requests" hidden></section>
 <aside>

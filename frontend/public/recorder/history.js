@@ -1,4 +1,6 @@
-import { exportLedger, itemText, paise, receipt } from "./exports.js"
+import { eventChoices, exchangeSummary, inYear, printStatement, yearOptions } from "./exchange.js"
+import { display } from "./sagun.js"
+import { exportLedger, itemText, itemTotals, paise, receipt } from "./exports.js"
 
 // The encrypted archive lives outside the recorder's small, frequently written queue.
 export async function archive(operation, key, snapshot, slot = "history", salt) {
@@ -62,7 +64,11 @@ export function displayHistory(snapshot, pack, t) {
   el("asOf").textContent = t("पछिल्लो विवरण", "Snapshot") + " · " + new Date(snapshot.as_of).toLocaleString(locale, { timeZone: "Asia/Kathmandu" }) + " NPT"
   el("findLabel").textContent = t("कोड वा प्रतिनिधिको नाम खोज्नुहोस्", "Find by code, branch or member")
   el("houseLabel").textContent = t("परिवार", "Household")
-  el("yearLabel").textContent = t("वर्ष (ई.सं.)", "Year (AD)")
+  el("yearLabel").textContent=t("वर्ष","Year")
+  el("kindLabel").textContent=t("समारोहको प्रकार","Ceremony type")
+  el("eventLabel").textContent=t("समारोह","Specific ceremony")
+  const kind=el("kind"), event=el("event"), statement=el("printStatement")
+  statement.textContent=t("पारिवारिक विवरण छाप्नुहोस्","Print family statement")
   el("otherLabel").textContent = t("अर्को परिवार", "Other household")
   el("printHistory").textContent = t("छाप्नुहोस् वा PDF राख्नुहोस्", "Print or save PDF")
   el("printHistory").onclick = () => window.print()
@@ -73,10 +79,11 @@ export function displayHistory(snapshot, pack, t) {
     select.value = String(value)
     if (select.selectedIndex < 0) select.selectedIndex = 0
   }
-  const years = [...new Set(snapshot.ceremonies.map(c => c.date.slice(0, 4)))].sort().reverse()
-  options(year, years.map(y => [y, y]), t("सबै वर्ष", "All years"))
+  options(year,yearOptions(snapshot.ceremonies),t("सबै वर्ष","All years"))
+  options(kind,Object.entries(kinds),t("सबै प्रकार","All types"))
+  options(event,eventChoices(snapshot.ceremonies,kinds),t("सबै समारोह","All ceremonies"))
   const roster = snapshot.families.map(f => [f.id, name(f.id)])
-  options(other, roster, t("सबै परिवार", "All households"))
+
 
   // Merge receipts by ceremony and household, never by amount or person's name.
   const rows = new Map()
@@ -97,7 +104,12 @@ export function displayHistory(snapshot, pack, t) {
 
   function show() {
     report.replaceChildren()
-    const id = Number(house.value), peer = Number(other.value)
+    const id = Number(house.value)
+    options(other,roster.filter(([key])=>key!==id),t("सबै परिवार","All households"))
+    const peer=Number(other.value)
+    statement.hidden=true
+    statement.onclick=null
+    const exchanges=[]
     const family = families.get(id)
     el("printHistory").hidden = !family
     el("excelHistory").hidden = true
@@ -108,29 +120,31 @@ export function displayHistory(snapshot, pack, t) {
         t("इतिहास हेर्न परिवार छान्नुहोस्।", "Choose a household to see its history."))
       return
     }
-    const filter = [name(id), year.selectedOptions[0].text, peer ? name(peer) : ""].filter(Boolean).join(" · ")
+    const filter = [name(id), year.selectedOptions[0].text, kind.selectedOptions[0].text,event.selectedOptions[0].text, peer ? name(peer) : ""].filter(Boolean).join(" · ")
     add(report, "h3", filter)
     el("watermark").textContent = t("गोप्य", "CONFIDENTIAL") + " · " + snapshot.community + " · " + family.code
     if (family.parent) add(report, "p", t("मूल परिवार", "Parent household") + " · " + name(family.parent))
     const summary = add(report, "p", "", "sum")
+    const breakdown=add(report,"div","")
     let given = 0n, received = 0n, count = 0
-    for (const c of snapshot.ceremonies) {
-      if (year.value && !c.date.startsWith(year.value)) continue
+    for (const c of [...snapshot.ceremonies].sort((a,b)=>b.date.localeCompare(a.date))) {
+      if (!inYear(c.date,year.value) || (kind.value && c.kind!==kind.value) || (event.value && c.id!==Number(event.value))) continue
       const host = c.host === id
-      const matches = row => (host && (!peer || row.family === peer)) || (row.family === id && (!peer || c.host === peer))
+      const matches = row => (!peer || row.family!==c.host) && ((host && (!peer || row.family === peer)) || (row.family === id && (!peer || c.host === peer)))
       const all = byEvent.get(c.id) ?? []
       const entries = all.filter(matches)
       const waiting = c.id === active ? pack.entries.filter(e => e.state !== "synced" && matches(e)) : []
       if (!entries.length && !waiting.length && !(host && !peer)) continue
       records.push({ ceremony: c, rows: entries })
       const item = add(report, "article", "")
-      add(item, "strong", [c.date, kinds[c.kind], c.recipient].join(" · "))
+      add(item, "strong", [display(c.date), kinds[c.kind], c.recipient].join(" · "))
       add(item, "p", t("आयोजक", "Host") + " · " + name(c.host))
       for (const row of entries) {
         const value = paise(row.amount)
-        if (row.family === id) given += value
+        if (!host && row.family === id) given += value
         if (host) received += value
         count++
+        exchanges.push({...row,sent:!host,event:c,peer:name(host?row.family:c.host)})
         add(item, "p", [host ? t("प्राप्त", "Received") : t("दिएको", "Given"), name(row.family), row.contributor, money(value),itemText(row.items)].filter(Boolean).join(" · "))
         const button = add(item, "button", t("रसिद", "Receipt"))
         button.onclick = () => receipt(t, snapshot.community, c, row, snapshot.families)
@@ -150,6 +164,18 @@ export function displayHistory(snapshot, pack, t) {
       }
     }
     if (count) {
+      if(peer) {
+        summary.hidden=true
+        breakdown.className="sum"
+        for(const line of exchangeSummary(t,exchanges)) add(breakdown,"p",line)
+      } else {
+        for(const sent of [true,false]){
+          const items=itemTotals(exchanges.filter(r=>r.sent===sent))
+          if(items.length) add(breakdown,"p",(sent?t("दिएको जिन्सी","Goods given"):t("पाएको जिन्सी","Goods received"))+" · "+itemText(items))
+        }
+      }
+      statement.hidden=false
+      statement.onclick=()=>printStatement(t,name(id),filter,el("asOf").textContent,exchanges,kinds)
       const excel = el("excelHistory")
       excel.hidden = false
       excel.textContent = t("एक्सेलमा राख्नुहोस् (सिङ्क भएको मात्र)", "Download Excel (synced only)")
@@ -171,6 +197,6 @@ export function displayHistory(snapshot, pack, t) {
     show()
   }
   find.oninput = search
-  house.onchange = year.onchange = other.onchange = show
+  house.onchange = year.onchange = other.onchange = kind.onchange = event.onchange = show
   search()
 }

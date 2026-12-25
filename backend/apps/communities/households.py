@@ -109,6 +109,7 @@ class MemberInvitation(serializers.Serializer):
     kind = serializers.CharField(source="notice.kind")
     venue = serializers.CharField(source="notice.venue")
     starts_at = serializers.TimeField(source="notice.starts_at")
+    date = serializers.DateField(source="notice.date")
     day = serializers.SerializerMethodField()
     reply = serializers.SerializerMethodField()
 

@@ -13,7 +13,7 @@ for (const [year, sizes] of Object.entries(lengths)) {
     return start
   })
 }
-function parts(iso) {
+export function parts(iso) {
   const stamp = Date.parse(iso)
   const year = Object.keys(starts).findLast(y => starts[y][0] <= stamp)
   if (!year || stamp >= next) return null
