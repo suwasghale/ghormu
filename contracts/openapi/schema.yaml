@@ -2673,6 +2673,52 @@ paths:
               schema:
                 $ref: '#/components/schemas/Registration'
           description: ''
+  /api/v1/communities/{slug}/tree/import/:
+    post:
+      operationId: communities_tree_import_create
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HouseholdBatchRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/HouseholdBatchRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/HouseholdBatchRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Registration'
+          description: ''
   /api/v1/communities/{slug}/tree/kinship/:
     post:
       operationId: communities_tree_kinship_create
@@ -10504,6 +10550,89 @@ components:
       - revision
       - roster
       - submission_id
+    AreaEnum:
+      enum:
+      - ghormu
+      - bramrang
+      - arukharka
+      - other
+      type: string
+      description: |-
+        * `ghormu` - ghormu
+        * `bramrang` - bramrang
+        * `arukharka` - arukharka
+        * `other` - other
+    HouseholdBatchRequest:
+      type: object
+      properties:
+        owner:
+          type: string
+          format: uuid
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImportRowRequest'
+      required:
+      - owner
+      - rows
+    ImportRowRequest:
+      type: object
+      properties:
+        registration_id:
+          type: string
+          format: uuid
+        ref:
+          type: string
+          minLength: 1
+          pattern: ^[a-zA-Z0-9_-]{1,32}$
+        branch:
+          type: integer
+          minimum: 1
+        representative:
+          type: string
+          minLength: 1
+          maxLength: 120
+        role:
+          $ref: '#/components/schemas/ImportRowRoleEnum'
+        parent:
+          type: string
+          maxLength: 32
+        married:
+          type: boolean
+        separated:
+          type: boolean
+        area:
+          $ref: '#/components/schemas/AreaEnum'
+        place:
+          type: string
+          maxLength: 100
+      required:
+      - area
+      - branch
+      - married
+      - parent
+      - place
+      - ref
+      - registration_id
+      - representative
+      - role
+      - separated
+    ImportRowRoleEnum:
+      enum:
+      - main
+      - cheli
+      - bhanja
+      - bhanji
+      - son
+      - daughter
+      type: string
+      description: |-
+        * `main` - main
+        * `cheli` - cheli
+        * `bhanja` - bhanja
+        * `bhanji` - bhanji
+        * `son` - son
+        * `daughter` - daughter
     HouseholdChangeRecord:
       type: object
       properties:

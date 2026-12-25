@@ -5,7 +5,7 @@ import path from "node:path"
 import type { AddressInfo } from "node:net"
 
 function isAsset(url: string) {
-  return /^\/recorder\/(tree\.html|tree\.js|dashboard\.js|dashboard\.css|contacts\.js|sagun\.js|attendance\.js|bs-months\.js|welfare\.html|welfare\.js|treasury\.html|treasury\.js|meetings\.html|meetings\.js|issues\.js|issues\.html|family\.html|family\.js|family\.webmanifest|device\.js|index\.html|worker\.js|recorder\.js|history\.js|exchange\.js|corrections\.js|exports\.js|workbook\.js|manifest\.webmanifest)$/.test(url) ||
+  return /^\/recorder\/(tree\.html|tree\.js|onboarding\.js|dashboard\.js|dashboard\.css|contacts\.js|sagun\.js|attendance\.js|bs-months\.js|welfare\.html|welfare\.js|treasury\.html|treasury\.js|meetings\.html|meetings\.js|issues\.js|issues\.html|family\.html|family\.js|family\.webmanifest|device\.js|index\.html|worker\.js|recorder\.js|history\.js|exchange\.js|corrections\.js|exports\.js|workbook\.js|manifest\.webmanifest)$/.test(url) ||
     /^\/icons\/web-app-manifest-(192x192|512x512)\.png$/.test(url)
 }
 
@@ -284,7 +284,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v23")
+      const cache = await caches.open("ceremony-recorder-shell-v24")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")
@@ -1016,7 +1016,7 @@ test("family tree follows generations and syncs an encrypted offline child", asy
     await page.getByLabel("Open ceremony").selectOption("7")
     await page.getByLabel("Authorizing verifier").selectOption("8")
     await page.getByLabel("Temporary delegate").selectOption(people[2].id)
-    await page.locator("#overview textarea").fill("Travel")
+    await page.locator("#overview textarea:visible").fill("Travel")
     await page.getByLabel(/confirmed the authorizing/).check()
     await page.getByText("Authorize delegate").click()
     await expect(page.locator("#overview")).toContainText("Pending sync 1")
@@ -1238,6 +1238,79 @@ test("sagun draft survives offline restart and confirmation opens one ceremony",
     await expect(page.getByRole("status")).toHaveText("Up to date.")
     expect(records).toHaveLength(3)
     await expect(roster).toContainText("Present · Delegate")
+  }finally{
+    server.closeAllConnections()
+    await new Promise<void>(resolve=>server.close(()=>resolve()))
+  }
+})
+
+test("review a branch import offline and reconcile a lost response without duplicate households",async ({page,context})=>{
+  const owner="3dc7111a-c023-4bb9-a74a-ce75d85cf5d9"
+  const families:unknown[]=[]
+  let writes=0
+  const server=createServer(async(req,res)=>{
+    const url=new URL(req.url!,"http://localhost").pathname
+    if(isAsset(url)){
+      res.setHeader("Content-Type",assetType(url))
+      return res.end(await readFile(path.join(process.cwd(),"public",url)))
+    }
+    res.setHeader("Content-Type","application/json")
+    const json=(value:unknown)=>res.end(JSON.stringify(value))
+    if(url==="/api/proxy/auth/me") return json({data:{id:owner}})
+    if(url==="/api/proxy/communities/ghale/tree") return json({
+      owner,community:"ghale",as_of:new Date().toISOString(),people:[],changes:[],families,
+      branches:[{id:4,number:1,clan:"Example",name:"East"}],
+    })
+    if(url==="/api/proxy/communities/ghale/tree/import"){
+      writes++
+      const chunks=[]
+      for await(const chunk of req) chunks.push(chunk)
+      const body=JSON.parse(Buffer.concat(chunks).toString())
+      if(body.owner!==owner||body.rows.length!==2||body.rows[1].parent!=="A") return res.writeHead(400).end()
+      for(const row of body.rows) families.push({...row,id:families.length+1,ancestry:4,code:"GH-01-0"+(families.length+1),members:[row.representative]})
+      return res.writeHead(503).end()
+    }
+    res.writeHead(404).end()
+  })
+  await new Promise<void>(resolve=>server.listen(0,"127.0.0.1",resolve))
+  try{
+    const origin="http://127.0.0.1:"+(server.address() as AddressInfo).port
+    await page.setViewportSize({width:375,height:740})
+    await page.goto(origin+"/recorder/tree.html?community=ghale&lang=en#onboarding")
+    const unlock=async(label:string)=>{
+      await page.getByLabel("Device passphrase").fill("private family tree")
+      await page.getByText(label).click()
+    }
+    await unlock("Enable offline tree")
+    const status=page.getByRole("status")
+    await expect(status).toHaveText("Up to date.")
+    await context.setOffline(true)
+    const sheet="ref,branch,representative,role,parent,married,separated,area,place\nA,01,Maya,cheli,,yes,yes,ghormu,\nB,01,Sonam,bhanja,A,yes,yes,other,\"Town, Nepal\""
+    const input=page.getByLabel("Or paste spreadsheet rows")
+    await input.fill(sheet.replace("Sonam","Maya").replace("bhanja,A","bhanja,X"))
+    await page.getByText("Review import").click()
+    await expect(page.locator("#onboarding")).toContainText("Duplicate representative")
+    await expect(page.locator("#onboarding")).toContainText("Check parent ref")
+    await expect(page.getByText("Confirm import")).toHaveCount(0)
+    await input.fill(sheet)
+    await page.getByText("Review import").click()
+    await expect(page.locator("#onboarding")).toContainText("← Maya")
+    expect(await page.evaluate(()=>document.body.scrollWidth<=innerWidth)).toBe(true)
+    page.on("dialog",dialog=>dialog.accept())
+    await page.getByText("Confirm import").click()
+    await expect(status).toHaveText("Pending sync")
+    await page.reload()
+    await expect(page.locator("#desk")).toBeEmpty()
+    await unlock("Unlock")
+    await expect(page.locator("#onboarding")).toContainText("Sonam")
+    expect(writes).toBe(0)
+    await context.setOffline(false)
+    await expect.poll(()=>writes).toBe(1)
+    await page.reload()
+    await unlock("Unlock")
+    await expect(status).toHaveText("Up to date.")
+    await expect(page.locator("#onboarding")).toContainText("B · GH-01-02 · Sonam")
+    expect(writes).toBe(1)
   }finally{
     server.closeAllConnections()
     await new Promise<void>(resolve=>server.close(()=>resolve()))

@@ -41,10 +41,14 @@ class Registration(serializers.ModelSerializer):
 def allocate(branch):
     # All callers hold the community lock, including household splits.
     last = Family.objects.filter(ancestry=branch).aggregate(n=Max("serial"))["n"] or 0
+    return numbered_home(branch, last + 1)
+
+
+def numbered_home(branch, serial):
     return {
         "ancestry": branch,
-        "serial": last + 1,
-        "code": f"{branch.community.code_prefix}-{branch.number:02}-{last + 1:02}",
+        "serial": serial,
+        "code": f"{branch.community.code_prefix}-{branch.number:02}-{serial:02}",
     }
 
 

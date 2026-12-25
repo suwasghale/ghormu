@@ -539,6 +539,23 @@ For offline use, save the encrypted family history or household passbook
 on a private device while online. Refresh it before leaving coverage.
 The BS selector covers the recorder calendar range of 2000–2090 BS.
 
+### Import new households
+
+In the portal, select **Family register → Import households**. Create the ancestral branches online first. For offline use, enable the encrypted tree and refresh it before leaving coverage. Choose the CSV template or paste tab-separated spreadsheet cells with the header. Use UTF-8 and one row per new household, up to 200 per batch.
+
+```csv
+ref,branch,representative,role,parent,married,separated,area,place
+A,01,Example elder,cheli,,yes,yes,ghormu,
+B,01,Example child,bhanji,A,yes,yes,bramrang,
+C,01,Example grandchild,son,B,yes,yes,other,Kathmandu
+```
+
+- Use the displayed branch number. The server assigns permanent codes in sheet order within each branch at sync. The short ref is local to this sheet. References are case-sensitive and may use letters A–Z, digits, underscores and hyphens.
+- Leave parent blank for main and cheli. For bhanja or bhanji use a cheli ref. For son or daughter use a bhanja or bhanji ref in this sheet and branch. Descendants require yes for both married and separated. Daughters in the next generation are optional.
+- Use ghormu, bramrang, arukharka or other. Supply place for other. Each row creates a representative and a manual contact. Set up email separately. Add relatives sharing one contribution in the family tree.
+- Review the names and links before confirming. A matching representative name in the same branch or an unnumbered household requires manual review. Register genuine namesakes individually. Use the existing tree for parents already registered or exempt households.
+- Only confirmed batches are queued. Keep the original sheet private until sync succeeds. When a conflict blocks the batch, refresh and check the register before discarding and correcting the local request. Discarding a local request cannot undo a completed import.
+
 ### Community overview
 
 Open the portal and select the community you administer. The overview groups independent households by role and residence using the invitation rules. A household with multiple eligible people counts once. Missing contact records appear under Unknown.

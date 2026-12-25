@@ -1,3 +1,4 @@
+import { onboarding } from "./onboarding.js"
 import { renderDashboard } from "./dashboard.js"
 import { attendance, recordKey, currentRecord } from "./attendance.js"
 import { sagunRegister } from "./sagun.js"
@@ -107,7 +108,9 @@ async function refresh() {
   next.contactQueue=(data.contactQueue??[]).filter(edit=>
     !next.contacts?.some(c=>c.family===edit.family && c.submission_id===edit.submission_id))
   next.queue=data.queue.filter(p=>!known.has(p.id))
-  const confirmed=data.pending?.contacted
+  const confirmed=data.pending?.batch
+    ? data.pending.request.rows.every(row=>next.families.some(f=>f.registration_id===row.registration_id))
+    : data.pending?.contacted
     ? next.sagun?.some(n=>n.invitations?.some(i=>i.id===data.pending.request.id && i.state==="done"))
     : data.pending?.sagun
     ? next.sagun?.some(n=>n.id===data.pending.request.id && n.submission_id===data.pending.request.submission_id)
@@ -127,6 +130,7 @@ async function refresh() {
   render()
 }
 async function sync() {
+  const batch=data.pending?.batch && data.pending.request.rows
   const token=data.pending?.registration && data.pending.request.submission_id
   await refresh()
   if(data.attendanceQueue.length) {
@@ -150,7 +154,7 @@ async function sync() {
     return status(t("निमन्त्रणा पठाउनुअघि सिङ्क बाँकी सम्पर्क जाँच्नुहोस्।","Review pending contacts before scheduling invitations."))
   if (data.pending) {
     try {
-      const route=data.pending.contacted ? "/contacted" : data.pending.sagun ? "/sagun" : data.pending.delegation ? "/delegations" : data.pending.priority ? "/priorities" : data.pending.kinship ? "/kinship" :
+      const route=data.pending.batch ? "/import" : data.pending.contacted ? "/contacted" : data.pending.sagun ? "/sagun" : data.pending.delegation ? "/delegations" : data.pending.priority ? "/priorities" : data.pending.kinship ? "/kinship" :
         data.pending.registration ? "/register" : "/changes"
       // Once a write may have reached the server, retries must keep its original payload.
       if(data.pending.sagun && !data.pending.attempted) {
@@ -175,6 +179,17 @@ async function sync() {
   }
   if(data.attendanceQueue?.length) return status(t("उपस्थितिका बाँकी परिवर्तन जाँच्नुहोस्।","Review pending attendance changes."))
   if(data.contactQueue?.length) return status(t("सिङ्क बाँकी सम्पर्क जाँच्नुहोस्।","Review pending contacts. Check for changes or invalid details."))
+  if(batch && !data.pending && el("onboarding")){
+    const receipt=add(el("onboarding"),"details")
+    receipt.open=true
+    add(receipt,"summary",t("दर्ता भएका घर","Registered households")+" · "+batch.length)
+    for(const row of batch){
+      const home=data.families.find(f=>f.registration_id===row.registration_id)
+      if(home) add(receipt,"p",[row.ref,home.code,home.representative].join(" · "))
+    }
+    el("onboarding").querySelector(":scope > summary").after(receipt)
+    el("onboarding").open=true
+  }
   const saved=token && data.families.find(f=>f.registration_id===token)
   status(saved ? saved.code+" · "+saved.representative : t("अद्यावधिक भयो।","Up to date."))
 }
@@ -879,6 +894,16 @@ function render() {
       }
       const remaining=(data.contactQueue??[]).filter(c=>c.family!==edit.family)
       await save({...data,contactQueue:[...remaining,edit]})
+      render()
+      if(navigator.onLine) await sync()
+      else status(waiting)
+    }
+  })
+  onboarding(overview,data,{
+    t,add,button,field,branchLabel,roles,dirty:()=>{dirty=true},
+    saveBatch:async pending=>{
+      if(!key && !navigator.onLine) return status(t("पहिले अफलाइन सुविधा खोल्नुहोस्।","Enable offline storage before disconnecting."))
+      await save({...data,pending})
       render()
       if(navigator.onLine) await sync()
       else status(waiting)

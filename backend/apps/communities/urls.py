@@ -11,12 +11,14 @@ from . import (
     households,
     invitations,
     meetings,
+    onboarding,
     sagun,
     treasury,
     welfare,
 )
 
 urlpatterns = [
+    path("<slug:slug>/tree/import/", onboarding.ImportHouseholds.as_view()),
     path("<slug:slug>/dashboard/", dashboard.Dashboard.as_view()),
     path(
         "my/households/<int:link>/settlements/<int:event>/acknowledge/",
