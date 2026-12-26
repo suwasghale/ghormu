@@ -5,7 +5,7 @@ import path from "node:path"
 import type { AddressInfo } from "node:net"
 
 function isAsset(url: string) {
-  return /^\/recorder\/(tree\.html|tree\.js|verification\.js|onboarding\.js|dashboard\.js|dashboard\.css|contacts\.js|sagun\.js|attendance\.js|bs-months\.js|welfare\.html|welfare\.js|treasury\.html|treasury\.js|meetings\.html|meetings\.js|issues\.js|issues\.html|family\.html|family\.js|family\.webmanifest|device\.js|index\.html|worker\.js|recorder\.js|history\.js|exchange\.js|corrections\.js|exports\.js|workbook\.js|manifest\.webmanifest)$/.test(url) ||
+  return /^\/recorder\/(tree\.html|tree\.js|verification\.js|onboarding\.js|dashboard\.js|dashboard\.css|contacts\.js|sagun\.js|attendance\.js|bs-months\.js|welfare\.html|welfare\.js|treasury\.html|treasury\.js|meetings\.html|meetings\.js|issues\.js|issues\.html|family\.html|family\.js|family\.webmanifest|device\.js|index\.html|worker\.js|recorder\.js|history\.js|annual\.js|exchange\.js|corrections\.js|exports\.js|workbook\.js|manifest\.webmanifest)$/.test(url) ||
     /^\/icons\/web-app-manifest-(192x192|512x512)\.png$/.test(url)
 }
 
@@ -155,6 +155,8 @@ test("family history survives offline restart and reconciles local entries once"
     if (url.endsWith("/auth/me")) return json({ data: { id: owner } })
     if (url.endsWith("/history")) return json({
       owner, community: "ghale", families, ceremonies, as_of: new Date().toISOString(),
+      assistance: [{family:1,date:"2026-07-16",amount:"40.25",reversed:false},{family:1,date:"2026-07-17",amount:"40.25",reversed:true}],
+      invitations: [{ceremony:4,family:2,followup:"later"}],
       contributions: [{ ceremony: 3, family: 1, contributor: "Prior giver", amount: "500.50", items:[{name:"Rice",quantity:"2.500",unit:"kg"}] },
         ...received.map(r => ({ ...r, ceremony: 4 }))],
     })
@@ -213,6 +215,38 @@ test("family history survives offline restart and reconciles local entries once"
       expect(file.suggestedFilename()).toMatch(/\.xlsx$/)
     }
     await exportFile("#excelHistory", "history.xlsx")
+    const annual = page.locator("#annual")
+    await annual.locator(":scope > summary").click()
+    await annual.locator("#annual-mode").selectOption("fy")
+    await annual.locator("#annual-year").selectOption("2083")
+    await expect(annual).toContainText("FY 2083/84")
+    await expect(annual).toContainText("−40.25")
+    await expect(annual).not.toContainText("480.25")
+    await exportFile("#annual button:last-of-type", "annual.xlsx")
+    const annualFile=(await readFile(testInfo.outputPath("annual.xlsx"))).toString()
+    expect(annualFile).toContain("xl/worksheets/sheet6.xml")
+    expect(annualFile).toContain("<v>-40.25</v>")
+    expect(annualFile).not.toContain("Prior giver")
+    await annual.locator("#annual-mode").selectOption("bs")
+    await annual.locator("#annual-year").selectOption("2082")
+    await expect(annual).toContainText("480.25")
+    await expect(annual).toContainText("Rice × 2.5 kg")
+    await page.setViewportSize({width:375,height:740})
+    expect(await page.evaluate(()=>document.body.scrollWidth<=innerWidth)).toBe(true)
+    await page.evaluate(()=>{window.print=()=>{}})
+    await annual.getByRole("button",{name:/Print annual/}).click()
+    await page.emulateMedia({media:"print"})
+    const sheet=page.locator("#ceremonyPrint")
+    await expect(sheet).toBeVisible()
+    await expect(sheet).toContainText("480.25")
+    await expect(sheet).not.toContainText("Prior giver")
+    await expect(page.locator("main")).toBeHidden()
+    await page.evaluate(()=>window.dispatchEvent(new Event("afterprint")))
+    await page.emulateMedia({media:"screen"})
+    await page.reload()
+    await page.locator("#pass").fill(pass)
+    await page.locator("#open").click()
+    await expect(report).toContainText("Prior giver")
     await page.locator("#chooseEvent").selectOption("4")
     await page.locator("#chooseButton").click()
     await page.locator("#family").selectOption("2")
@@ -284,7 +318,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v25")
+      const cache = await caches.open("ceremony-recorder-shell-v26")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")

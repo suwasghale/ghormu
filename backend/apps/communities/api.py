@@ -2,7 +2,7 @@ import re
 from decimal import Decimal
 
 from django.db import IntegrityError, transaction
-from django.db.models import Sum
+from django.db.models import F, Sum
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.functional import cached_property
@@ -12,7 +12,16 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from .calendar_bs import nepali_date
-from .models import Ceremony, Community, Contribution, Family, FamilyProposal
+from .models import (
+    Ceremony,
+    CeremonyInvitation,
+    CeremonyRecord,
+    Community,
+    Contribution,
+    Family,
+    FamilyProposal,
+    WelfareRequest,
+)
 
 
 class CommunitySerializer(serializers.ModelSerializer):
@@ -487,6 +496,65 @@ class HistoryEntrySerializer(serializers.ModelSerializer):
         )
 
 
+class AssistanceMovement(serializers.Serializer):
+    family = serializers.IntegerField()
+    date = serializers.DateField()
+    amount = serializers.DecimalField(max_digits=12, decimal_places=2)
+    reversed = serializers.BooleanField()
+
+
+class InvitationProgress(serializers.Serializer):
+    ceremony = serializers.IntegerField()
+    family = serializers.IntegerField()
+    followup = serializers.CharField(allow_blank=True)
+
+
+def assistance_movements(community, families):
+    # Only posted payments and reversals. Never copy applications or decision notes.
+    cases = WelfareRequest.objects.filter(
+        family__in=families,
+        payment__community=community,
+        payment__kind="expense",
+        payment__fund="emergency",
+    ).select_related("payment__reversal")
+    for case in cases:
+        payment = case.payment
+        yield {
+            "family": case.family_id,
+            "date": payment.date,
+            "amount": payment.amount,
+            "reversed": False,
+        }
+        reversal = getattr(payment, "reversal", None)
+        if reversal and reversal.community_id == community.pk:
+            yield {
+                "family": case.family_id,
+                "date": reversal.date,
+                "amount": reversal.amount,
+                "reversed": True,
+            }
+
+
+def open_invitations(community, families, ceremonies):
+    notices = CeremonyInvitation.objects.filter(
+        notice__host__community=community,
+        notice__ceremony__in=ceremonies,
+        notice__ceremony__gift_cost__isnull=True,
+        family__in=families,
+    ).exclude(family_id=F("notice__ceremony__host_id"))
+    actions = dict(
+        CeremonyRecord.objects.filter(
+            invitation__in=notices,
+            notice_id=F("invitation__notice_id"),
+            section="followup",
+        ).values_list("invitation_id", "answer")
+    )
+    for pk, event, family in notices.values_list(
+        "pk", "notice__ceremony_id", "family_id"
+    ):
+        yield {"ceremony": event, "family": family, "followup": actions.get(pk, "")}
+
+
 class HistorySerializer(serializers.Serializer):
     owner = serializers.UUIDField()
     community = serializers.CharField()
@@ -494,6 +562,8 @@ class HistorySerializer(serializers.Serializer):
     families = FamilySerializer(many=True)
     ceremonies = CeremonySerializer(many=True)
     contributions = HistoryEntrySerializer(many=True)
+    assistance = AssistanceMovement(many=True)
+    invitations = InvitationProgress(many=True)
 
 
 class CommunityHistory(AssignedCommunityMixin, generics.GenericAPIView):
@@ -522,6 +592,8 @@ class CommunityHistory(AssignedCommunityMixin, generics.GenericAPIView):
                 "families": families,
                 "ceremonies": ceremonies,
                 "contributions": contributions,
+                "assistance": assistance_movements(community, families),
+                "invitations": open_invitations(community, families, ceremonies),
             }
         ).data
         return Response(data, headers={"Cache-Control": "private, no-store"})

@@ -12020,6 +12020,38 @@ components:
         * `police` - Police
         * `ward` - Ward office
         * `community` - Community contact
+    AssistanceMovement:
+      type: object
+      properties:
+        family:
+          type: integer
+        date:
+          type: string
+          format: date
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        reversed:
+          type: boolean
+      required:
+      - amount
+      - date
+      - family
+      - reversed
+    InvitationProgress:
+      type: object
+      properties:
+        ceremony:
+          type: integer
+        family:
+          type: integer
+        followup:
+          type: string
+      required:
+      - ceremony
+      - family
+      - followup
     History:
       type: object
       properties:
@@ -12043,12 +12075,22 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/HistoryEntry'
+        assistance:
+          type: array
+          items:
+            $ref: '#/components/schemas/AssistanceMovement'
+        invitations:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvitationProgress'
       required:
       - as_of
+      - assistance
       - ceremonies
       - community
       - contributions
       - families
+      - invitations
       - owner
     HistoryEntry:
       type: object

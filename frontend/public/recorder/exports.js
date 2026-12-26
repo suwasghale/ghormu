@@ -138,7 +138,7 @@ export function printRegister(t, group, ceremony, rows, families) {
   window.print()
 }
 
-function save(sheets, filename) {
+export function save(sheets, filename) {
   const url = URL.createObjectURL(workbook(sheets))
   const link = document.createElement("a")
   link.href = url

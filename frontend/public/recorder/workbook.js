@@ -64,9 +64,10 @@ function worksheet(rows) {
     const cells = row.map(value => {
       if (value == null) return "<c/>"
       if (typeof value === "bigint") {
-        const amount = value / 100n + "." + String(value % 100n).padStart(2, "0")
+        const magnitude = value < 0n ? -value : value
+        const amount = (value < 0n ? "-" : "") + magnitude / 100n + "." + String(magnitude % 100n).padStart(2, "0")
         // Excel guarantees only 15 significant digits for numeric values.
-        if (value <= 999999999999999n) return `<c s="2"><v>${amount}</v></c>`
+        if (magnitude <= 999999999999999n) return `<c s="2"><v>${amount}</v></c>`
         value = amount
       }
       return `<c t="inlineStr" s="${i ? 0 : 1}"><is><t xml:space="preserve">${escapeXml(value)}</t></is></c>`

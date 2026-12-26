@@ -376,3 +376,80 @@ def test_dashboard_scopes_households_and_event_counts(
     assert api_client.get(tree).json()["dashboard"]["events"] == data["events"]
     api_client.force_authenticate(other_user)
     assert api_client.get(path).status_code == 404
+
+
+def test_history_reports_only_posted_assistance_and_open_roster(
+    setup, api_client, user
+):
+    from apps.communities.models import TreasuryEntry, WelfareRequest
+
+    _, submit, contact = setup
+    notice = submit()
+    invite = notice.invitations.get(family=contact.family)
+    notice.records.create(
+        invitation=invite,
+        section="followup",
+        answer="later",
+        revision=1,
+        updated_by=user,
+        submission_id=uuid4(),
+    )
+
+    def expense(day, ref, original=None):
+        return TreasuryEntry.objects.create(
+            community=contact.family.community,
+            actor=user,
+            submission_id=uuid4(),
+            date=day,
+            reference=ref,
+            kind="expense",
+            fund="emergency",
+            amount="400.25",
+            note="Private expense",
+            reversal_of=original,
+        )
+
+    payment = expense("2026-07-01", "PAY")
+    expense("2026-08-01", "REV", payment)
+    expense("2026-08-02", "UNRELATED")
+    for paid in [payment, None]:
+        WelfareRequest.objects.create(
+            family=contact.family,
+            applicant=user,
+            submission_id=uuid4(),
+            category="medical",
+            requested=500,
+            details="Private application",
+            reviewer=user,
+            reviewed_at=timezone.now(),
+            approved="400.25",
+            payment=paid,
+        )
+    url = "/api/v1/communities/ghale/history/"
+    response = api_client.get(url)
+    assert response.status_code == 200
+    data = response.json()
+    assert "Private" not in response.content.decode()
+    assert data["assistance"] == [
+        {
+            "family": contact.family_id,
+            "amount": "400.25",
+            "date": "2026-07-01",
+            "reversed": False,
+        },
+        {
+            "family": contact.family_id,
+            "amount": "400.25",
+            "date": "2026-08-01",
+            "reversed": True,
+        },
+    ]
+    assert {
+        "ceremony": notice.ceremony_id,
+        "family": contact.family_id,
+        "followup": "later",
+    } in data["invitations"]
+    assert all(row["family"] != notice.host_id for row in data["invitations"])
+    notice.ceremony.gift_cost = 0
+    notice.ceremony.save()
+    assert api_client.get(url).json()["invitations"] == []

@@ -1,3 +1,5 @@
+import { renderAnnual } from "./annual.js"
+import { hasOutstanding } from "./corrections.js"
 import { eventChoices, exchangeSummary, inYear, printStatement, yearOptions } from "./exchange.js"
 import { display } from "./sagun.js"
 import { exportLedger, itemText, itemTotals, paise, receipt } from "./exports.js"
@@ -48,6 +50,7 @@ export function displayHistory(snapshot, pack, t) {
   const area = el("history")
   area.hidden = !snapshot
   if (!snapshot) return
+  renderAnnual(el("annual"),snapshot,t,pack && hasOutstanding(pack))
   const locale = t("ne-NP", "en-IN")
   const formats = new Intl.NumberFormat(locale)
   const cents = new Intl.NumberFormat(locale, { minimumIntegerDigits: 2 })
@@ -192,7 +195,7 @@ export function displayHistory(snapshot, pack, t) {
       const f = families.get(id)
       return [label,f.legacy_code,f.clan,f.branch_name,...(f.members ?? [])].join(" ").toLowerCase().includes(query)
     })
-    const selected = choices.length === 1 ? choices[0][0] : house.value || location.hash.slice(1)
+    const selected = choices.length === 1 ? choices[0][0] : house.value || (location.hash==="#annual"?"":location.hash.slice(1))
     options(house, choices, t("परिवार छान्नुहोस्", "Select household"), selected)
     show()
   }

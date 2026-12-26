@@ -568,6 +568,17 @@ Each branch shows households with no flags divided by registered households. Sel
 
 **Print checklist** prints the filtered households with codes, representatives, branches, issue categories and space for handwritten notes. It omits contact values, exemption reasons and the rest of the family tree. Keep the printed names private.
 
+### Annual community reports
+
+Select **Family register → Annual reports and comparison** in the administrator portal. Choose online viewing or unlock the encrypted family history on a trusted device. If the history was saved before annual reports were added, select **Sync now** online once. Return to the history screen and expand **Annual reports** to work offline.
+
+Choose the fiscal year starting on Shrawan 1, the BS calendar year starting on Baisakh 1, or the AD year starting on January 1. The comparison shows the selected period and the preceding full period as recorded in the snapshot. A dash in the previous column means no records for that period. Use AD for dates outside the bundled BS table.
+
+- Ceremony date determines the contribution period. Cash collected includes open ceremonies. Only finalized ceremonies count towards gift expenditure and net handover. Goods are grouped by item and unit without assigning prices.
+- Household totals include gross cash and goods given and received. Assistance is shown separately using the posting dates of emergency welfare payments and reversals. Applications, reasons and internal notes are excluded.
+- Follow-ups list invited households without a contribution for an open ceremony through the snapshot date in Nepal. Giving goods alone counts. Hosts are excluded. Follow-ups are voluntary and do not represent debts.
+- Sync before exporting. The six-sheet Excel workbook and print or PDF view use the same synced figures. They include household names and assistance amounts. Keep these files private because the device passphrase does not protect exported copies.
+
 ### Community overview
 
 Open the portal and select the community you administer. The overview groups independent households by role and residence using the invitation rules. A household with multiple eligible people counts once. Missing contact records appear under Unknown.
