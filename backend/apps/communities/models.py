@@ -877,3 +877,27 @@ class CommunityAssignment(models.Model):
 
     def __str__(self):
         return f"{self.community_id} / {self.member_id} / {self.role}"
+
+
+class RecordingDevice(models.Model):
+    ceremony = models.ForeignKey(
+        Ceremony, on_delete=models.CASCADE, related_name="recorders"
+    )
+    account = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    token = models.UUIDField(unique=True, editable=False)
+    label = models.CharField(max_length=60)
+    registered_at = models.DateTimeField(auto_now_add=True)
+    synced_at = models.DateTimeField(null=True)
+    finished_at = models.DateTimeField(null=True)
+    released_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+", null=True
+    )
+    reason = models.CharField(max_length=240, blank=True)
+
+    class Meta:
+        ordering = ["pk"]
+
+    def __str__(self):
+        return f"{self.ceremony_id} / {self.label} / {self.pk}"

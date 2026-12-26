@@ -54,7 +54,7 @@ export async function uploadCorrections(current, api, persist) {
     if (id) {
       try {
         server = await api(pack.path + "/" + id + "/corrections", {
-          ...change.payload, offline_owner: pack.owner,
+          ...change.payload, offline_owner: pack.owner, recorder_token: pack.token,
         })
       } catch (error) {
         if (error.status !== 400 && error.status !== 409) throw error

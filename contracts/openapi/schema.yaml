@@ -3544,6 +3544,69 @@ paths:
               schema:
                 $ref: '#/components/schemas/Contribution'
           description: ''
+  /api/v1/communities/{slug}/ceremonies/{event}/devices/:
+    get:
+      operationId: communities_ceremonies_devices_list
+      parameters:
+      - in: path
+        name: event
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RecorderStatus'
+          description: ''
+    post:
+      operationId: communities_ceremonies_devices_create
+      parameters:
+      - in: path
+        name: event
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecorderActionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RecorderActionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RecorderActionRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecorderStatus'
+          description: ''
   /api/v1/communities/{slug}/ceremonies/{event}/handover/:
     post:
       operationId: communities_ceremonies_handover_create
@@ -5636,6 +5699,10 @@ components:
           format: uuid
           writeOnly: true
         offline_owner:
+          type: string
+          format: uuid
+          writeOnly: true
+        recorder_token:
           type: string
           format: uuid
           writeOnly: true
@@ -9673,6 +9740,87 @@ components:
       - source_ne
       - submission_id
       - transaction_kind
+    RecorderActionActionEnum:
+      enum:
+      - register
+      - sync
+      - finish
+      - release
+      type: string
+      description: |-
+        * `register` - register
+        * `sync` - sync
+        * `finish` - finish
+        * `release` - release
+    RecorderActionRequest:
+      type: object
+      properties:
+        action:
+          $ref: '#/components/schemas/RecorderActionActionEnum'
+        token:
+          type: string
+          format: uuid
+        label:
+          type: string
+          minLength: 1
+          maxLength: 60
+        device:
+          type: integer
+          minimum: 1
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 240
+      required:
+      - action
+    RecorderStatus:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        label:
+          type: string
+          readOnly: true
+        collector:
+          type: string
+          readOnly: true
+        registered_at:
+          type: string
+          format: date-time
+          readOnly: true
+        synced_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        finished_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        released_by:
+          type: string
+          format: uuid
+          description: Unique identifier for the user.
+          readOnly: true
+          nullable: true
+        released:
+          type: boolean
+          readOnly: true
+        reason:
+          type: string
+          readOnly: true
+      required:
+      - collector
+      - finished_at
+      - id
+      - label
+      - reason
+      - registered_at
+      - released
+      - released_by
+      - synced_at
     RecorderIdentity:
       type: object
       properties:
@@ -12521,6 +12669,9 @@ components:
           items:
             $ref: '#/components/schemas/DonatedItemRequest'
         request_id:
+          type: string
+          format: uuid
+        recorder_token:
           type: string
           format: uuid
         offline_owner:

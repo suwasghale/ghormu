@@ -5,6 +5,7 @@ import { renderDashboard } from "@/public/recorder/dashboard.js"
 import "@/public/recorder/dashboard.css"
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react"
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query"
+import { RecorderList, useRecorders } from "./recorders"
 import { RoleManager, labels, type Role } from "./roles"
 import { Backups } from "./backups"
 import { FamilyAccounts } from "./accounts"
@@ -193,6 +194,7 @@ function Ledger({ role, ceremony, events, families, t }: { role: Role; ceremony:
   const finance = role === "owner" || role === "treasurer"
   const canRecord = finance || role === "collector"
   const base = events + "/" + ceremony.id
+  const devices = useRecorders(base + "/devices", role, ceremony.gift_cost !== null)
   const [editing, setEditing] = useState<Entry | null>(null)
   const report = useRef<HTMLDivElement>(null)
   const cache = useQueryClient()
@@ -224,10 +226,11 @@ function Ledger({ role, ceremony, events, families, t }: { role: Role; ceremony:
         {ceremony.requires_verifier && <p>{t("हस्तान्तरण प्रमाणित गर्न योग्य", "Eligible handover verifiers")} · {ceremony.verifiers?.length ?? 0}</p>}
       </>}
       <button type="button" className="min-h-11 underline" disabled={isFetching}
-        onClick={() => void cache.invalidateQueries({ predicate: q => [events, base + "/contributions", events.replace(/ceremonies$/, "families")].includes(String(q.queryKey[0])) })}>
+        onClick={() => void cache.invalidateQueries({ predicate: q => [events, base + "/devices", base + "/contributions", events.replace(/ceremonies$/, "families")].includes(String(q.queryKey[0])) })}>
         {t("हिसाब ताजा गर्नुहोस्", "Refresh reconciliation")}
       </button>
     </div>
+    {role !== "auditor" && <RecorderList query={devices} path={base + "/devices"} role={role} t={t} />}
     {canRecord && ceremony.gift_cost === null && remaining.length > 0 && <WriteForm path={base + "/contributions"} title={t("योगदान दर्ता गर्नुहोस्", "Record contribution")} t={t}>
       {finance ? <GivingHousehold families={remaining} ceremony={ceremony} group={group} t={t} /> :
         <FamilyField families={remaining} name="family" label={t("योगदान दिने परिवार", "Contributing family")} />}
@@ -274,7 +277,7 @@ function Ledger({ role, ceremony, events, families, t }: { role: Role; ceremony:
       <p>{ceremony.acknowledged_at ? t("बुझिलिने व्यक्ति", "Receipt confirmed by") + " · " + ceremony.received_by_name + " · " + new Date(ceremony.acknowledged_at).toLocaleString(t("ne-NP","en-GB"),{ timeZone:"Asia/Kathmandu" }) + " NPT" : t("आयोजकको पुष्टि बाँकी", "Awaiting host acknowledgement")}</p>
       <button className={action + " print:hidden"} onClick={() => printRegister((ne: string) => ne, group, ceremony, rows, families)}>नेपाली हस्तान्तरण प्रतिवेदन</button>
       <button className={action + " print:hidden"} onClick={() => window.print()}>{t("विवरण छाप्नुहोस्", "Print handover")}</button>
-    </> : role !== "owner" && role !== "verifier" ? null : pending ? <p role="status">{t("हस्तान्तरणअघि यस फोनका अफलाइन प्रविष्टि सिङ्क गरी जाँच गर्नुहोस्।", "Sync and review this device’s offline entries before handover.")}</p> : ceremony.readiness?.requests ? <p role="status">{t("पहिले परिवारका निवेदन जाँच्नुहोस्।", "Review pending family requests before handover.")}</p> : !editing && rows.length > 0 && <WriteForm key={rows.map(r => r.id + "-" + r.revision).join(",")} path={base + "/handover"} refresh={events} t={t} title={t("हस्तान्तरण पूरा गर्नुहोस्", "Finalize handover")}
+    </> : role !== "owner" && role !== "verifier" ? null : pending ? <p role="status">{t("हस्तान्तरणअघि यस फोनका अफलाइन प्रविष्टि सिङ्क गरी जाँच गर्नुहोस्।", "Sync and review this device’s offline entries before handover.")}</p> : !devices.data || devices.isError || devices.data.some(row => !row.finished_at) ? null : ceremony.readiness?.requests ? <p role="status">{t("पहिले परिवारका निवेदन जाँच्नुहोस्।", "Review pending family requests before handover.")}</p> : !editing && rows.length > 0 && <WriteForm key={rows.map(r => r.id + "-" + r.revision).join(",")} path={base + "/handover"} refresh={events} t={t} title={t("हस्तान्तरण पूरा गर्नुहोस्", "Finalize handover")}
       confirm={t("सबै फोनबाट अफलाइन योगदान सिङ्क भएको जाँच गर्नुभयो? हस्तान्तरणपछि थप दर्ता गर्न मिल्दैन।", "Have all family requests been reviewed and recording devices synced? Finalizing closes this register to further contributions.")}>
       <fieldset className="grid gap-3">
         <legend className="mb-2 font-semibold">{t("हस्तान्तरण अघि जाँच", "Before handover")}</legend>

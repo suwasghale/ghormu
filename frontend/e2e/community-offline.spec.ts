@@ -23,6 +23,7 @@ for (const collector of [true,false]) test(collector ? "collector keeps offline 
   type Entry = { id: number; submission_id: string; family: number; amount: string; contributor: string }
   const received: Entry[] = []
   const corrected: string[] = []
+  let finishedAt: string | null = null
   let interrupt = true
   const server = createServer(async (req, res) => {
     const url = new URL(req.url!, "http://localhost").pathname
@@ -33,6 +34,17 @@ for (const collector of [true,false]) test(collector ? "collector keeps offline 
     }
     res.setHeader("Content-Type", "application/json")
     const json = (value: unknown) => res.end(JSON.stringify(value))
+    if (url.endsWith("/devices")) {
+      const chunks = []
+      for await (const chunk of req) chunks.push(chunk)
+      const body = JSON.parse(Buffer.concat(chunks).toString())
+      if (!body.token) return res.writeHead(400).end()
+      if (collector && body.action === "finish" && !finishedAt) {
+        finishedAt = new Date().toISOString()
+        return res.writeHead(503).end()
+      }
+      return json({id:1,label:"Desk",finished_at:finishedAt})
+    }
     if (url === "/api/proxy/auth/me") return json({ data: { id: owner } })
     if (url.endsWith("/families")) return json([1, 2].map(id => ({ id, code: "GH00" + id, members: id===1 ? ["Spouse"] : [], representative: "Family " + id })))
     if (url === eventPath) return json([{ id: 1, collection_only: collector, readiness: { expected: [1, 2], invitations: { sent: 2 }, present: 1, absent: 0, attending: 1, requests: 0 }, date: "2026-12-04", recipient: "Host", gift_cost: null }])
@@ -93,6 +105,20 @@ for (const collector of [true,false]) test(collector ? "collector keeps offline 
       await expect(page.locator("#readiness")).toContainText("Pending upload (1) · NPR 1,200.50")
       await expect(page.locator("#corrections")).toBeHidden()
       await expect(page.locator("#downloadHistory")).toBeHidden()
+      await expect(page.locator("#remove")).toBeDisabled()
+      interrupt = false
+      await context.setOffline(false)
+      await expect(page.locator("#entries")).toContainText("Synced")
+      page.once("dialog",dialog=>dialog.accept())
+      await page.locator("#finish").click()
+      await expect(page.locator("#phoneStatus")).toContainText("Finish unconfirmed")
+      await expect(page.locator("#record")).toBeHidden()
+      await expect(page.locator("#remove")).toBeDisabled()
+      await page.locator("#sync").click()
+      await expect(page.locator("#phoneStatus")).toContainText("Recording finished")
+      await expect(page.locator("#record")).toBeHidden()
+      await expect(page.locator("#remove")).toBeEnabled()
+      expect(received).toHaveLength(1)
       return
     }
     await page.getByLabel("Search by member").fill("Spouse")
@@ -164,6 +190,13 @@ test("family history survives offline restart and reconciles local entries once"
     }
     res.setHeader("Content-Type", "application/json")
     const json = (value: unknown) => res.end(JSON.stringify(value))
+    if (url.endsWith("/devices")) {
+      const chunks = []
+      for await (const chunk of req) chunks.push(chunk)
+      const body = JSON.parse(Buffer.concat(chunks).toString())
+      if (!body.token) return res.writeHead(400).end()
+      return json({id:1,label:"Desk",finished_at:body.action==="finish"?new Date().toISOString():null})
+    }
     if (url.endsWith("/auth/me")) return json({ data: { id: owner } })
     if (url.endsWith("/history")) return json({
       owner, community: "ghale", families, ceremonies, as_of: new Date().toISOString(),
@@ -330,7 +363,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v28")
+      const cache = await caches.open("ceremony-recorder-shell-v29")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")
@@ -357,6 +390,13 @@ test("offline correction retries its reference and never overwrites a competing 
     }
     res.setHeader("Content-Type", "application/json")
     const json = (value: unknown) => res.end(JSON.stringify(value))
+    if (url.endsWith("/devices")) {
+      const chunks = []
+      for await (const chunk of req) chunks.push(chunk)
+      const body = JSON.parse(Buffer.concat(chunks).toString())
+      if (!body.token) return res.writeHead(400).end()
+      return json({id:1,label:"Desk",finished_at:body.action==="finish"?new Date().toISOString():null})
+    }
     if (url.endsWith("/auth/me")) return json({ data: { id: owner } })
     if (url.endsWith("/families")) return json([{ id: 1, code: "GH001", representative: "Family" }])
     if (url.endsWith("/ceremonies")) return json([{ id: 1, date: "2026-12-04", recipient: "Host", gift_cost: null }])
@@ -419,6 +459,9 @@ test("offline correction retries its reference and never overwrites a competing 
     await expect(page.locator("#remove")).toBeDisabled()
     page.once("dialog", d => d.accept())
     await panel.getByText("Keep server entry").click()
+    await expect(page.locator("#remove")).toBeDisabled()
+    page.once("dialog", d => d.accept())
+    await page.locator("#finish").click()
     await expect(page.locator("#remove")).toBeEnabled()
     expect(row.amount).toBe("275.00")
     expect(accepted.size).toBe(1)

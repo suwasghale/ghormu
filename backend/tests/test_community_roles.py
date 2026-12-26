@@ -210,3 +210,69 @@ def test_readiness_uses_official_roster_without_host_or_other_ceremonies(
     assert [e["readiness"] for e in api_client.get(base + "ceremonies/").json()] == [
         events[event.pk]
     ]
+
+
+def test_two_recorders_hold_handover_until_finished_or_released(
+    api_client, setup, user, other_user
+):
+    grant, (event, other), giver = setup
+    grant("collector", event.pk)
+    path = base + f"ceremonies/{event.pk}/"
+    devices = path + "devices/"
+    first, second = str(uuid4()), str(uuid4())
+
+    def post(action, **data):
+        return api_client.post(devices, {"action": action, **data}, format="json")
+
+    assert (
+        api_client.post(
+            base + f"ceremonies/{other.pk}/devices/",
+            {"action": "register", "token": first, "label": "A"},
+        ).status_code
+        == 404
+    )
+    for token in (first, first, second):
+        row = post("register", token=token, label="Desk")
+        assert row.status_code == 200
+        assert "token" not in row.data
+    assert len(api_client.get(devices).data) == 2
+    payload = {
+        "family": giver.pk,
+        "contributor": "Gift",
+        "amount": "55",
+        "recorder_token": first,
+        "offline_owner": str(other_user.pk),
+        "submission_id": str(uuid4()),
+    }
+    for _ in range(2):
+        receipt = api_client.post(path + "contributions/", payload, format="json")
+        assert receipt.status_code in (200, 201)
+        assert "recorder_token" not in receipt.data
+    assert Contribution.objects.filter(ceremony=event).count() == 1
+    assert post("sync", token=first).data["synced_at"]
+    assert post("release", device=row.data["id"], reason="Lost").status_code == 404
+    finished = post("finish", token=first).data["finished_at"]
+    assert finished and post("finish", token=first).data["finished_at"] == finished
+    assert (
+        api_client.post(
+            path + "contributions/",
+            {
+                "family": giver.pk,
+                "contributor": "X",
+                "amount": "1",
+                "recorder_token": first,
+            },
+        ).status_code
+        == 404
+    )
+    api_client.force_authenticate(user)
+    assert post("finish", token=second).status_code == 404
+    close = {"expected_total": "55", "gift_cost": "5"}
+    assert api_client.post(path + "handover/", close).status_code == 400
+    assert post("release", device=row.data["id"], reason=" ").status_code == 400
+    released = post(
+        "release", device=row.data["id"], reason="Paper register checked"
+    ).data
+    assert released["released_by"] and not released["synced_at"]
+    assert api_client.post(path + "handover/", close).status_code == 200
+    assert post("register", token=str(uuid4()), label="Late").status_code == 400

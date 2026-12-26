@@ -568,6 +568,16 @@ Each branch shows households with no flags divided by registered households. Sel
 
 **Print checklist** prints the filtered households with codes, representatives, branches, issue categories and space for handwritten notes. It omits contact values, exemption reasons and the rest of the family tree. Keep the printed names private.
 
+### Recording phones and handover
+
+Apply migration 0024_recording_devices and refresh the recorder online before using this workflow. Assign a collector to the ceremony under **Community roles and access**. Each collector signs in with their own account, opens the ceremony recorder and downloads the register while connected. Give the phone a short label such as “Entrance” or “Kitchen”. Owners and treasurers can also record. Check that each phone has a number in **Recording phones** before travelling offline.
+
+A registration represents one encrypted browser register for one ceremony. Reopening it uses the same registration. A separate browser, new download or second phone has its own registration. A recorder first opened from saved history without internet is invisible to the server until it connects. Check those phones and older copies manually. A sync time only describes the last successful upload check. It cannot tell you about entries added since the phone disconnected.
+
+1. Reconnect each phone and resolve conflicts and pending corrections. Select **Sync and finish recording** on each phone. If the connection drops during confirmation, unlock the original copy and sync again.
+2. Refresh the phones and reconciliation views. Every registered phone must be finished before the server accepts handover. Finished copies are read-only. Remove the local copy only after checking the receipts.
+3. For an unavailable phone, reconstruct any missing entries from receipts before the owner selects **Release unavailable phone**. This records the owner, time and reason. Release prevents that register from uploading and cannot recover or erase offline entries. It does not revoke the account. Revoke a lost phone’s account access separately if necessary.
+
 ### Ceremony reconciliation
 
 Open a ceremony in the community portal or unlock its downloaded register. The expected household count comes from the invitation list saved at sagun confirmation, excluding the host. A gift of goods alone counts. Expand **Still to record** or **Outside the invitation list** to review names and codes. These lists are for follow-up. They impose no fixed payment or requirement that every household contribute. An older ceremony without a notice has no confirmed expected count.

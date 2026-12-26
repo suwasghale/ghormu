@@ -7,6 +7,7 @@ from . import (
     branches,
     contacts,
     dashboard,
+    devices,
     genealogy,
     households,
     invitations,
@@ -20,6 +21,7 @@ from . import (
 )
 
 urlpatterns = [
+    path("<slug:slug>/ceremonies/<int:event>/devices/", devices.Recorders.as_view()),
     path("<slug:slug>/roles/", roles.Assignments.as_view()),
     path(
         "<slug:slug>/roles/<int:assignment>/revoke/", roles.RevokeAssignment.as_view()

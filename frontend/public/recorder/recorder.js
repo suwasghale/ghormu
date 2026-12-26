@@ -29,6 +29,8 @@ const alternate = new URL(location.href)
 alternate.searchParams.set("lang", english ? "ne" : "en")
 byId("language").href = alternate.href
 label("language", "English", "नेपाली")
+label("phoneLabel", "फोनको नाम (ऐच्छिक)", "Phone label (optional)")
+label("finish", "सिङ्क गरी दर्ता सक्नुहोस्", "Sync and finish recording")
 label("passLabel", "यस फोनको दर्ता खोल्ने पासफ्रेज", "Device register passphrase")
 label("familySearchLabel", "सदस्य, शाखा वा कोड खोज्नुहोस्", "Search by member, branch or code")
 label("familyLabel", "योगदान दिने परिवार", "Contributing family")
@@ -118,6 +120,15 @@ function render() {
   byId("eventTitle").textContent = pack.community + " · " + pack.title
   const ceremony = pack.ceremony ?? snapshot?.ceremonies.find(c => String(c.id) === pack.eventId)
   renderReadiness(byId("readiness"), ceremony, pack.families, pack.received, t, pack)
+  const finished = !!pack.device?.finished_at || !!pack.finishing
+  byId("finish").hidden = finished || pack.closed || !pack.eventId
+  byId("phoneStatus").textContent = pack.device ?
+    "#" + pack.device.id + " · " + pack.device.label + " · " + (pack.device.released_by ?
+      t("प्रशासकले बन्द गरे", "Released by owner") : finished ? t("दर्ता सकियो", "Recording finished") :
+      t("हस्तान्तरण अघि यो फोनको दर्ता सक्नुहोस्।", "Finish recording on this phone before handover.")) :
+    t("फोन दर्ता भएको छैन। अनलाइन भएर सिङ्क गर्नुहोस्।", "Phone not registered yet. Sync online before handover.")
+  if (pack.closed) label("phoneStatus", "दर्ता बन्द छ।", "Register closed.")
+  else if (pack.finishing) label("phoneStatus","दर्ता बन्द भएको जाँच्न सिङ्क गर्नुहोस्।","Finish unconfirmed. Sync to check this phone.")
   const priority = byId("handoverPriority")
   priority.replaceChildren()
   if (ceremony?.requires_verifier) {
@@ -153,8 +164,8 @@ function render() {
       receipts.append(button)
     }
   }
-  byId("corrections").hidden=!!ceremony?.collection_only || !!ceremony?.read_only_register
-  if(!ceremony?.collection_only && !ceremony?.read_only_register) renderCorrections(pack, t, change => run(async () => {
+  byId("corrections").hidden=pack.closed || finished || !!ceremony?.collection_only || !!ceremony?.read_only_register
+  if(!pack.closed && !finished && !ceremony?.collection_only && !ceremony?.read_only_register) renderCorrections(pack, t, change => run(async () => {
     await persist({ ...pack, corrections: [...(pack.corrections ?? []), change] })
     status(t("संशोधन सुरक्षित भयो। सिङ्क भएपछि मात्र जम्मा बदलिन्छ।", "Correction saved. Totals change only after sync."))
     if (navigator.onLine) await sync(false)
@@ -206,7 +217,7 @@ function render() {
   }
   search.oninput = filterFamilies
   filterFamilies()
-  byId("record").hidden = pack.closed || available.length === 0
+  byId("record").hidden = finished || pack.closed || available.length === 0
   const list = byId("entries")
   list.replaceChildren()
   for (const row of pack.entries) {
@@ -236,7 +247,7 @@ function render() {
     }
     list.append(item)
   }
-  byId("remove").disabled = hasOutstanding(pack)
+  byId("remove").disabled = hasOutstanding(pack) || (!!pack.eventId && !pack.closed && !pack.device?.finished_at)
 }
 
 async function run(operation) {
@@ -274,12 +285,14 @@ byId("choose").onsubmit = event => {
     const path = "communities/" + pack.community + "/ceremonies/" + eventId + "/contributions"
     await persist({ ...pack, ceremony, title: ceremony.date + " · " + ceremony.recipient, eventId, path,
       families: snapshot.families, received, closed: false })
+    if (navigator.onLine) await sync(false)
     status(t("अफलाइन लेख्न तयार छ।", "Ready for offline recording."))
   })
 }
 
 function prepareGate() {
   const existing = localStorage.getItem(storageKey)
+  byId("phoneField").hidden = !!existing
   byId("gate").hidden = false
   byId("onlineHistory").hidden = !historyMode || !validGroup
   if (historyMode) label("title", "परिवारको सहयोग इतिहास", "Family contribution history")
@@ -323,7 +336,7 @@ byId("unlock").onsubmit = event => {
       const owner = await identity()
       const next = await fetchHistory(requested, owner)
       await archive("save", key, next)
-      await persist({ owner, community: requested, entries: [], history: true })
+      await persist({ owner, community: requested, entries: [], phone: byId("phone").value.trim(), history: true })
       snapshot = next
       await navigator.storage?.persist?.().catch(() => {})
     } else {
@@ -339,7 +352,8 @@ byId("unlock").onsubmit = event => {
       const ceremony = ceremonies.find(c => String(c.id) === eventId)
       if (ceremony?.read_only_register) throw Error(t("यो खाताबाट योगदान दर्ता गर्न मिल्दैन।", "This account cannot record contributions."))
       if (!ceremony || ceremony.gift_cost !== null) throw Error(t("यो समारोह बन्द छ।", "This ceremony is closed."))
-      await persist({ owner, community, ceremony, title: ceremony.date + " · " + ceremony.recipient, eventId, path, families, received, entries: [], closed: false })
+      await persist({ owner, community, ceremony, title: ceremony.date + " · " + ceremony.recipient, eventId, path, families, received, entries: [], closed: false, phone: byId("phone").value.trim() })
+      await registerPhone()
       await navigator.storage?.persist?.().catch(() => {})
     }
     byId("pass").value = ""
@@ -360,6 +374,7 @@ byId("addGoods").onclick=()=>appendItem(byId("goods"),t)
 byId("record").onsubmit = event => {
   event.preventDefault()
   run(async () => {
+    if (pack.closed || pack.finishing || pack.device?.finished_at) return
     const family = Number(byId("family").value), contributor = byId("name").value.trim()
     if (!contributor || !pack.families.some(f => f.id === family) || pack.entries.some(e => e.family === family) || pack.received.some(e => e.family === family)) {
       throw Error(t("परिवार र नाम जाँच गर्नुहोस्।", "Check the family and contributor name."))
@@ -376,6 +391,18 @@ byId("record").onsubmit = event => {
   })
 }
 
+async function reportPhone(action) {
+  const body = { action, token: pack.token }
+  if (action === "register") body.label = pack.phone || t("फोन", "Phone") + " " + pack.token.slice(0, 6)
+  const device = await api(pack.path.replace(/contributions$/, "devices"), body)
+  await persist({ ...pack, device, finishing: false })
+}
+
+async function registerPhone() {
+  if (!pack.token) await persist({ ...pack, token: crypto.randomUUID() })
+  await reportPhone("register")
+}
+
 async function sync(refreshArchive = true) {
   if (!pack) return
   if (await identity() !== pack.owner) throw Error(t("तयार गर्ने खाताबाट प्रवेश गर्नुहोस्।", "Sign in with the account that downloaded this register."))
@@ -385,10 +412,13 @@ async function sync(refreshArchive = true) {
   const ceremony = events.find(e => String(e.id) === pack.eventId)
   await persist({ ...pack, ceremony, received, closed: !ceremony || ceremony.read_only_register || ceremony.gift_cost !== null })
   if (ceremony?.read_only_register) throw Error(t("यो खाताबाट योगदान दर्ता गर्न मिल्दैन।", "This account cannot record contributions. Unsynced entries remain on this device."))
+  if (pack.closed || pack.device?.finished_at) return
+  await registerPhone()
+  if (pack.device.finished_at) return
   for (const row of pack.entries.filter(e => e.state === "pending")) {
     let update, server
     try {
-      server = await api(pack.path, { family: row.family, contributor: row.contributor, amount: row.amount,items:row.items??[], submission_id: row.id, offline_owner: pack.owner })
+      server = await api(pack.path, { family: row.family, contributor: row.contributor, amount: row.amount,items:row.items??[], submission_id: row.id, offline_owner: pack.owner, recorder_token: pack.token })
       update = { ...row, state: "synced" }
     } catch (error) {
       if (error.status !== 400) throw error
@@ -400,27 +430,37 @@ async function sync(refreshArchive = true) {
     await persist({ ...pack, received: receivedRows, entries: pack.entries.map(e => e.id === row.id ? update : e) })
   }
   await uploadCorrections(pack, api, persist)
+  if (!hasOutstanding(pack)) await reportPhone("sync")
   // A normal save needs just this ceremony's receipts. Refresh the larger
   // archive on unlock, reconnection or a deliberate sync.
   if (pack.history && refreshArchive) await downloadHistory()
   status(hasOutstanding(pack) ?
     t("फरक परेका प्रविष्टि जाँच गर्नुहोस्।", "Review conflicting entries before handover.") : t("सिङ्क पूरा भयो।", "Sync complete."))
 }
+byId("finish").onclick = () => run(async () => {
+  if (!confirm(t("यो फोनको अन्तिम सिङ्क गरी दर्ता बन्द गर्ने?", "Finish this phone after one final sync? This copy will become read-only."))) return
+  await sync(false)
+  if (hasOutstanding(pack) || pack.closed || pack.device?.finished_at) return
+  await persist({ ...pack, finishing: true })
+  await reportPhone("finish")
+  status(t("यो फोनको दर्ता सकियो।", "Recording finished on this phone."))
+})
 byId("sync").onclick = () => run(sync)
 byId("lock").onclick = () => location.reload()
 byId("remove").onclick = () => run(async () => {
-  if (!hasOutstanding(pack) && confirm(t("फोनको प्रतिलिपि हटाउने?", "Remove this device copy? Synced records stay in the portal."))) {
+  if ((!pack.eventId || pack.closed || pack.device?.finished_at) && !hasOutstanding(pack) && confirm(t("फोनको प्रतिलिपि हटाउने?", "Remove this device copy? Synced records stay in the portal."))) {
     if (pack.history && window.indexedDB) await archive("remove")
     localStorage.removeItem(storageKey)
     location.href = byId("back").href
   }
 })
 function retry() {
-  if (!document.hidden && pack && needsUpload(pack) && navigator.onLine && !document.querySelector("#corrections details[open]")) run(sync)
+  if (!document.hidden && pack && (needsUpload(pack) || pack.finishing) && navigator.onLine && !document.querySelector("#corrections details[open]")) run(sync)
 }
 window.addEventListener("online", () => {
   if (document.querySelector("#corrections details[open]")) return
   if (pack?.history) run(sync)
+  else if (pack?.eventId && !pack.device) run(sync)
   else retry()
 })
 

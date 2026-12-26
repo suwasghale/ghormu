@@ -33,7 +33,7 @@ it("compares only earlier exchanges between the selected household and host with
       ],
     },
   }
-  vi.spyOn(apiClient, "get").mockImplementation(async path => structuredClone(sources[path]))
+  vi.spyOn(apiClient, "get").mockImplementation(async path => structuredClone(path.endsWith("/devices") ? [] : sources[path]))
   try {
     render(<Portal english />)
     fireEvent.change(await screen.findByLabelText("Contributing family"), { target: { value: "2" } })
@@ -83,7 +83,7 @@ it.each([false,true])("finalizes the reviewed amount with delegation %s", async 
     [events]: [event],
     [ledger]: [{ id: 1, family: 2, contributor: "Representative", amount: "1250.50" }],
   }
-  vi.spyOn(apiClient, "get").mockImplementation(async path => structuredClone(path.endsWith("/accounts") ? { accounts: [], requests: [] } : data[path]))
+  vi.spyOn(apiClient, "get").mockImplementation(async path => structuredClone(path.endsWith("/devices") ? [] : path.endsWith("/accounts") ? { accounts: [], requests: [] } : data[path]))
   const post = vi.spyOn(apiClient, "post").mockImplementation(async () => {
     event.gift_cost = "100.00"
     event.verifier_label=(delegated ? "Helper · GH004 → " : "")+"Second · GH003 (#2)"
@@ -204,7 +204,7 @@ it("shows synced household progress and opens the BS calendar and correction que
         contributed: 1, outside: 1, corrections: 1 }],
     },
   }
-  vi.spyOn(apiClient, "get").mockImplementation(async path => structuredClone(sources[path]))
+  vi.spyOn(apiClient, "get").mockImplementation(async path => structuredClone(path.endsWith("/devices") ? [] : sources[path]))
   const key = "ghormu.ceremony-recorder.v1"
   localStorage.setItem(key, JSON.stringify({ pendingFor: base + "/ceremonies/3/contributions" }))
   try {

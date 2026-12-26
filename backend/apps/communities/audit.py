@@ -5,7 +5,7 @@ from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, serializers
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 
 from .api import AssignedCommunityMixin, ContributionSerializer, DonatedItem
@@ -15,6 +15,7 @@ from .models import Ceremony, Contribution, ContributionCorrection
 class ContributionChangeSerializer(serializers.Serializer):
     items = DonatedItem(many=True, required=False, max_length=30)
     request_id = serializers.UUIDField()
+    recorder_token = serializers.UUIDField(required=False)
     offline_owner = serializers.UUIDField(required=False)
     expected_revision = serializers.IntegerField(min_value=0)
     contributor = serializers.CharField(max_length=120)
@@ -91,6 +92,14 @@ class CorrectContribution(AssignedCommunityMixin, generics.GenericAPIView):
         )
         form = self.get_serializer(data=request.data)
         form.is_valid(raise_exception=True)
+        token = form.validated_data.pop("recorder_token", None)
+        if (
+            token
+            and not ceremony.recorders.filter(
+                token=token, account=request.user, finished_at=None
+            ).exists()
+        ):
+            raise NotFound()
         data = form.validated_data
         request_id = data["request_id"]
         previous = row.corrections.filter(request_id=request_id).first()

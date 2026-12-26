@@ -19,7 +19,7 @@ it.each(["Collector", "Verifier", "Secretary", "Treasurer", "Auditor"])("limits 
     [base + "/ceremonies/1/contributions"]: [{ id: 1, family: 2, contributor: "Giver", amount: "50.00", revision: 0 }],
     [base + "/ceremonies/1/audit"]: [],
   }
-  const get = vi.spyOn(apiClient, "get").mockImplementation(async path => structuredClone(sources[path]))
+  const get = vi.spyOn(apiClient, "get").mockImplementation(async path => structuredClone(path.endsWith("/devices") ? [] : sources[path]))
   render(<Portal english />)
   await screen.findByText("Role · " + name)
   if (name !== "Secretary") await screen.findByText(/Giver/)
@@ -46,7 +46,7 @@ it("lets an owner grant and revoke a collector for the selected open ceremony", 
   }
   const grant = { email: "team@example.com", role: "collector", ceremony: 1 }
   vi.stubGlobal("confirm", () => true)
-  vi.spyOn(apiClient, "get").mockImplementation(async url => structuredClone(sources[url]))
+  vi.spyOn(apiClient, "get").mockImplementation(async url => structuredClone(url.endsWith("/devices") ? [] : sources[url]))
   const post = vi.spyOn(apiClient, "post").mockImplementation(async url => {
     sources[path] = [{ ...grant, id: 5, granted_at: event.date, revoked_at: url === path ? null : event.date }]
     return {}
@@ -62,4 +62,30 @@ it("lets an owner grant and revoke a collector for the selected open ceremony", 
   fireEvent.click(await screen.findByText("Revoke role"))
   await waitFor(() => expect(post).toHaveBeenCalledWith(path + "/5/revoke", {}))
   await screen.findByText(/Revoked ·/)
+})
+
+it("blocks handover until the owner reconciles an unavailable phone", async () => {
+  const base = "communities/ghale"
+  const path = base + "/ceremonies/1/devices"
+  const sources: Record<string, unknown> = {
+    communities: [{ slug: "ghale", name: "Ghale", role: "owner" }],
+    [base + "/families"]: [{id:1, code:"GH01", representative:"Host"}, {id:2,code:"GH02",representative:"House"}],
+    [base + "/ceremonies"]: [{id:1,host:1,date:"2026-09-02",kind:"marriage", recipient:"Host",gift_cost:null}],
+    [base + "/ceremonies/1/contributions"]: [{id:1,family:2,amount:"100",contributor:"Giver", revision:0}],
+    [base + "/accounts"]: { accounts: [], requests: [] },
+    [path]: [{id:7,label:"Desk",finished_at:null}],
+  }
+  vi.stubGlobal("prompt", () => "Checked paper receipts")
+  vi.stubGlobal("confirm", () => true)
+  vi.spyOn(apiClient,"get").mockImplementation(async url => structuredClone(sources[url]))
+  const post = vi.spyOn(apiClient,"post").mockImplementation(async () => {
+    sources[path] = [{id:7,label:"Desk",finished_at:"2026-09-02T06:00:00Z",released:true}]
+    return {}
+  })
+  render(<Portal english />)
+  await screen.findByText("Awaiting finish · 1 / 1")
+  expect(screen.queryByText("Finalize handover")).toBeNull()
+  fireEvent.click(screen.getByText("Release unavailable phone"))
+  await screen.findByText("Finalize handover")
+  expect(post).toHaveBeenCalledWith(path,{action:"release",device:7,reason:"Checked paper receipts"})
 })

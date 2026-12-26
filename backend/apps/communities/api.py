@@ -260,6 +260,7 @@ class ContributionSerializer(serializers.ModelSerializer):
         max_digits=12, decimal_places=2, min_value=0, default=Decimal("0.00")
     )
     submission_id = serializers.UUIDField(required=False, write_only=True)
+    recorder_token = serializers.UUIDField(required=False, write_only=True)
     offline_owner = serializers.UUIDField(required=False, write_only=True)
 
     def validate(self, attrs):
@@ -285,6 +286,7 @@ class ContributionSerializer(serializers.ModelSerializer):
             "revision",
             "submission_id",
             "offline_owner",
+            "recorder_token",
         )
         validators = []
 
@@ -428,6 +430,14 @@ class Contributions(CommunityRegister):
             host__community=self.community,
         )
         data = serializer.validated_data
+        token = data.pop("recorder_token", None)
+        if (
+            token
+            and not ceremony.recorders.filter(
+                token=token, account=self.request.user, finished_at=None
+            ).exists()
+        ):
+            raise NotFound()
         if submission_id := data.get("submission_id"):
             receipt = Contribution.objects.filter(
                 ceremony=ceremony, submission_id=submission_id
@@ -490,6 +500,10 @@ class Handover(AssignedCommunityMixin, generics.GenericAPIView):
         )
         form = self.get_serializer(data=request.data)
         form.is_valid(raise_exception=True)
+        if ceremony.recorders.filter(finished_at=None).exists():
+            raise ValidationError(
+                "Finish or reconcile all registered devices before handover."
+            )
         if FamilyProposal.objects.filter(
             contribution__ceremony=ceremony, decision="pending"
         ).exists():
