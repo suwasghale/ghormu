@@ -5335,6 +5335,11 @@ components:
           pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
           readOnly: true
           nullable: true
+        readiness:
+          allOf:
+          - $ref: '#/components/schemas/CeremonyReadiness'
+          nullable: true
+          readOnly: true
         collection_only:
           type: boolean
           readOnly: true
@@ -5363,11 +5368,39 @@ components:
       - id
       - kind
       - read_only_register
+      - readiness
       - received_by_name
       - recipient
       - requires_verifier
       - verifier_label
       - verifiers
+    CeremonyReadiness:
+      type: object
+      properties:
+        expected:
+          type: array
+          items:
+            type: integer
+          nullable: true
+        invitations:
+          type: object
+          additionalProperties:
+            type: integer
+        present:
+          type: integer
+        absent:
+          type: integer
+        attending:
+          type: integer
+        requests:
+          type: integer
+      required:
+      - absent
+      - attending
+      - expected
+      - invitations
+      - present
+      - requests
     CeremonyKindEnum:
       enum:
       - marriage

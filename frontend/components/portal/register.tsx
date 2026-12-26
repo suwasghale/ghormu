@@ -1,5 +1,6 @@
 "use client"
 
+import { renderReadiness } from "@/public/recorder/readiness.js"
 import { renderDashboard } from "@/public/recorder/dashboard.js"
 import "@/public/recorder/dashboard.css"
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react"
@@ -23,6 +24,7 @@ function matchesFamily(f: Family, search: string) {
     .some(value => value?.toLowerCase().includes(q))
 }
 type Ceremony = { id: number; kind: string; recipient: string; date: string; host: number; gift_cost: string | null
+  readiness?: { requests: number; expected: number[] | null } | null
   day?: string; acknowledged_at?: string | null; received_by_name?: string
   requires_verifier?: boolean; verifier_label?: string
   verifiers?: { id: number; priority: number; name: string; code: string; grant?: string; principal?: string }[]
@@ -192,10 +194,14 @@ function Ledger({ role, ceremony, events, families, t }: { role: Role; ceremony:
   const canRecord = finance || role === "collector"
   const base = events + "/" + ceremony.id
   const [editing, setEditing] = useState<Entry | null>(null)
-  const entries = useRows<Entry>(base + "/contributions")
+  const report = useRef<HTMLDivElement>(null)
+  const cache = useQueryClient()
+  const { data: rows, isError, isFetching } = useRows<Entry>(base + "/contributions")
   const pending = useSyncExternalStore(watchRecorder, pendingRegister, () => null) === base + "/contributions"
-  if (!entries.data || entries.isError) return <LoadState failed={entries.isError} t={t} />
-  const rows = entries.data
+  useEffect(() => {
+    if (report.current && rows && !isError) renderReadiness(report.current, ceremony, families, rows, t)
+  }, [ceremony, families, rows, t, isError])
+  if (!rows || isError) return <LoadState failed={isError} t={t} />
   const group = events.split("/")[1]
   const total = rows.reduce((sum, row) => sum + Math.round(Number(row.amount) * 100), 0) / 100
   const recorded = new Set(rows.map(row => row.family))
@@ -209,6 +215,19 @@ function Ledger({ role, ceremony, events, families, t }: { role: Role; ceremony:
     </a>}
     <h3 className={heading}>{ceremony.recipient} · {kindNames(t)[ceremony.kind]}</h3>
     <p>{ceremony.day ?? ceremony.date} · {families.find(f => f.id === ceremony.host)?.code}</p>
+    <div className="space-y-2 border-y border-current/20 py-3 text-sm print:hidden">
+      <div ref={report} className="space-y-2" />
+      {ceremony.gift_cost === null && <>
+        <p>{pending ? t("यो फोनमा सिङ्क बाँकी छ।", "This device has unsynced changes.") :
+          t("अन्य फोनको सिङ्क छुट्टै जाँच्नुहोस्।", "Check other recording devices separately.")}</p>
+        {!rows.length && <p>{t("योगदान दर्ता भएको छैन।", "No contributions recorded yet.")}</p>}
+        {ceremony.requires_verifier && <p>{t("हस्तान्तरण प्रमाणित गर्न योग्य", "Eligible handover verifiers")} · {ceremony.verifiers?.length ?? 0}</p>}
+      </>}
+      <button type="button" className="min-h-11 underline" disabled={isFetching}
+        onClick={() => void cache.invalidateQueries({ predicate: q => [events, base + "/contributions", events.replace(/ceremonies$/, "families")].includes(String(q.queryKey[0])) })}>
+        {t("हिसाब ताजा गर्नुहोस्", "Refresh reconciliation")}
+      </button>
+    </div>
     {canRecord && ceremony.gift_cost === null && remaining.length > 0 && <WriteForm path={base + "/contributions"} title={t("योगदान दर्ता गर्नुहोस्", "Record contribution")} t={t}>
       {finance ? <GivingHousehold families={remaining} ceremony={ceremony} group={group} t={t} /> :
         <FamilyField families={remaining} name="family" label={t("योगदान दिने परिवार", "Contributing family")} />}
@@ -255,8 +274,23 @@ function Ledger({ role, ceremony, events, families, t }: { role: Role; ceremony:
       <p>{ceremony.acknowledged_at ? t("बुझिलिने व्यक्ति", "Receipt confirmed by") + " · " + ceremony.received_by_name + " · " + new Date(ceremony.acknowledged_at).toLocaleString(t("ne-NP","en-GB"),{ timeZone:"Asia/Kathmandu" }) + " NPT" : t("आयोजकको पुष्टि बाँकी", "Awaiting host acknowledgement")}</p>
       <button className={action + " print:hidden"} onClick={() => printRegister((ne: string) => ne, group, ceremony, rows, families)}>नेपाली हस्तान्तरण प्रतिवेदन</button>
       <button className={action + " print:hidden"} onClick={() => window.print()}>{t("विवरण छाप्नुहोस्", "Print handover")}</button>
-    </> : role !== "owner" && role !== "verifier" ? null : pending ? <p role="status">{t("हस्तान्तरणअघि यस फोनका अफलाइन प्रविष्टि सिङ्क गरी जाँच गर्नुहोस्।", "Sync and review this device’s offline entries before handover.")}</p> : !editing && rows.length > 0 && <WriteForm path={base + "/handover"} refresh={events} t={t} title={t("हस्तान्तरण पूरा गर्नुहोस्", "Finalize handover")}
+    </> : role !== "owner" && role !== "verifier" ? null : pending ? <p role="status">{t("हस्तान्तरणअघि यस फोनका अफलाइन प्रविष्टि सिङ्क गरी जाँच गर्नुहोस्।", "Sync and review this device’s offline entries before handover.")}</p> : ceremony.readiness?.requests ? <p role="status">{t("पहिले परिवारका निवेदन जाँच्नुहोस्।", "Review pending family requests before handover.")}</p> : !editing && rows.length > 0 && <WriteForm key={rows.map(r => r.id + "-" + r.revision).join(",")} path={base + "/handover"} refresh={events} t={t} title={t("हस्तान्तरण पूरा गर्नुहोस्", "Finalize handover")}
       confirm={t("सबै फोनबाट अफलाइन योगदान सिङ्क भएको जाँच गर्नुभयो? हस्तान्तरणपछि थप दर्ता गर्न मिल्दैन।", "Have all family requests been reviewed and recording devices synced? Finalizing closes this register to further contributions.")}>
+      <fieldset className="grid gap-3">
+        <legend className="mb-2 font-semibold">{t("हस्तान्तरण अघि जाँच", "Before handover")}</legend>
+        <label>{t("उपहार खर्च कटाउनु अघि गनेको नगद (रु.)", "Cash counted before gift costs (NPR)")}
+          <input required type="number" min="0" step="0.01" className={input} onChange={event => {
+            const field = event.currentTarget
+            const mismatch = field.value !== "" && Math.round(field.valueAsNumber * 100) !== Math.round(total * 100)
+            field.setCustomValidity(mismatch ? t("नगद र हिसाब मिलेन।", "Cash does not match the register.") : "")
+            const hint = field.nextElementSibling
+            if (hint) hint.textContent = mismatch ? field.validationMessage : ""
+          }} />
+          <span role="alert" className="block font-semibold" />
+        </label>
+        {withItems > 0 && <label><input required type="checkbox" /> {t("सामानको परिमाण र एकाइ मिलाएँ।", "I checked the goods by quantity and unit.")}</label>}
+        <label><input required type="checkbox" /> {t("सबै फोन सिङ्क भए र फरक परेका विवरण जाँचिए।", "All devices synced and discrepancies reviewed.")}</label>
+      </fieldset>
       {rows.some(row => row.revision > 0) && <input type="hidden" name="expected_revisions"
         value={rows.reduce((sum, row) => sum + row.revision, 0)} />}
       {withItems > 0 && <input type="hidden" name="expected_item_entries" value={withItems} />}
@@ -284,13 +318,13 @@ function Ledger({ role, ceremony, events, families, t }: { role: Role; ceremony:
 function Register({ community, t }: { community: Community; t: Translate }) {
   const base = "communities/" + community.slug
   const events = base + "/ceremonies"
-  const families = useRows<Family>(base + "/families")
+  const familyQuery = useRows<Family>(base + "/families")
   const ceremonies = useRows<Ceremony>(events)
   const [selected, setSelected] = useState("")
   const [search, setSearch] = useState("")
-  if (!families.data || !ceremonies.data || families.isError || ceremonies.isError) return <LoadState failed={families.isError || ceremonies.isError} t={t} />
+  if (!familyQuery.data || !ceremonies.data || familyQuery.isError || ceremonies.isError) return <LoadState failed={familyQuery.isError || ceremonies.isError} t={t} />
   const historyUrl = `/recorder/index.html?community=${encodeURIComponent(community.slug)}&history=1&lang=${t('ne','en')}`
-  const list = families.data
+  const list = familyQuery.data
   const ceremony = ceremonies.data.find(e => String(e.id) === selected) ?? ceremonies.data[0]
   const role = community.role ?? "owner"
   const owner = role === "owner"

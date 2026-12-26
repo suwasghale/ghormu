@@ -1,3 +1,4 @@
+import { renderReadiness } from "./readiness.js"
 import { earlierExchanges, referenceLines } from "./exchange.js"
 import { derive, session } from "./device.js"
 import { appendItem, readItems, hasOutstanding, needsUpload, renderCorrections, uploadCorrections } from "./corrections.js"
@@ -116,6 +117,7 @@ function render() {
   }
   byId("eventTitle").textContent = pack.community + " · " + pack.title
   const ceremony = pack.ceremony ?? snapshot?.ceremonies.find(c => String(c.id) === pack.eventId)
+  renderReadiness(byId("readiness"), ceremony, pack.families, pack.received, t, pack)
   const priority = byId("handoverPriority")
   priority.replaceChildren()
   if (ceremony?.requires_verifier) {

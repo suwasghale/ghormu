@@ -568,6 +568,14 @@ Each branch shows households with no flags divided by registered households. Sel
 
 **Print checklist** prints the filtered households with codes, representatives, branches, issue categories and space for handwritten notes. It omits contact values, exemption reasons and the rest of the family tree. Keep the printed names private.
 
+### Ceremony reconciliation
+
+Open a ceremony in the community portal or unlock its downloaded register. The expected household count comes from the invitation list saved at sagun confirmation, excluding the host. A gift of goods alone counts. Expand **Still to record** or **Outside the invitation list** to review names and codes. These lists are for follow-up. They impose no fixed payment or requirement that every household contribute. An older ceremony without a notice has no confirmed expected count.
+
+The offline register shows the most recent synced figures and provisional totals for this phone. A pending entry already represented in the downloaded receipts is counted once. Conflicts and unconfirmed corrections require review. Attendance is tracked separately from contributions. An accepted email does not confirm that anyone read it.
+
+Before handover, sync each recording phone, resolve conflicts and family requests, then select **Refresh reconciliation** online. The server cannot see unsent data on other devices. Count the full cash before deducting the gift cost, check goods by unit and confirm the eligible verifier present. The portal checks the physical count locally. The API independently checks the ledger total, revisions, item entries, pending requests and verifier eligibility when closing the ceremony.
+
 ### Community roles and access
 
 Existing community administrators are owners. In **Community portal → Community roles and access**, an owner enters a verified account email, selects one role and confirms. Collector and verifier assignments also require an open ceremony. A person can have one active assignment per community. Revoke the current assignment before changing their role or ceremony. Each community manages its own grants independently.

@@ -29,6 +29,7 @@ export function FamilyAccounts({ base, families, t }: {
     setNotice("")
     try {
       await apiClient.post(url, data)
+      void cache.invalidateQueries({ queryKey: [base + "/ceremonies"] })
       if (ceremony) {
         void cache.invalidateQueries({ queryKey: [base + "/dashboard"] })
         const event = base + "/ceremonies/" + ceremony

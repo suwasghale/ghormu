@@ -22,6 +22,7 @@ from .models import (
     FamilyProposal,
     WelfareRequest,
 )
+from .readiness import CeremonyReadiness, readiness_by_event
 
 
 class CommunitySerializer(serializers.ModelSerializer):
@@ -142,6 +143,22 @@ def active_grants(ceremony):
 
 
 class CeremonySerializer(serializers.ModelSerializer):
+    readiness = serializers.SerializerMethodField()
+
+    @cached_property
+    def event_snapshot(self):
+        view = self.context.get("view")
+        if (
+            not isinstance(view, (Ceremonies, CommunityHistory))
+            or view.role == "secretary"
+        ):
+            return None
+        return readiness_by_event(view.community, view.assigned_event)
+
+    @extend_schema_field(CeremonyReadiness(allow_null=True))
+    def get_readiness(self, obj):
+        return self.event_snapshot(obj.pk) if self.event_snapshot else None
+
     read_only_register = serializers.SerializerMethodField()
     collection_only = serializers.SerializerMethodField()
 
@@ -209,6 +226,7 @@ class CeremonySerializer(serializers.ModelSerializer):
             "acknowledged_at",
             "received_by_name",
             "gift_cost",
+            "readiness",
             "collection_only",
             "read_only_register",
             "requires_verifier",

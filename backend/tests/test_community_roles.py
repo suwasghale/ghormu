@@ -1,11 +1,17 @@
+from uuid import uuid4
+
 import pytest
+from django.utils import timezone
 
 from apps.communities.models import (
     Ceremony,
+    CeremonyInvitation,
+    CeremonyRecord,
     Community,
     CommunityAssignment,
     Contribution,
     Family,
+    SagunNotice,
 )
 
 pytestmark = pytest.mark.django_db
@@ -157,3 +163,50 @@ def test_owner_cannot_assign_foreign_event_or_escalate(api_client, setup, other_
     assert api_client.post(base + "roles/", data).status_code == 404
     assert api_client.post(base + "roles/", data | {"role": "owner"}).status_code == 400
     assert not CommunityAssignment.objects.exists()
+
+
+def test_readiness_uses_official_roster_without_host_or_other_ceremonies(
+    api_client, setup, user
+):
+    grant, (event, other), giver = setup
+    notice = SagunNotice.objects.create(
+        id=uuid4(),
+        submission_id=uuid4(),
+        ceremony=event,
+        host=event.host,
+        recipient="Test",
+        kind="other",
+        updated_by=user,
+    )
+    for family in (event.host, giver):
+        invitation = CeremonyInvitation.objects.create(
+            notice=notice, family=family, due_at=timezone.now(), wave=1, state="done"
+        )
+        for section, answer in (("reply", "attending"), ("visit", "present")):
+            CeremonyRecord.objects.create(
+                notice=notice,
+                invitation=invitation,
+                section=section,
+                answer=answer,
+                revision=1,
+                submission_id=uuid4(),
+                updated_by=user,
+            )
+    events = {
+        e["id"]: e["readiness"] for e in api_client.get(base + "ceremonies/").json()
+    }
+    assert events[other.pk]["expected"] is None
+    assert events[event.pk] == {
+        "expected": [giver.pk],
+        "invitations": {"done": 1},
+        "attending": 1,
+        "present": 1,
+        "absent": 0,
+        "requests": 0,
+    }
+    history = api_client.get(base + "history/").json()
+    assert {e["id"]: e["readiness"] for e in history["ceremonies"]} == events
+    grant("collector", event.pk)
+    assert [e["readiness"] for e in api_client.get(base + "ceremonies/").json()] == [
+        events[event.pk]
+    ]

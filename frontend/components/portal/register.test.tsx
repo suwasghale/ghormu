@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, within } from "@testing-library/react"
 import { expect, it, vi } from "vitest"
+import { renderReadiness } from "@/public/recorder/readiness.js"
 import Portal from "./register"
 import { apiClient } from "@/lib/api/client"
 import { printRegister } from "@/public/recorder/exports.js"
@@ -100,7 +101,14 @@ it.each([false,true])("finalizes the reviewed amount with delegation %s", async 
     const cost = await screen.findByLabelText("Collective gift cost (NPR)")
     fireEvent.change(screen.getByLabelText("Handover verifier"),{target:{value:delegated?"10/test-grant":"10"}})
     fireEvent.click(screen.getByLabelText(/selected person is present/))
+    const count = screen.getByLabelText(/Cash counted before gift costs/)
+    fireEvent.change(count, { target: { value: "1250" } })
+    fireEvent.click(screen.getByLabelText(/All devices synced/))
     fireEvent.change(cost, { target: { value: "100.00" } })
+    fireEvent.click(screen.getByRole("button", { name: "Finalize handover" }))
+    expect(post).not.toHaveBeenCalled()
+    expect(screen.getByText("Cash does not match the register.")).toBeInTheDocument()
+    fireEvent.change(count, { target: { value: "1250.50" } })
     fireEvent.click(screen.getByRole("button", { name: "Finalize handover" }))
     expect(await screen.findByRole("button", { name: "Print handover" })).toBeInTheDocument()
     expect(post).toHaveBeenCalledWith(events + "/8/handover", { expected_total: "1250.50", gift_cost: "100.00", verifier:"10", present:"true", ...(delegated?{grant:"test-grant"}:{}) })
@@ -216,4 +224,22 @@ it("shows synced household progress and opens the BS calendar and correction que
     localStorage.removeItem(key)
     vi.restoreAllMocks()
   }
+})
+
+it("keeps off-list gifts, conflicts and a retried upload out of the invited count", () => {
+  const root = document.createElement("div")
+  const ceremony = { readiness: { expected: [2,3,4], invitations: {sent:2, manual:1}, present:1, absent:0, attending:2, requests:1 } }
+  const synced = [{ family: 2, amount: "90.25" }, { family: 5, amount: "9.75" }]
+  const entries = [
+    { family: 2, state: "pending", amount: "90.25" },
+    { family: 3, state: "pending", amount: "0", items: [{name:"Rice",quantity:"2.500",unit:"kg"}] },
+    { family: 4, state: "review", amount: "200" },
+  ]
+  renderReadiness(root, ceremony, [{id:4,code:"GH04",representative:"Remaining"}], synced, (_ne:string,en:string)=>en, {entries})
+  expect(root).toHaveTextContent("2 / 3 invited households recorded")
+  expect(root).toHaveTextContent("GH04 · Remaining")
+  expect(root).toHaveTextContent("Outside the invitation list · 1")
+  expect(root).toHaveTextContent("Provisional total · NPR 100.00 · Rice × 2.5 kg")
+  expect(root).toHaveTextContent("Conflicts 1")
+  expect(root).toHaveTextContent("Pending family requests · 1")
 })
