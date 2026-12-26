@@ -3032,6 +3032,71 @@ paths:
               schema:
                 $ref: '#/components/schemas/SagunRecord'
           description: ''
+  /api/v1/communities/{slug}/backups/:
+    get:
+      operationId: communities_backups_list
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RecoveryLog'
+          description: ''
+    post:
+      operationId: communities_backups_create
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecoveryInputRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RecoveryInputRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RecoveryInputRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecoveryResult'
+          description: ''
   /api/v1/communities/{slug}/dashboard/:
     get:
       operationId: communities_dashboard_retrieve
@@ -12052,6 +12117,80 @@ components:
       - ceremony
       - family
       - followup
+    RecoveryInputActionEnum:
+      enum:
+      - export
+      - preview
+      - restore
+      type: string
+      description: |-
+        * `export` - export
+        * `preview` - preview
+        * `restore` - restore
+    RecoveryInputRequest:
+      type: object
+      properties:
+        action:
+          $ref: '#/components/schemas/RecoveryInputActionEnum'
+        archive:
+          type: string
+          minLength: 1
+          maxLength: 8388608
+        ticket:
+          type: string
+          minLength: 1
+          maxLength: 1024
+        confirm:
+          type: string
+          minLength: 1
+          maxLength: 64
+      required:
+      - action
+    RecoveryLog:
+      type: object
+      properties:
+        actor:
+          type: string
+          format: uuid
+          description: Unique identifier for the user.
+          nullable: true
+        action:
+          type: string
+          maxLength: 16
+        archive_id:
+          type: string
+          format: uuid
+          nullable: true
+        records:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        recorded_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - action
+      - recorded_at
+    RecoveryResult:
+      type: object
+      properties:
+        state:
+          type: string
+        created:
+          type: string
+          format: date-time
+        counts:
+          type: object
+          additionalProperties:
+            type: integer
+        archive:
+          type: string
+        ticket:
+          type: string
+      required:
+      - state
     History:
       type: object
       properties:

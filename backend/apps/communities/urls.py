@@ -12,12 +12,14 @@ from . import (
     invitations,
     meetings,
     onboarding,
+    recovery,
     sagun,
     treasury,
     welfare,
 )
 
 urlpatterns = [
+    path("<slug:slug>/backups/", recovery.Recovery.as_view()),
     path("<slug:slug>/tree/import/", onboarding.ImportHouseholds.as_view()),
     path("<slug:slug>/dashboard/", dashboard.Dashboard.as_view()),
     path(

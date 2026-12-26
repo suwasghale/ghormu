@@ -301,6 +301,14 @@ dc up -d --no-build --no-deps --wait backup-scheduler
 Incompatible schemas need a separately reviewed database recovery procedure;
 deployment never reverses migrations or deletes volumes.
 
+### Community-level recovery
+
+The administrator portal uses the original community ID, slug, prefix, referenced user IDs and Django signing key. Keep the original production environment backed up privately alongside the database recovery plan. An archive cannot recreate accounts, rotate permissions, move data to a different community or merge missing rows into a populated register. Use a scratch database restore and operator review for partial loss, missing accounts, incompatible schema versions, missing signing keys or a complete server rebuild.
+
+The server signs and compresses the community data. The browser encrypts the signed payload with AES-GCM using a fresh salt and IV and the recorder's existing PBKDF2 key derivation. The passphrase stays on the device. Use HTTPS. Treat the signed API payload and downloaded files as confidential. The signed payload is limited to 8 MiB. Larger communities should use the database backup procedure. The portal download is separate from the scheduled PostgreSQL dumps and does not change their format.
+
+For a recovery drill, use an isolated disposable copy with outbound mail and workers disabled. Verify target identity, account references, schema and record counts before proceeding. Preserve the original database sequences when restoring explicit IDs. Check the next generated IDs against the largest restored IDs before resuming writes. Inspect the community activity log and recheck pending notifications, permissions and financial balances.
+
 ## Monitoring
 
 The **Uptime** workflow checks the pages, `/health/ready/`, robots, sitemap,

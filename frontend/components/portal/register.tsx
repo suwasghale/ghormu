@@ -4,6 +4,7 @@ import { renderDashboard } from "@/public/recorder/dashboard.js"
 import "@/public/recorder/dashboard.css"
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react"
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query"
+import { Backups } from "./backups"
 import { FamilyAccounts } from "./accounts"
 import { AuditLog, CorrectionForm } from "./audit"
 import { ItemFields, type Item } from "./items"
@@ -301,6 +302,7 @@ function Register({ community, t }: { community: Community; t: Translate }) {
       href={`/recorder/welfare.html?community=${encodeURIComponent(community.slug)}&lang=${t("ne","en")}`}>
       {t("सहायता समिति र भुक्तानी", "Assistance committee and payments")}
     </a>
+    <Backups slug={community.slug} t={t} />
     <FamilyAccounts base={base} families={list} t={t} />
     <section className={card + " print:hidden"}>
       <h2 className={heading}>{t("परिवार दर्ता", "Family register")} · {list.length}</h2>

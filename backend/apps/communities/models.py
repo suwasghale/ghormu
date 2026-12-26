@@ -809,3 +809,20 @@ class CeremonyRecord(models.Model):
 
     def __str__(self):
         return f"{self.notice_id} · {self.section} · {self.invitation_id}"
+
+
+class RecoveryEvent(models.Model):
+    community = models.ForeignKey(Community, on_delete=models.PROTECT)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL
+    )
+    action = models.CharField(max_length=16)
+    archive_id = models.UUIDField(null=True)
+    records = models.PositiveIntegerField(default=0)
+    recorded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-pk"]
+
+    def __str__(self):
+        return f"{self.community_id} / {self.action} / {self.recorded_at}"

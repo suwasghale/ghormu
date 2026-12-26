@@ -568,6 +568,18 @@ Each branch shows households with no flags divided by registered households. Sel
 
 **Print checklist** prints the filtered households with codes, representatives, branches, issue categories and space for handwritten notes. It omits contact values, exemption reasons and the rest of the family tree. Keep the printed names private.
 
+### Community backup and recovery
+
+An assigned administrator can open **Community portal → Backup and recovery** online. The backup includes synced records for the selected community, including private contacts, family links, contributions and corrections, invitations, handovers, open-vote ballots, meeting decisions, treasury and welfare data. It excludes user accounts, authentication secrets, administrator assignments, backup activity logs, site media and unsynced device queues. The existing production database scheduler covers the wider database. See [Backups and recovery](docs/DEPLOYMENT.md#backups-and-recovery).
+
+1. Sync every device that holds pending entries. Check the community name. Choose a unique passphrase of at least 12 characters and download the encrypted `.ghormu` file. Keep a second copy away from the phone and store the passphrase separately. Lost passphrases cannot be reset.
+2. Select the downloaded file, enter the passphrase and choose **Verify and preview**. This checks the file, community, server signature and linked records without inserting household data. Compare the displayed counts with the register. An occupied register blocks restoration even when the file is valid.
+3. Only for a genuinely empty register on the original installation, review the preview and type the exact community slug within 10 minutes. The server checks the target again and inserts all records in one transaction. Existing records are never replaced. Never delete a register just to enable restoration. If the request times out, check the activity and register before retrying.
+4. Verify balances, family relationships, open ceremonies, handover authority and decisions. Review household access before granting it again. Restored access links are revoked and unsent or in-flight invitations move to manual follow-up. Check whether partially sent invitations were already delivered.
+5. **Last 50 backup actions** shows server activity, including actor and archive references. Issuance means the server prepared the archive. Verify the downloaded copy to confirm it reached the device. Wrong passphrases fail locally and do not create server activity.
+
+**If a phone is lost**, revoke its sessions and secure the original account. On a trusted replacement, sign in and download fresh encrypted copies of the register and history. If the server still has the data, skip restoration. Changes present only on a missing device cannot be recovered from a server backup. After a server recovery, reconcile any remaining device queues with the restored records before reconnecting them.
+
 ### Annual community reports
 
 Select **Family register → Annual reports and comparison** in the administrator portal. Choose online viewing or unlock the encrypted family history on a trusted device. If the history was saved before annual reports were added, select **Sync now** online once. Return to the history screen and expand **Annual reports** to work offline.

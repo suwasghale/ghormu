@@ -57,6 +57,8 @@ async function forward(request: Request, path: string[]) {
      ArrayBuffer for the same reason: `text()` would corrupt binary. */
   const contentType = request.headers.get('content-type')
 
+  const longRequest = UPLOAD_ROUTES.has(route) ||
+    (request.method === 'POST' && /^communities\/[a-zA-Z0-9_-]+\/backups$/.test(route))
   const upstream = await backendFetch(target, {
     method: request.method,
     headers: {
@@ -66,7 +68,7 @@ async function forward(request: Request, path: string[]) {
     },
     ...(hasBody ? { body: await request.arrayBuffer() } : {}),
     cache: 'no-store',
-    signal: AbortSignal.timeout(UPLOAD_ROUTES.has(route) ? UPLOAD_TIMEOUT_MS : REQUEST_TIMEOUT_MS),
+    signal: AbortSignal.timeout(longRequest ? UPLOAD_TIMEOUT_MS : REQUEST_TIMEOUT_MS),
   }, request).catch(() => null)
 
   if (!upstream) {
