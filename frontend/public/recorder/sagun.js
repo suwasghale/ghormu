@@ -25,17 +25,8 @@ export function display(iso) {
   return bs ? digits(bs.day)+" "+months[bs.month]+" "+digits(bs.year)+" ("+iso+")" : iso
 }
 
-export function sagunRegister(parent, data, {t,add,field,choice,submit,status,dirty,editable,localDraft,update,button,when,contacted}) {
-  const box = add(parent,"details")
-  box.id = "sagun"
-  box.open = location.hash === "#sagun"
-  add(box,"summary",t("समारोहको सूचना र सगुन","Ceremony notices and sagun"))
-  const families = new Map(data.families.map(f=>[f.id,f.code+" · "+f.representative]))
-  const kinds = {marriage:t("विवाह","Marriage"), chhewar:t("छेवर","Chhewar"), gufa_basne:t("गुफा बस्ने","Gufa Basne"), other:t("अन्य","Other")}
-  const today = new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Kathmandu"}).format(new Date())
-
-  function calendar(parent,title,initial) {
-    const bs = parts(initial || today)
+export function bsCalendar(parent,title,initial,{add,choice,t,field}) {
+    const bs = parts(initial)
     const group = add(parent,"fieldset")
     add(group,"legend",title+" · वि.सं.")
     const row = add(group,"div")
@@ -61,6 +52,16 @@ export function sagunRegister(parent, data, {t,add,field,choice,submit,status,di
     return {group,value}
   }
 
+export function sagunRegister(parent, data, {t,add,field,choice,submit,status,dirty,editable,localDraft,update,button,when,contacted}) {
+  const box = add(parent,"details")
+  box.id = "sagun"
+  box.open = location.hash === "#sagun"
+  add(box,"summary",t("समारोहको सूचना र सगुन","Ceremony notices and sagun"))
+  const families = new Map(data.families.map(f=>[f.id,f.code+" · "+f.representative]))
+  const kinds = {marriage:t("विवाह","Marriage"), chhewar:t("छेवर","Chhewar"), gufa_basne:t("गुफा बस्ने","Gufa Basne"), other:t("अन्य","Other")}
+  const today = new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Kathmandu"}).format(new Date())
+
+  const calendar = (parent,title,initial) => bsCalendar(parent,title,initial || today,{add,choice,t,field})
   add(box,"p",t("मौखिक सूचना मस्यौदामा रहन्छ। सगुन प्राप्ति पुष्टि र सिङ्क भएपछि मात्र योगदान दर्ता खुल्छ।",
     "Save verbal news as a draft. Contributions open when the sagun receipt syncs."))
   const drafts = localDraft ? [localDraft] : data.sagun.filter(n=>!n.ceremony)
@@ -106,7 +107,7 @@ export function sagunRegister(parent, data, {t,add,field,choice,submit,status,di
       item.value=t("रक्सी","Raksi")
       function receivers() {
         const home=data.families.find(f=>f.id===Number(host.value))
-        const people=home?.handover_plan ? home.verifier_order.map(id=>data.people.find(p=>p.id===id)) : data.people.filter(p=>p.role==="main")
+        const people=home?.handover_plan ? home.verifier_order.map(id=>data.people.find(p=>p.id===id)) : data.people.filter(p=>!p.deceased_on && p.role==="main")
         receiver.replaceChildren(new Option(t("व्यक्ति छान्नुहोस्","Select person"),""))
         for(const p of people) if(p && p.family!==home?.id) receiver.add(new Option(p.name+" · "+families.get(p.family),p.id))
         hint.textContent=receiver.length===1 ? t("पहिले मुख्य परिवार वा हस्तान्तरण सूची जाँच्नुहोस्।","Check main family profiles or handover priorities first.") : ""

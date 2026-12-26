@@ -363,7 +363,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v29")
+      const cache = await caches.open("ceremony-recorder-shell-v30")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")
@@ -1043,6 +1043,7 @@ test("family tree follows generations and syncs an encrypted offline child", asy
     await expect(page.locator("#actions")).toContainText("GH001-1-1 · Dawa")
     await expect(page.getByText("Separate kitchens")).toBeVisible()
     expect(changes).toHaveLength(1)
+    expect(changes[0]).toMatchObject({effective_on: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),after_death:false,activate_branch:false})
     await context.setOffline(true)
     await page.getByText("Ancestral branches and household codes").click()
     await page.getByText("Assign permanent code").click()
@@ -1477,6 +1478,77 @@ test("offline household review filters branches and prints only a private checkl
     await page.evaluate(()=>window.dispatchEvent(new Event("afterprint")))
     await expect(sheet).toHaveCount(0)
   }finally{
+    server.closeAllConnections()
+    await new Promise<void>(resolve=>server.close(()=>resolve()))
+  }
+})
+
+
+test("succession preserves the household after an encrypted offline restart", async ({page, context}) => {
+  const owner = "3dc7111a-c023-4bb9-a74a-ce75d85cf5d9"
+  const changes: Record<string,unknown>[] = []
+  const server = createServer(async (req,res) => {
+    const url = new URL(req.url!, "http://localhost").pathname
+    if (isAsset(url)) {
+      res.setHeader("Content-Type", assetType(url))
+      return res.end(await readFile(path.join(process.cwd(), "public", url)))
+    }
+    res.setHeader("Content-Type","application/json")
+    const json = (value: unknown) => res.end(JSON.stringify(value))
+    if (url.endsWith("/auth/me")) return json({data:{id:owner}})
+    if (url.endsWith("/tree/changes")) {
+      const chunks = []
+      for await (const chunk of req) chunks.push(chunk)
+      const body = JSON.parse(Buffer.concat(chunks).toString())
+      changes.push({...body, recorded_at:new Date().toISOString(), recorded_by:owner, previous:"Pema", representative:"Dawa"})
+      return json(changes[0])
+    }
+    if (!url.endsWith("/tree")) return res.writeHead(404).end()
+    const done = !!changes.length
+    const shared = {family:1, partners:[], revision:1}
+    return json({owner,community:"ghale",as_of:new Date().toISOString(),changes,
+      families:[{id:1, code:"GH-01", representative:done?"Dawa":"Pema",representative_person:done?"b":"a",revision:0}],
+      people:[
+        {...shared,id:"a",name:"Pema",role:"cheli",participation:done?"exempt":"independent",parents:[],deceased_on:changes[0]?.effective_on},
+        {...shared,id:"b",name:"Dawa",role:"bhanja",participation:done?"independent":"shared",parents:["a"],lineage_parent:"a"},
+        {...shared,id:"c",name:"Sister",role:"bhanji",participation:"shared",parents:["a"],lineage_parent:"a"},
+      ]})
+  })
+  await new Promise<void>(resolve=>server.listen(0,"127.0.0.1",resolve))
+  const origin = "http://127.0.0.1:"+(server.address() as AddressInfo).port
+  try {
+    await page.setViewportSize({width:375,height:740})
+    await page.goto(origin+"/recorder/tree.html?community=ghale&lang=en")
+    await page.getByLabel("Device passphrase").fill("offline test register")
+    await page.getByText("Enable offline tree").click()
+    await expect(page.getByRole("status")).toHaveText("Up to date.")
+    await context.setOffline(true)
+    await page.getByText("Choose representative or split household").click()
+    const form=page.locator("#actions details[open]")
+    await form.getByLabel("Change type").selectOption("succession")
+    const head=form.getByLabel(/GH-01 · Representative/)
+    await expect(head.locator("option")).toHaveCount(2)
+    await head.selectOption("b")
+    await form.getByLabel("Year").selectOption("2082")
+    await form.getByLabel("Month").selectOption("0")
+    await form.getByLabel("Day").selectOption("1")
+    await expect(form).toContainText("2025-04-14")
+    await form.getByLabel("Reason for change").fill("Confirmed by the family")
+    page.once("dialog",dialog=>dialog.accept())
+    await form.getByText("Confirm household change").click()
+    await expect(page.locator("#overview")).toContainText("Pending sync 1")
+    await page.reload()
+    await expect(page.locator("body")).not.toContainText("Confirmed by the family")
+    await page.getByLabel("Device passphrase").fill("offline test register")
+    await page.getByText("Unlock").click()
+    await expect(page.locator("#overview")).toContainText("Confirmed by the family")
+    await context.setOffline(false)
+    await expect(page.getByRole("status")).toHaveText("Up to date.")
+    expect(changes).toHaveLength(1)
+    expect(changes[0]).toMatchObject({family:1,after_death:true,effective_on:"2025-04-14",moving:[],branch_head:null})
+    await page.getByText("Household history").click()
+    await expect(page.locator("#actions")).toContainText("GH-01 · Pema → Dawa")
+  } finally {
     server.closeAllConnections()
     await new Promise<void>(resolve=>server.close(()=>resolve()))
   }

@@ -592,6 +592,8 @@ class FamilyPerson(models.Model):
         max_length=12, choices=Participation, default=Participation.REVIEW
     )
     exemption_reason = models.CharField(max_length=200, blank=True)
+    deceased_on = models.DateField(null=True, blank=True, editable=False)
+    continued_role = models.CharField(max_length=12, blank=True, editable=False)
     profile_change = models.UUIDField(null=True, editable=False)
     birth_year = models.PositiveSmallIntegerField(null=True, blank=True)
     parents = models.ManyToManyField(
@@ -617,6 +619,7 @@ class FamilyPerson(models.Model):
 
 
 class HouseholdChange(models.Model):
+    effective_on = models.DateField(null=True, editable=False)
     submission_id = models.UUIDField(unique=True)
     family = models.ForeignKey(Family, on_delete=models.PROTECT)
     branch = models.OneToOneField(

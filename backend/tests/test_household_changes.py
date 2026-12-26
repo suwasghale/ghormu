@@ -2,6 +2,7 @@ from uuid import uuid4
 
 import pytest
 
+from apps.communities.invitations import active_households
 from apps.communities.models import (
     Ceremony,
     Community,
@@ -126,3 +127,134 @@ def test_scope_and_stale(register, api_client, other_user):
     assert api_client.post(url, payload, format="json").status_code in (403, 404)
     assert not HouseholdChange.objects.exists()
     assert Family.objects.count() == 2
+
+
+def contributing_home(register):
+    home, mother, son, payload = register
+    home.representative_person = mother
+    home.save()
+    mother.role = "cheli"
+    mother.participation = "independent"
+    mother.save()
+    son.role = "bhanja"
+    son.lineage_parent = mother
+    son.participation = "shared"
+    son.save()
+    payload["effective_on"] = "2025-01-01"
+    return register
+
+
+def test_successor_inherits_without_a_second_contribution(register, api_client, user):
+    home, mother, son, payload = contributing_home(register)
+    event = Ceremony.objects.create(
+        host=home, kind="other", recipient="Old", date="2024-01-01"
+    )
+    payment = Contribution.objects.create(
+        ceremony=event,
+        family=home,
+        amount=100,
+        contributor=mother.name,
+        recorded_by=user,
+    )
+    payload.update(
+        after_death=True, moving=[], branch_head=None, representative=str(son.pk)
+    )
+    for invalid in ({"effective_on": "2099-01-01"}, {"effective_on": None}):
+        assert (
+            api_client.post(url, {**payload, **invalid}, format="json").status_code
+            == 400
+        )
+    response = api_client.post(url, payload, format="json")
+    assert response.status_code == 200, response.content
+    assert (
+        response.data["after_death"] and response.data["effective_on"] == "2025-01-01"
+    )
+    assert api_client.post(url, payload, format="json").data == response.data
+    home.refresh_from_db()
+    mother.refresh_from_db()
+    son.refresh_from_db()
+    payment.refresh_from_db()
+    assert home.code == "GH001" and home.representative_person == son
+    assert str(mother.deceased_on) == "2025-01-01" and mother.participation == "exempt"
+    assert not son.married and son.parents.get() == mother
+    assert active_households(home.community_id) == {home.pk: "bhanja"}
+    assert payment.family == home and payment.contributor == mother.name
+    assert HouseholdChange.objects.count() == 1
+
+
+def test_cheli_daughter_cannot_inherit_but_can_split(register, api_client):
+    home, mother, daughter, payload = contributing_home(register)
+    daughter.role = "bhanji"
+    daughter.save()
+    succession = dict(
+        payload,
+        after_death=True,
+        moving=[],
+        branch_head=None,
+        representative=str(daughter.pk),
+    )
+    assert api_client.post(url, succession, format="json").status_code == 400
+    payload["activate_branch"] = True
+    assert api_client.post(url, payload, format="json").status_code == 400
+    assert (
+        not Family.objects.filter(community=home.community).exclude(pk=home.pk).exists()
+    )
+    daughter.married = True
+    daughter.save()
+    response = api_client.post(url, payload, format="json")
+    assert response.status_code == 200, response.content
+    daughter.refresh_from_db()
+    assert daughter.separated and daughter.family.parent == home
+    assert active_households(home.community_id) == {
+        home.pk: "cheli",
+        daughter.family_id: "bhanji",
+    }
+    assert api_client.post(url, payload, format="json").data == response.data
+
+
+def test_cheli_partner_continues_same_invitation_wave(register, api_client, user):
+    home, mother, _, payload = contributing_home(register)
+    husband = FamilyPerson.objects.create(family=home, name="Partner", edited_by=user)
+    mother.partners.add(husband)
+    payload["roster"][str(husband.pk)] = 1
+    payload.update(
+        after_death=True, moving=[], branch_head=None, representative=str(husband.pk)
+    )
+    assert api_client.post(url, payload, format="json").status_code == 200
+    assert active_households(home.community_id) == {home.pk: "cheli"}
+
+
+def test_splitting_preserves_exemption(register, api_client):
+    _, _, person, payload = contributing_home(register)
+    person.married = True
+    person.participation = "exempt"
+    person.exemption_reason = "Lives outside the service area"
+    person.save()
+    assert (
+        api_client.post(
+            url, {**payload, "activate_branch": True}, format="json"
+        ).status_code
+        == 400
+    )
+    assert api_client.post(url, payload, format="json").status_code == 200
+    person.refresh_from_db()
+    assert (
+        person.participation == "exempt"
+        and person.exemption_reason == "Lives outside the service area"
+    )
+
+
+def test_only_linked_son_can_continue_bhanji_home(register, api_client):
+    home, parent, child, payload = contributing_home(register)
+    parent.role = "bhanji"
+    parent.save()
+    child.role = "daughter"
+    child.save()
+    payload.update(
+        after_death=True, moving=[], branch_head=None, representative=str(child.pk)
+    )
+    assert api_client.post(url, payload, format="json").status_code == 400
+    child.role = "son"
+    child.save()
+    assert api_client.post(url, payload, format="json").status_code == 200
+    assert active_households(home.community_id) == {home.pk: "son"}

@@ -568,6 +568,16 @@ Each branch shows households with no flags divided by registered households. Sel
 
 **Print checklist** prints the filtered households with codes, representatives, branches, issue categories and space for handwritten notes. It omits contact values, exemption reasons and the rest of the family tree. Keep the printed names private.
 
+### Household succession and separation
+
+In **Family tree → Choose representative or split household**, select the effective date in BS. Check the AD preview, names and household code before confirming. Offline changes remain in the encrypted tree until the original account reconnects. A stale household or roster needs review. Dates document when a change happened. Updates take effect on sync and leave past contributions and existing invitation lists intact.
+
+- **Appoint representative** changes the name used for the household. It leaves contribution eligibility unchanged.
+- **Succession after death** requires a linked, independent representative. Select the actual date of death. A Cheli’s linked son (Bhanja) or linked partner with an unclassified role can continue her household. For a Bhanja or Bhanji, the linked next-generation son can continue it. A main household uses another main member. The successor must live in the same household. Continuing an existing household does not require marriage or a split. The previous person stays in the tree and is excluded from new handovers. Only an owner can transfer priority lists.
+- **Split household** assigns the new code at sync. Select the moving members and both representatives. To activate an eligible married representative immediately, confirm separate residence. Linked children must live apart from their lineage parent. Otherwise review participation after the split. Next-generation daughters remain optional.
+
+Review household login access, contacts and outstanding delegations separately. Neither action moves previous payments or account access to a new household. Apply migration 0025_household_succession before serving this update.
+
 ### Recording phones and handover
 
 Apply migration 0024_recording_devices and refresh the recorder online before using this workflow. Assign a collector to the ceremony under **Community roles and access**. Each collector signs in with their own account, opens the ceremony recorder and downloads the register while connected. Give the phone a short label such as “Entrance” or “Kitchen”. Owners and treasurers can also record. Check that each phone has a number in **Recording phones** before travelling offline.

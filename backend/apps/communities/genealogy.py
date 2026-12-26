@@ -55,6 +55,8 @@ class PersonRecord(serializers.ModelSerializer):
             "participation",
             "exemption_reason",
             "profile_change",
+            "deceased_on",
+            "continued_role",
             "parents",
             "partners",
             "revision",
@@ -71,7 +73,9 @@ class TreeHousehold(FamilySerializer):
         return [
             str(m.person_id)
             for m in obj.handover_plan.members.all()
-            if m.household_id == m.person.family_id and m.household_id != obj.pk
+            if not m.person.deceased_on
+            and m.household_id == m.person.family_id
+            and m.household_id != obj.pk
         ]
 
     class Meta(FamilySerializer.Meta):
@@ -88,6 +92,11 @@ class TreeHousehold(FamilySerializer):
 
 
 class HouseholdChangeRecord(serializers.ModelSerializer):
+    after_death = serializers.BooleanField(source="payload.after_death", default=False)
+    activate_branch = serializers.BooleanField(
+        source="payload.activate_branch", default=False
+    )
+
     class Meta:
         model = HouseholdChange
         fields = (
@@ -97,6 +106,9 @@ class HouseholdChangeRecord(serializers.ModelSerializer):
             "previous",
             "representative",
             "branch_head",
+            "effective_on",
+            "after_death",
+            "activate_branch",
             "moved",
             "reason",
             "recorded_by",
@@ -280,7 +292,10 @@ class FamilyTree(AssignedCommunityMixin, generics.GenericAPIView):
             if person.lineage_parent_id and person.lineage_parent_id not in parents:
                 raise ValidationError("Update the contribution relationship first.")
             if person.family_id != family.pk and (
-                person.role != "unset" or person.lineage_children.exists()
+                person.deceased_on
+                or person.continued_role
+                or person.role != "unset"
+                or person.lineage_children.exists()
             ):
                 raise ValidationError(
                     "Use household separation or clear the relationship first."
@@ -327,6 +342,10 @@ class FamilyTree(AssignedCommunityMixin, generics.GenericAPIView):
 
 
 class HouseholdAction(serializers.Serializer):
+    effective_on = serializers.DateField(required=False)
+    after_death = serializers.BooleanField(required=False)
+    activate_branch = serializers.BooleanField(required=False)
+
     transfer_hosts = serializers.DictField(
         child=serializers.UUIDField(), required=False, allow_empty=False
     )
@@ -339,6 +358,53 @@ class HouseholdAction(serializers.Serializer):
     moving = serializers.ListField(child=serializers.UUIDField())
     branch_head = serializers.UUIDField(allow_null=True)
     reason = serializers.CharField(max_length=300)
+
+
+def succeed(previous, successor, effective, user):
+    if not previous or previous.deceased_on or previous.participation != "independent":
+        raise ValidationError("Link the current contributing representative first.")
+    if successor.participation in ("exempt", "optional"):
+        raise ValidationError("Review the successor's participation first.")
+    partner = previous.partners.filter(pk=successor.pk).exists()
+    son = (
+        successor.lineage_parent_id == previous.pk
+        and successor.parents.filter(pk=previous.pk).exists()
+    )
+    role = previous.continued_role or previous.role
+    if role == "cheli":
+        if previous.role == "unset":
+            son = (
+                successor.parents.filter(pk=previous.pk).exists()
+                and successor.parents.filter(
+                    pk=successor.lineage_parent_id,
+                    role="cheli",
+                    family=previous.family,
+                    deceased_on__isnull=False,
+                ).exists()
+            )
+        eligible = (son and successor.role == "bhanja") or (
+            partner and previous.role == "cheli" and successor.role == "unset"
+        )
+    elif role in ("bhanja", "bhanji"):
+        eligible = son and successor.role == "son"
+    else:
+        eligible = role == "main" and successor.role == "main"
+    if not eligible:
+        raise ValidationError("Choose an eligible linked successor in this household.")
+    if any(
+        p.birth_year and p.birth_year > effective.year for p in (previous, successor)
+    ):
+        raise ValidationError("Check the effective date against birth years.")
+    previous.deceased_on = effective
+    previous.participation = "exempt"
+    previous.exemption_reason = "Deceased"
+    successor.participation = "independent"
+    successor.continued_role = role if successor.role == "unset" else successor.role
+    for person in (previous, successor):
+        person.revision += 1
+        person.profile_change = None
+        person.edited_by = user
+        person.save()
 
 
 def next_branch_code(family):
@@ -406,7 +472,59 @@ class HouseholdChanges(AssignedCommunityMixin, generics.GenericAPIView):
         elif branch_head is not None or family.representative_person_id == head:
             raise ValidationError("Select a new representative.")
 
+        today = timezone.localdate(timezone=ZoneInfo("Asia/Kathmandu"))
+        effective = data.get("effective_on", today)
+        last = HouseholdChange.objects.filter(family=family).order_by("-pk").first()
+        origin = HouseholdChange.objects.filter(branch=family).first()
+        if effective > today or any(
+            c and c.effective_on and effective < c.effective_on for c in (last, origin)
+        ):
+            raise ValidationError("Check the effective date against household history.")
+        if people[head].deceased_on or any(people[pk].deceased_on for pk in moving):
+            raise ValidationError(
+                "A deceased member cannot move or represent a household."
+            )
+        if data.get("after_death"):
+            if moving or not data.get("effective_on"):
+                raise ValidationError(
+                    "Confirm the succession date separately from a split."
+                )
+            succeed(
+                people.get(family.representative_person_id),
+                people[head],
+                effective,
+                request.user,
+            )
+        if data.get("activate_branch"):
+            if not moving:
+                raise ValidationError("Select members for the new household.")
+            candidate = people[branch_head]
+            if (
+                not candidate.married
+                or candidate.role not in ("main", "cheli", "bhanja", "bhanji", "son")
+                or candidate.participation not in ("shared", "review")
+                or (candidate.birth_year and candidate.birth_year > effective.year)
+            ):
+                raise ValidationError(
+                    "Review the married member's contribution eligibility."
+                )
+            if candidate.role in ("bhanja", "bhanji", "son"):
+                allowed = ["cheli"] if candidate.role != "son" else ["bhanja", "bhanji"]
+                if (
+                    not candidate.parents.filter(
+                        pk=candidate.lineage_parent_id,
+                        role__in=allowed,
+                        family__community=community,
+                    )
+                    .exclude(pk__in=moving)
+                    .exists()
+                ):
+                    raise ValidationError(
+                        "The linked parent must remain in a different household."
+                    )
         if "transfer_hosts" in data:
+            if self.role != "owner":
+                raise PermissionDenied()
             if moving or not family.representative_person_id:
                 raise ValidationError(
                     "Select a linked predecessor and appoint a successor."
@@ -438,16 +556,24 @@ class HouseholdChanges(AssignedCommunityMixin, generics.GenericAPIView):
                 raise ValidationError(
                     "Branch code unavailable. Refresh and retry."
                 ) from exc
+            # Exemptions belong to the person, even when their household changes.
+            family.people.filter(pk__in=moving).exclude(participation="exempt").update(
+                participation="review", exemption_reason=""
+            )
             family.people.filter(pk__in=moving).update(
                 family=branch,
-                participation="review",
+                continued_role="",
                 separated=False,
-                exemption_reason="",
                 profile_change=None,
                 revision=F("revision") + 1,
                 edited_by=request.user,
                 updated_at=timezone.now(),
             )
+
+            if data.get("activate_branch"):
+                branch.people.filter(pk=branch_head).update(
+                    participation="independent", separated=True
+                )
 
         family.representative_person = people[head]
         family.representative = people[head].name
@@ -456,6 +582,7 @@ class HouseholdChanges(AssignedCommunityMixin, generics.GenericAPIView):
             update_fields=["representative_person", "representative", "revision"]
         )
         event = HouseholdChange.objects.create(
+            effective_on=effective,
             family=family,
             branch=branch,
             submission_id=data["submission_id"],
@@ -500,6 +627,8 @@ class Kinship(AssignedCommunityMixin, generics.GenericAPIView):
         person = get_object_or_404(
             FamilyPerson, pk=data["id"], family__community=community
         )
+        if person.deceased_on:
+            raise ValidationError("A deceased person cannot participate.")
         values = {
             k: data[k]
             for k in (
@@ -521,6 +650,13 @@ class Kinship(AssignedCommunityMixin, generics.GenericAPIView):
         status = data["participation"]
         child = role in ("bhanja", "bhanji")
         descendant = role in ("son", "daughter")
+        continuing = (
+            bool(person.continued_role)
+            and status == "independent"
+            and person.participation == "independent"
+            and role == person.role
+            and data["lineage_parent"] == person.lineage_parent_id
+        )
         if child or descendant:
             allowed = ["cheli"] if child else ["bhanja", "bhanji"]
             parent = person.parents.filter(
@@ -530,17 +666,21 @@ class Kinship(AssignedCommunityMixin, generics.GenericAPIView):
                 raise ValidationError(
                     "Select a recorded parent with the correct relationship."
                 )
-            if status in ("independent", "optional") and (
-                not data["married"]
-                or not data["separated"]
-                or parent.family_id == person.family_id
+            if (
+                not continuing
+                and status in ("independent", "optional")
+                and (
+                    not data["married"]
+                    or not data["separated"]
+                    or parent.family_id == person.family_id
+                )
             ):
                 raise ValidationError(
                     "A separate contribution needs marriage and a separate household."
                 )
         elif data["lineage_parent"]:
             raise ValidationError("Unexpected lineage parent.")
-        if role == "unset" and status != "review":
+        if role == "unset" and status != "review" and not continuing:
             raise ValidationError(
                 "Choose a relationship before deciding participation."
             )
@@ -567,6 +707,8 @@ class Kinship(AssignedCommunityMixin, generics.GenericAPIView):
             raise ValidationError("This household already has a contribution record.")
         for field, value in values.items():
             setattr(person, field, value)
+        if not continuing:
+            person.continued_role = ""
         person.profile_change = data["submission_id"]
         person.revision += 1
         person.edited_by = request.user
@@ -620,7 +762,7 @@ class HandoverPriorities(AssignedCommunityMixin, generics.GenericAPIView):
             raise ValidationError("Review the current host households.")
         order = data["verifiers"]
         people = FamilyPerson.objects.filter(
-            family__community=community, pk__in=order
+            family__community=community, pk__in=order, deceased_on=None
         ).in_bulk()
         if (
             len(people) != len(order)
@@ -783,6 +925,7 @@ class Delegations(AssignedCommunityMixin, generics.GenericAPIView):
                 d["household"] == event.host_id
                 or not FamilyPerson.objects.filter(
                     pk=d["delegate"],
+                    deceased_on=None,
                     family_id=d["household"],
                     family__community=community,
                 ).exists()

@@ -10829,6 +10829,14 @@ components:
           format: uuid
           readOnly: true
           nullable: true
+        deceased_on:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        continued_role:
+          type: string
+          readOnly: true
         parents:
           type: array
           items:
@@ -10845,6 +10853,8 @@ components:
           minimum: 0
           format: int64
       required:
+      - continued_role
+      - deceased_on
       - family
       - id
       - name
@@ -10852,6 +10862,13 @@ components:
     HouseholdActionRequest:
       type: object
       properties:
+        effective_on:
+          type: string
+          format: date
+        after_death:
+          type: boolean
+        activate_branch:
+          type: boolean
         transfer_hosts:
           type: object
           additionalProperties:
@@ -11003,6 +11020,17 @@ components:
         branch_head:
           type: string
           maxLength: 120
+        effective_on:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        after_death:
+          type: boolean
+          default: false
+        activate_branch:
+          type: boolean
+          default: false
         moved: {}
         reason:
           type: string
@@ -11016,6 +11044,7 @@ components:
           format: date-time
           readOnly: true
       required:
+      - effective_on
       - family
       - moved
       - previous

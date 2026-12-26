@@ -2,7 +2,7 @@ import { verification } from "./verification.js"
 import { onboarding } from "./onboarding.js"
 import { renderDashboard } from "./dashboard.js"
 import { attendance, recordKey, currentRecord } from "./attendance.js"
-import { sagunRegister } from "./sagun.js"
+import { sagunRegister, bsCalendar, display } from "./sagun.js"
 import { contactRegister } from "./contacts.js"
 import { derive, session } from "./device.js"
 import { archive } from "./history.js"
@@ -64,7 +64,7 @@ const invalid = t("नाता र जन्म वर्ष जाँच्न
 const house = id => data.families.find(f=>f.id===id)
 const everyone = () => [...data.people,...data.queue]
 const info = p => [house(p.family)?.code,p.birth_year,p.revision===0 ? waiting : ""].filter(Boolean).join(" · ")
-const label = p => p.name+" · "+info(p)
+const label = p => p.name + (p.deceased_on ? t(" (दिवंगत)", " (deceased)") : "")+" · "+info(p)
 const matches = (p,q) => {
   const f=house(p.family)
   const term=q.trim().toLowerCase().replace(/[०-९]/g,n=>String(n.charCodeAt(0)-2406))
@@ -296,7 +296,7 @@ function editor(person) {
   for(const f of data.families) family.add(new Option(f.code+" · "+f.representative,f.id))
   if (person) {
     family.value=String(person.family)
-    family.disabled=house(person.family)?.representative_person===person.id || (!!person.role && person.role!=="unset")
+    family.disabled=!!person.deceased_on || !!person.continued_role || house(person.family)?.representative_person===person.id || (!!person.role && person.role!=="unset")
   }
   const year=field(form,t("जन्म वर्ष (ई.सं., ऐच्छिक)","Birth year (AD, optional)"),"number",4,false)
   year.min=1
@@ -386,6 +386,11 @@ function kinship(person) {
   const lineage=data.people.find(p=>p.id===person.lineage_parent)
   add(area,"h3",roles[person.role]+" · "+states[person.participation])
   if(lineage) add(area,"p",t("नाता जोडिएको व्यक्ति","Linked parent")+" · "+label(lineage))
+  if(person.deceased_on) {
+    add(area,"p",t("निधन","Died")+" · "+display(person.deceased_on))
+    return
+  }
+  if(person.continued_role) add(area,"p",t("घरको योगदान निरन्तर","Continuing the household contribution")+" · "+roles[person.continued_role])
   if(person.exemption_reason) add(area,"p",person.exemption_reason)
   if(person.participation==="shared") add(area,"p",t("सँगै योगदान","Contributes with")+" · "+family.representative+" · "+family.code)
   if (data.queue.length || data.pending || (!key && !navigator.onLine)) return
@@ -419,10 +424,12 @@ function kinship(person) {
       t("पहिले भान्जा वा भान्जीलाई आमाबुबाको सूचीमा जोड्नुहोस्।","Link the Bhanja or Bhanji under Parents first.")
     const other=data.people.find(p=>p.family===person.family && p.id!==person.id &&
       ["independent","optional"].includes(p.participation))
-    const canCount=!link || (married.value==="yes" && apart.value==="yes" &&
+    const continuing=person.continued_role && person.role===role.value && (!link || parent.value===person.lineage_parent)
+    const canCount=continuing || !link || (married.value==="yes" && apart.value==="yes" &&
       eligible.some(p=>p.id===parent.value && p.family!==person.family))
     const current=state.value||person.participation
     state.replaceChildren(new Option(states.review,"review"))
+    if(continuing && role.value==="unset") state.add(new Option(states.independent,"independent"))
     if(role.value!=="unset") {
       for(const k of ["shared","exempt"]) state.add(new Option(states[k],k))
       if (!other && canCount) {
@@ -466,6 +473,8 @@ function household(person) {
     add(log,"summary",t("घरको इतिहास","Household history"))
     for (const c of events) {
       add(log,"small",when(c.recorded_at))
+      if(c.effective_on) add(log,"p",(c.after_death ? t("निधनपछि उत्तराधिकार","Succession after death") : t("लागू मिति","Effective date"))+" · "+display(c.effective_on))
+      if(c.activate_branch) add(log,"p",t("छुट्टै योगदान सुरु","Independent contributions started"))
       add(log,"p",house(c.family).code+" · "+c.previous+" → "+c.representative)
       if (c.branch) add(log,"p",house(c.branch).code+" · "+c.branch_head+" · "+t("सरेका सदस्य","Moved members")+" — "+c.moved.join(", "))
       add(log,"p",c.reason)
@@ -478,9 +487,28 @@ function household(person) {
   const mode=field(form,t("परिवर्तन","Change type"),"select")
   mode.add(new Option(t("प्रतिनिधि चयन","Appoint representative"),"head"))
   if (members.length>1) mode.add(new Option(t("घर छुट्याउने","Split household"),"split"))
+  const previous=members.find(p=>p.id===f.representative_person)
+  if(previous?.participation==="independent" && !previous.deceased_on)
+    mode.add(new Option(t("निधनपछि उत्तराधिकारी","Succession after death"),"succession"))
+  else add(form,"small",t("उत्तराधिकारका लागि हालको प्रतिनिधिलाई स्वतन्त्र योगदानकर्ताका रूपमा जोड्नुहोस्।","For succession, first link the current representative to the independent contribution profile."))
+  const today=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Kathmandu"}).format(new Date())
+  const date=bsCalendar(form,t("लागू मिति","Effective date"),today,{add,choice,t,field})
+  const note=add(form,"p")
+  function eligible(p) {
+    if(!previous || ["optional","exempt"].includes(p.participation)) return false
+    const role=previous.continued_role || previous.role
+    if(role==="main") return p.role==="main"
+    if(role==="cheli") {
+      if(previous.role==="unset") return p.role==="bhanja" && p.parents.includes(previous.id) &&
+        members.some(m=>m.id===p.lineage_parent && m.role==="cheli" && m.deceased_on)
+      return (p.role==="unset" && previous.partners.includes(p.id)) ||
+        (p.role==="bhanja" && p.lineage_parent===previous.id && p.parents.includes(previous.id))
+    }
+    return ["bhanja","bhanji"].includes(role) && p.role==="son" && p.lineage_parent===previous.id && p.parents.includes(previous.id)
+  }
   const moving=add(form,"fieldset")
   add(moving,"legend",t("नयाँ घरमा जाने सदस्य","Members moving to the new household"))
-  const checks=members.map(p=>{
+  const checks=members.filter(p=>!p.deceased_on).map(p=>{
     const row=add(moving,"label")
     const input=add(row,"input")
     input.type="checkbox"
@@ -489,6 +517,10 @@ function household(person) {
   })
   const head=field(form,f.code+" · "+t("प्रतिनिधि","Representative"),"select")
   const branch=field(form,t("नयाँ घरको प्रतिनिधि","New household representative"),"select")
+  const activateRow=add(form,"label")
+  const activate=add(activateRow,"input")
+  activate.type="checkbox"
+  activateRow.append(t("विवाहित व्यक्ति छुट्टै बस्छन्। नयाँ घरको योगदान सुरु गर्नुहोस्।","Married and living separately. Start independent contributions for the new household."))
   const affected=data.families.filter(h=>h.verifier_order?.includes(f.representative_person))
   const transferRow=add(form,"label")
   const transfer=add(transferRow,"input")
@@ -498,7 +530,8 @@ function household(person) {
   const selectedIds=()=>mode.value==="split" ? checks.filter(c=>c.input.checked).map(c=>c.p.id) : []
   function choices() {
     const split=mode.value==="split"
-    transferRow.hidden=split || !affected.length
+    const succession=mode.value==="succession"
+    transferRow.hidden=split || !affected.length || data.manage_handover===false
     if(split) transfer.checked=false
     const ids=selectedIds()
     moving.hidden=branch.parentElement.hidden=branch.disabled=!split
@@ -506,12 +539,24 @@ function household(person) {
       const current=select.value
       select.replaceChildren(new Option(t("सदस्य छान्नुहोस्","Choose a member"),""))
       for (const p of members) {
+        if (p.deceased_on || (succession && !eligible(p))) continue
         if (ids.includes(p.id)!==(select===branch) || (!split && p.id===f.representative_person)) continue
         select.add(new Option(label(p),p.id))
       }
       if ([...select.options].some(o=>o.value===current)) select.value=current
     }
+    const candidate=members.find(p=>p.id===branch.value)
+    activateRow.hidden=!split || !candidate?.married || !["review","shared"].includes(candidate.participation) ||
+      !["main","cheli","son","bhanja","bhanji"].includes(candidate.role) ||
+      (["bhanja","bhanji","son"].includes(candidate.role) && (!candidate.lineage_parent || ids.includes(candidate.lineage_parent)))
+    if(activateRow.hidden) activate.checked=false
+    note.textContent=succession ? (head.options.length>1 ?
+      t("निधनको मिति छान्नुहोस्। घरको कोड र एउटा योगदान कायम रहन्छ।","Choose the date of death. The code stays the same and one contribution continues.") :
+      t("योग्य उत्तराधिकारी छैन। नाता र घर जाँच्नुहोस्।","No eligible successor. Check the household and relationship links.")) :
+      split ? t("सिङ्कपछि नयाँ कोड आउँछ। छुट्टै योगदान सुरु नगरेसम्म समीक्षा बाँकी रहन्छ।","The new code is assigned at sync. Contributions need review unless activated below.") :
+      t("प्रतिनिधिको नाम मात्र फेरिन्छ।","Only the representative changes.")
   }
+  branch.onchange=()=>{activate.checked=false;choices()}
   mode.onchange=moving.onchange=choices
   choices()
   const reason=field(form,t("कारण","Reason for change"),"textarea",300)
@@ -520,12 +565,16 @@ function household(person) {
   submit(form,t("परिवर्तन पुष्टि गर्नुहोस्","Confirm household change"),async()=>{
     const ids=selectedIds()
     const names=members.filter(p=>ids.includes(p.id)).map(p=>p.name)
-    const summary=f.code+" · "+f.representative+" → "+head.selectedOptions[0].text+
+    if(date.value()>today) return status(t("भविष्यको मिति नमिल्ने।","Choose today or an earlier date."))
+    const summary=mode.selectedOptions[0].text+" · "+display(date.value())+"\n"+f.code+" · "+f.representative+" → "+head.selectedOptions[0].text+
+      (mode.value==="succession"?"\n"+note.textContent:"")+
+      (ids.length?"\n"+(activate.checked ? states.independent : states.review):"")+
       (transfer.checked?"\n"+transferRow.textContent+"\n":"")+
       (ids.length ? "\n"+t("नयाँ घर","New household")+" · "+branch.selectedOptions[0].text+"\n"+names.join(", ") : "")
     if (!reason.value.trim() || !confirm(summary+"\n"+t("इन्टरनेट हुँदा यो परिवर्तन लागू हुन्छ। जारी राख्ने?","Apply this change when online?"))) return status("")
     const request={owner:data.owner,submission_id:crypto.randomUUID(),family:f.id,revision:f.revision,
       roster:Object.fromEntries(members.map(p=>[p.id,p.revision])),representative:head.value,
+      effective_on:date.value(),after_death:mode.value==="succession",activate_branch:activate.checked,
       moving:ids,branch_head:ids.length ? branch.value : null,reason:reason.value.trim()}
     if(transfer.checked) request.transfer_hosts=Object.fromEntries(affected.map(h=>[h.id,h.handover_plan]))
     await save({...data,pending:{request,summary}})
@@ -579,7 +628,7 @@ function delegationRegister(parent) {
       delegate.add(new Option("—",""))
       if(grant) delegate.disabled=delegate.parentElement.hidden=true
       else for(const p of data.people) {
-        if(p.family===ceremony.host || house(ceremony.host).verifier_order.includes(p.id) ||
+        if(p.deceased_on || p.family===ceremony.host || house(ceremony.host).verifier_order.includes(p.id) ||
           active.some(g=>g.delegate===p.id)) continue
         delegate.add(new Option(label(p),p.id))
       }
@@ -679,7 +728,7 @@ function priorityRegister(parent) {
       results.replaceChildren()
       if(!search.value.trim()) return
       for(const p of people.values()) {
-        if (hosts.has(p.family) || order.includes(p.id) || !matches(p,search.value)) continue
+        if (p.deceased_on || hosts.has(p.family) || order.includes(p.id) || !matches(p,search.value)) continue
         const option=add(results,"button",label(p))
         option.type="button"
         option.onclick=()=>{order.push(p.id);dirty=true;draw();search.value="";results.replaceChildren()}

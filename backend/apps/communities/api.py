@@ -125,7 +125,8 @@ def eligible_members(ceremony):
     return [
         m
         for m in plan.members.all()
-        if m.person.family_id == m.household_id
+        if not m.person.deceased_on
+        and m.person.family_id == m.household_id
         and m.household_id != ceremony.host_id
         and m.household.community_id == plan.community_id
     ]
@@ -136,6 +137,7 @@ def active_grants(ceremony):
         g
         for g in ceremony.grants.all()
         if g.revoked_at is None
+        and not g.delegate.deceased_on
         and g.delegate.family_id == g.household_id
         and g.household_id != ceremony.host_id
         and g.household.community_id == ceremony.host.community_id

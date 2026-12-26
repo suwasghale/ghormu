@@ -5,6 +5,7 @@ from celery import shared_task
 from django.conf import settings
 from django.core.mail import send_mail
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from .calendar_bs import DIGITS, nepali_date
@@ -74,7 +75,9 @@ def deliver_invitation(pk):
             or row.family_id == notice.host_id
             or row.family.community_id != notice.host.community_id
             or not row.family.people.filter(
-                participation="independent", role__in=WAVES
+                Q(role__in=WAVES) | Q(continued_role__in=WAVES),
+                participation="independent",
+                deceased_on=None,
             ).exists()
         ):
             row.state = State.CLOSED

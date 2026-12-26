@@ -23,11 +23,14 @@ def starts(notice):
 def active_households(community):
     homes = {}
     profiles = FamilyPerson.objects.filter(
-        family__community_id=community, participation="independent", role__in=WAVES
+        family__community_id=community, participation="independent", deceased_on=None
     )
-    for family, role in profiles.order_by("family_id", "pk").values_list(
-        "family_id", "role"
+    for family, role, continued in profiles.order_by("family_id", "pk").values_list(
+        "family_id", "role", "continued_role"
     ):
+        role = continued or role
+        if role not in WAVES:
+            continue
         if family not in homes or WAVES[role] < WAVES[homes[family]]:
             homes[family] = role
     return homes

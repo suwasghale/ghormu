@@ -134,6 +134,7 @@ class SagunUpdate(AssignedCommunityMixin, generics.GenericAPIView):
                 FamilyPerson.objects.select_related("family")
                 .filter(
                     pk=notice.received_by_id,
+                    deceased_on=None,
                     family_id=notice.receiving_family_id,
                     family__community=community,
                 )
