@@ -2,13 +2,13 @@ import re
 from decimal import Decimal
 
 from django.db import IntegrityError, transaction
-from django.db.models import F, Sum
+from django.db.models import F, Q, Sum
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.functional import cached_property
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import generics, serializers
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 
 from .calendar_bs import nepali_date
@@ -25,9 +25,14 @@ from .models import (
 
 
 class CommunitySerializer(serializers.ModelSerializer):
+    role = serializers.SerializerMethodField()
+
+    def get_role(self, obj) -> str:
+        return assignment_for(obj, self.context["request"].user)[0] or ""
+
     class Meta:
         model = Community
-        fields = ("slug", "name", "nepali_name", "code_prefix")
+        fields = ("slug", "name", "nepali_name", "code_prefix", "role")
 
 
 class AssignedCommunities(generics.ListAPIView):
@@ -36,9 +41,11 @@ class AssignedCommunities(generics.ListAPIView):
     pagination_class = None
 
     def get_queryset(self):
-        return Community.objects.filter(administrators=self.request.user).order_by(
-            "name"
-        )
+        user = self.request.user
+        query = Q(administrators=user)
+        if user.is_verified:
+            query |= Q(assignments__member=user, assignments__revoked_at=None)
+        return Community.objects.filter(query).distinct().order_by("name")
 
 
 class FamilySerializer(serializers.ModelSerializer):
@@ -135,6 +142,19 @@ def active_grants(ceremony):
 
 
 class CeremonySerializer(serializers.ModelSerializer):
+    read_only_register = serializers.SerializerMethodField()
+    collection_only = serializers.SerializerMethodField()
+
+    def get_read_only_register(self, obj) -> bool:
+        return getattr(self.context.get("view"), "role", None) in (
+            "auditor",
+            "verifier",
+            "secretary",
+        )
+
+    def get_collection_only(self, obj) -> bool:
+        return getattr(self.context.get("view"), "role", None) == "collector"
+
     day = serializers.SerializerMethodField()
 
     def get_day(self, obj) -> str:
@@ -189,6 +209,8 @@ class CeremonySerializer(serializers.ModelSerializer):
             "acknowledged_at",
             "received_by_name",
             "gift_cost",
+            "collection_only",
+            "read_only_register",
             "requires_verifier",
             "verifiers",
             "verifier_label",
@@ -256,20 +278,51 @@ class ContributionSerializer(serializers.ModelSerializer):
         return fields
 
 
+def assignment_for(community, user):
+    if community.administrators.filter(pk=user.pk).exists():
+        return "owner", None
+    if user.is_verified:
+        row = (
+            community.assignments.filter(member=user, revoked_at=None)
+            .filter(Q(ceremony=None) | Q(ceremony__host__community=community))
+            .values_list("role", "ceremony_id")
+            .first()
+        )
+        if row:
+            return row
+    return None, None
+
+
 class AssignedCommunityMixin:
     pagination_class = None
+    # New endpoints are owner-only until they explicitly opt in.
+    roles = ()
+    read_roles = ()
+
+    def authorized(self, community):
+        role, event = assignment_for(community, self.request.user)
+        allowed = self.roles
+        if self.request.method in ("GET", "HEAD", "OPTIONS"):
+            allowed += self.read_roles
+        if role != "owner" and role not in allowed:
+            return False
+        if event is not None and self.kwargs.get("event", event) != event:
+            return False
+        self.role = role
+        self.assigned_event = event
+        return True
 
     @cached_property
     def community(self):
         if getattr(self, "swagger_fake_view", False):
             return None
-        return get_object_or_404(
-            Community, slug=self.kwargs["slug"], administrators=self.request.user
-        )
+        group = get_object_or_404(Community, slug=self.kwargs["slug"])
+        if not self.authorized(group):
+            raise NotFound()
+        return group
 
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)
-        # Resolve the assignment before accepting any operation, including OPTIONS.
         _ = self.community
 
 
@@ -282,13 +335,28 @@ class CommunityRegister(AssignedCommunityMixin, generics.ListCreateAPIView):
             raise ValidationError("This entry already exists.") from error
 
 
+class RosterFamily(serializers.ModelSerializer):
+    class Meta:
+        model = Family
+        fields = ("id", "code", "representative")
+
+
 class Families(CommunityRegister):
     serializer_class = FamilySerializer
+    roles = ("secretary",)
+    read_roles = ("treasurer", "collector", "verifier", "auditor")
+
+    def get_serializer_class(self):
+        if getattr(self, "role", None) in ("collector", "verifier"):
+            return RosterFamily
+        return FamilySerializer
 
     @transaction.atomic
     def create(self, request, *args, **kwargs):
         # Keep legacy code checks serialized with renumbering and household splits.
-        Community.objects.select_for_update().get(pk=self.community.pk)
+        group = Community.objects.select_for_update().get(pk=self.community.pk)
+        if not self.authorized(group):
+            raise NotFound()
         return super().create(request, *args, **kwargs)
 
     def get_queryset(self):
@@ -304,12 +372,18 @@ class Families(CommunityRegister):
 
 class Ceremonies(AssignedCommunityMixin, generics.ListAPIView):
     serializer_class = CeremonySerializer
+    read_roles = ("secretary", "treasurer", "collector", "verifier", "auditor")
 
     def get_queryset(self):
-        return with_verifiers(Ceremony.objects.filter(host__community=self.community))
+        events = Ceremony.objects.filter(host__community=self.community)
+        if getattr(self, "assigned_event", None):
+            events = events.filter(pk=self.assigned_event)
+        return with_verifiers(events)
 
 
 class Contributions(CommunityRegister):
+    roles = ("collector", "treasurer")
+    read_roles = ("auditor", "verifier")
     serializer_class = ContributionSerializer
 
     @cached_property
@@ -321,10 +395,15 @@ class Contributions(CommunityRegister):
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
             return Contribution.objects.none()
-        return Contribution.objects.filter(ceremony=self.ceremony)
+        return Contribution.objects.filter(
+            ceremony=self.ceremony, family__community=self.community
+        )
 
     @transaction.atomic
     def perform_create(self, serializer):
+        group = Community.objects.select_for_update().get(pk=self.community.pk)
+        if not self.authorized(group):
+            raise NotFound()
         ceremony = get_object_or_404(
             Ceremony.objects.select_for_update(),
             pk=self.kwargs["event"],
@@ -376,7 +455,8 @@ class HandoverSerializer(serializers.Serializer):
     gift_cost = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=0)
 
 
-class Handover(generics.GenericAPIView):
+class Handover(AssignedCommunityMixin, generics.GenericAPIView):
+    roles = ("verifier",)
     serializer_class = HandoverSerializer
 
     @transaction.atomic
@@ -384,8 +464,9 @@ class Handover(generics.GenericAPIView):
         community = get_object_or_404(
             Community.objects.select_for_update(),
             slug=slug,
-            administrators=request.user,
         )
+        if not self.authorized(community):
+            raise NotFound()
         ceremony = get_object_or_404(
             Ceremony.objects.select_for_update(), pk=event, host__community=community
         )
@@ -556,6 +637,7 @@ def open_invitations(community, families, ceremonies):
 
 
 class HistorySerializer(serializers.Serializer):
+    read_only_register = serializers.BooleanField()
     owner = serializers.UUIDField()
     community = serializers.CharField()
     as_of = serializers.DateTimeField()
@@ -569,6 +651,7 @@ class HistorySerializer(serializers.Serializer):
 class CommunityHistory(AssignedCommunityMixin, generics.GenericAPIView):
     """Private snapshot for one assigned community's offline register."""
 
+    read_roles = ("treasurer", "auditor")
     serializer_class = HistorySerializer
 
     def get(self, request, slug):
@@ -592,6 +675,7 @@ class CommunityHistory(AssignedCommunityMixin, generics.GenericAPIView):
                 "families": families,
                 "ceremonies": ceremonies,
                 "contributions": contributions,
+                "read_only_register": self.role == "auditor",
                 "assistance": assistance_movements(community, families),
                 "invitations": open_invitations(community, families, ceremonies),
             }

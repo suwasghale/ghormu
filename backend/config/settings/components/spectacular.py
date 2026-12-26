@@ -36,6 +36,7 @@ SPECTACULAR_SETTINGS = {
     # fields, which generates two identically-shaped enums with
     # different names. Pin one.
     "ENUM_NAME_OVERRIDES": {
+        "CommunityRoleEnum": "apps.communities.models.CommunityAssignment.Role",
         "KinshipRoleEnum": "apps.communities.models.KinshipRole",
         "TreasuryKindEnum": "apps.communities.models.TreasuryKind",
         "VillageTopicEnum": "apps.public_content.choices.VillageTopic",

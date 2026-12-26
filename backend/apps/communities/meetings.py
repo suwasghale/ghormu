@@ -59,6 +59,7 @@ class MeetingDetails(serializers.ModelSerializer):
 
 
 class Meetings(CommunityRegister):
+    roles = ("secretary",)
     serializer_class = MeetingDetails
     queryset = Meeting.objects.none()
     filter_backends = ()
@@ -113,6 +114,7 @@ class CompletionInput(serializers.Serializer):
 
 
 class MeetingAction(AssignedCommunityMixin, generics.GenericAPIView):
+    roles = ("secretary",)
     queryset = Meeting.objects.none()
 
     @extend_schema(responses=MeetingDetails)

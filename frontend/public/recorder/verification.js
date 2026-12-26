@@ -194,7 +194,7 @@ export function verification(root,data,{add,field,choice,t,states,branchLabel,pi
       if(focus) action(links,t("व्यक्ति हेर्नुहोस्","Review person")+" · "+focus.name,()=>pick(focus))
       if(issues.has("contact")||issues.has("address")||issues.has("duplicate"))
         action(links,t("सम्पर्क हेर्नुहोस्","Review contact"),()=>openContact(home))
-      if(issues.has("handover") && Array.isArray(home.verifier_order))
+      if(data.manage_handover!==false && issues.has("handover") && Array.isArray(home.verifier_order))
         action(links,t("जिम्मेवारी तोक्नुहोस्","Review handover"),()=>openPlan(home))
     }
   }

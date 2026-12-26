@@ -16,7 +16,7 @@ function assetType(url: string) {
   return url.endsWith(".js") ? "text/javascript" : "text/html"
 }
 
-test("offline ceremony survives restart, interrupted sync and a second device's entry", async ({ context, page }) => {
+for (const collector of [true,false]) test(collector ? "collector keeps offline recording without corrections or history" : "offline ceremony survives restart, interrupted sync and a second device's entry", async ({ context, page }) => {
   const owner = "3dc7111a-c023-4bb9-a74a-ce75d85cf5d9"
   const eventPath = "/api/proxy/communities/ghale/ceremonies"
   const ledger = eventPath + "/1/contributions"
@@ -35,7 +35,7 @@ test("offline ceremony survives restart, interrupted sync and a second device's 
     const json = (value: unknown) => res.end(JSON.stringify(value))
     if (url === "/api/proxy/auth/me") return json({ data: { id: owner } })
     if (url.endsWith("/families")) return json([1, 2].map(id => ({ id, code: "GH00" + id, members: id===1 ? ["Spouse"] : [], representative: "Family " + id })))
-    if (url === eventPath) return json([{ id: 1, date: "2026-12-04", recipient: "Host", gift_cost: null }])
+    if (url === eventPath) return json([{ id: 1, collection_only: collector, date: "2026-12-04", recipient: "Host", gift_cost: null }])
     if (url.endsWith("/corrections")) {
       corrected.push(url)
       const chunks = []
@@ -82,6 +82,16 @@ test("offline ceremony survives restart, interrupted sync and a second device's 
       await page.getByLabel("Amount received (NPR)").fill("1200.50")
       await page.getByRole("button", { name: "Save on this device" }).click()
       await expect(page.locator("li").filter({ hasText: name })).toContainText("Saved on device")
+    }
+    if (collector) {
+      await record("1", "Offline collector")
+      await page.reload()
+      await page.getByLabel("Device register passphrase").fill("a private offline passphrase")
+      await page.getByRole("button", { name: "Unlock register" }).click()
+      await expect(page.locator("li").filter({hasText:"Offline collector"})).toContainText("Saved on device")
+      await expect(page.locator("#corrections")).toBeHidden()
+      await expect(page.locator("#downloadHistory")).toBeHidden()
+      return
     }
     await page.getByLabel("Search by member").fill("Spouse")
     await expect(page.locator("#family option")).toHaveCount(2)
@@ -318,7 +328,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v26")
+      const cache = await caches.open("ceremony-recorder-shell-v27")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")

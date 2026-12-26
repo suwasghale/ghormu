@@ -568,6 +568,24 @@ Each branch shows households with no flags divided by registered households. Sel
 
 **Print checklist** prints the filtered households with codes, representatives, branches, issue categories and space for handwritten notes. It omits contact values, exemption reasons and the rest of the family tree. Keep the printed names private.
 
+### Community roles and access
+
+Existing community administrators are owners. In **Community portal → Community roles and access**, an owner enters a verified account email, selects one role and confirms. Collector and verifier assignments also require an open ceremony. A person can have one active assignment per community. Revoke the current assignment before changing their role or ceremony. Each community manages its own grants independently.
+
+| Role | Responsibilities |
+| --- | --- |
+| Owner | Full administration, including role changes, backups, household accounts and handover eligibility |
+| Secretary | Households, contacts, imports, sagun, invitations, attendance and meetings |
+| Treasurer | Contributions, corrections, reports, treasury and assistance, subject to existing custody and approval checks |
+| Collector | View and record contributions for one ceremony, including encrypted offline entry |
+| Verifier | Review and finalize one ceremony online, respecting the existing handover and presence rules |
+| Auditor | Read contribution history, reports and audit records |
+| Household representative | Separate household account access to their own records |
+
+For example, assign a collector to Sagar’s ceremony and a verifier to the same ceremony. The verifier still records the eligible person present for handover. The role itself does not add anyone to the family’s handover list.
+
+Sync pending entries before a planned role change. Revocation blocks subsequent server requests under that grant, including sync. It cannot erase an encrypted register already downloaded to a disconnected phone. Keep the device protected and clear local copies after checking the synced records. Community exports exclude access assignments. Apply migration 0023_community_assignments before serving the updated API.
+
 ### Community backup and recovery
 
 An assigned administrator can open **Community portal → Backup and recovery** online. The backup includes synced records for the selected community, including private contacts, family links, contributions and corrections, invitations, handovers, open-vote ballots, meeting decisions, treasury and welfare data. It excludes user accounts, authentication secrets, administrator assignments, backup activity logs, site media and unsynced device queues. The existing production database scheduler covers the wider database. See [Backups and recovery](docs/DEPLOYMENT.md#backups-and-recovery).

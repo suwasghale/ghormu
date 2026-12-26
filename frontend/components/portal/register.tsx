@@ -4,6 +4,7 @@ import { renderDashboard } from "@/public/recorder/dashboard.js"
 import "@/public/recorder/dashboard.css"
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react"
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query"
+import { RoleManager, labels, type Role } from "./roles"
 import { Backups } from "./backups"
 import { FamilyAccounts } from "./accounts"
 import { AuditLog, CorrectionForm } from "./audit"
@@ -13,7 +14,7 @@ import { exportLedger, receipt, itemTotals, itemText, printRegister } from "@/pu
 import { apiClient, ApiError } from "@/lib/api/client"
 
 type Translate = (ne: string, en: string) => string
-type Community = { slug: string; name: string; nepali_name: string; code_prefix: string }
+type Community = { role?: Role; slug: string; name: string; nepali_name: string; code_prefix: string }
 type Family = { id: number; code: string; representative: string; members?: string[]; legacy_code?: string; clan?: string; branch_name?: string }
 
 function matchesFamily(f: Family, search: string) {
@@ -186,7 +187,9 @@ function CommunityOverview({ base, english, select }: { base: string; english: b
   </section>
 }
 
-function Ledger({ ceremony, events, families, t }: { ceremony: Ceremony; events: string; families: Family[]; t: Translate }) {
+function Ledger({ role, ceremony, events, families, t }: { role: Role; ceremony: Ceremony; events: string; families: Family[]; t: Translate }) {
+  const finance = role === "owner" || role === "treasurer"
+  const canRecord = finance || role === "collector"
   const base = events + "/" + ceremony.id
   const [editing, setEditing] = useState<Entry | null>(null)
   const entries = useRows<Entry>(base + "/contributions")
@@ -200,14 +203,15 @@ function Ledger({ ceremony, events, families, t }: { ceremony: Ceremony; events:
   const withItems = rows.filter(row => row.items?.length).length
   const currency = new Intl.NumberFormat(t("ne-NP", "en-NP"), { style: "currency", currency: "NPR" })
   return <section className={card}>
-    {ceremony.gift_cost === null && <a className="inline-block underline print:hidden"
+    {canRecord && ceremony.gift_cost === null && <a className="inline-block underline print:hidden"
       href={`/recorder/index.html?community=${encodeURIComponent(events.split("/")[1])}&event=${ceremony.id}&lang=${t("ne", "en")}`}>
       {t("यस फोनमा अफलाइन दर्ता खोल्नुहोस्", "Open offline recorder on this device")}
     </a>}
     <h3 className={heading}>{ceremony.recipient} · {kindNames(t)[ceremony.kind]}</h3>
     <p>{ceremony.day ?? ceremony.date} · {families.find(f => f.id === ceremony.host)?.code}</p>
-    {ceremony.gift_cost === null && remaining.length > 0 && <WriteForm path={base + "/contributions"} title={t("योगदान दर्ता गर्नुहोस्", "Record contribution")} t={t}>
-      <GivingHousehold families={remaining} ceremony={ceremony} group={group} t={t} />
+    {canRecord && ceremony.gift_cost === null && remaining.length > 0 && <WriteForm path={base + "/contributions"} title={t("योगदान दर्ता गर्नुहोस्", "Record contribution")} t={t}>
+      {finance ? <GivingHousehold families={remaining} ceremony={ceremony} group={group} t={t} /> :
+        <FamilyField families={remaining} name="family" label={t("योगदान दिने परिवार", "Contributing family")} />}
       <Field label={t("योगदान बुझाउने व्यक्ति", "Contributor name")} name="contributor" />
       <label>{t("नगद (रु.)", "Cash received (NPR)")}<input className={input} type="number" name="amount" min="0" max="9999999999.99" step="0.01" placeholder="0.00" /></label>
       <ItemFields t={t} />
@@ -217,7 +221,7 @@ function Ledger({ ceremony, events, families, t }: { ceremony: Ceremony; events:
       <tbody>{rows.map(row => <tr key={row.id}><td>{families.find(f => f.id === row.family)?.code}</td><td>{row.contributor}
           {!!row.items?.length && <span className="block">{itemText(row.items)}</span>}
           {row.revision > 0 && <small className="block">{t("संशोधन", "Revision")} {row.revision}</small>}
-          {ceremony.gift_cost === null && <button type="button" className="block min-h-11 underline print:hidden"
+          {finance && ceremony.gift_cost === null && <button type="button" className="block min-h-11 underline print:hidden"
             onClick={() => setEditing(row)}>{t("सच्याउनुहोस्", "Correct")}</button>}
         </td><td className="text-right">
           {currency.format(Number(row.amount))}
@@ -227,7 +231,7 @@ function Ledger({ ceremony, events, families, t }: { ceremony: Ceremony; events:
           </button>
         </td></tr>)}</tbody>
     </table>
-    {editing && ceremony.gift_cost === null && <CorrectionForm key={editing.id} base={base} entry={editing}
+    {finance && editing && ceremony.gift_cost === null && <CorrectionForm key={editing.id} base={base} entry={editing}
       code={families.find(f => f.id === editing.family)?.code ?? ""} t={t} close={() => setEditing(null)} />}
     <p>{t("जम्मा संकलन", "Total collected")} <strong>{currency.format(total)}</strong></p>
     {withItems > 0 && <p>{t("जिन्सी जम्मा", "Goods received")} · {itemText(itemTotals(rows))}</p>}
@@ -251,7 +255,7 @@ function Ledger({ ceremony, events, families, t }: { ceremony: Ceremony; events:
       <p>{ceremony.acknowledged_at ? t("बुझिलिने व्यक्ति", "Receipt confirmed by") + " · " + ceremony.received_by_name + " · " + new Date(ceremony.acknowledged_at).toLocaleString(t("ne-NP","en-GB"),{ timeZone:"Asia/Kathmandu" }) + " NPT" : t("आयोजकको पुष्टि बाँकी", "Awaiting host acknowledgement")}</p>
       <button className={action + " print:hidden"} onClick={() => printRegister((ne: string) => ne, group, ceremony, rows, families)}>नेपाली हस्तान्तरण प्रतिवेदन</button>
       <button className={action + " print:hidden"} onClick={() => window.print()}>{t("विवरण छाप्नुहोस्", "Print handover")}</button>
-    </> : pending ? <p role="status">{t("हस्तान्तरणअघि यस फोनका अफलाइन प्रविष्टि सिङ्क गरी जाँच गर्नुहोस्।", "Sync and review this device’s offline entries before handover.")}</p> : !editing && rows.length > 0 && <WriteForm path={base + "/handover"} refresh={events} t={t} title={t("हस्तान्तरण पूरा गर्नुहोस्", "Finalize handover")}
+    </> : role !== "owner" && role !== "verifier" ? null : pending ? <p role="status">{t("हस्तान्तरणअघि यस फोनका अफलाइन प्रविष्टि सिङ्क गरी जाँच गर्नुहोस्।", "Sync and review this device’s offline entries before handover.")}</p> : !editing && rows.length > 0 && <WriteForm path={base + "/handover"} refresh={events} t={t} title={t("हस्तान्तरण पूरा गर्नुहोस्", "Finalize handover")}
       confirm={t("सबै फोनबाट अफलाइन योगदान सिङ्क भएको जाँच गर्नुभयो? हस्तान्तरणपछि थप दर्ता गर्न मिल्दैन।", "Have all family requests been reviewed and recording devices synced? Finalizing closes this register to further contributions.")}>
       {rows.some(row => row.revision > 0) && <input type="hidden" name="expected_revisions"
         value={rows.reduce((sum, row) => sum + row.revision, 0)} />}
@@ -273,7 +277,7 @@ function Ledger({ ceremony, events, families, t }: { ceremony: Ceremony; events:
       </>}
       <Field name="gift_cost" type="number" label={t("सामूहिक उपहार खर्च (रु.)", "Collective gift cost (NPR)")} />
     </WriteForm>}
-    <AuditLog base={base} t={t} />
+    {(finance || role === "auditor") && <AuditLog base={base} t={t} />}
   </section>
 }
 
@@ -288,12 +292,23 @@ function Register({ community, t }: { community: Community; t: Translate }) {
   const historyUrl = `/recorder/index.html?community=${encodeURIComponent(community.slug)}&history=1&lang=${t('ne','en')}`
   const list = families.data
   const ceremony = ceremonies.data.find(e => String(e.id) === selected) ?? ceremonies.data[0]
+  const role = community.role ?? "owner"
+  const owner = role === "owner"
+  const registry = owner || role === "secretary"
+  const finance = owner || role === "treasurer"
+  const reports = finance || role === "auditor"
   return <>
+    <p className="print:hidden">{t("भूमिका","Role")} · {labels(t)[role]}</p>
+    {owner && <>
     <CommunityOverview base={base} english={t("ne", "en") === "en"} select={setSelected} />
+    </>}
+    {registry && <>
     <a className="block py-3 font-semibold underline underline-offset-4 print:hidden"
       href={`/recorder/meetings.html?community=${encodeURIComponent(community.slug)}&lang=${t("ne","en")}`}>
       {t("बैठक, उपस्थिति र निर्णय", "Meetings, attendance and decisions")}
     </a>
+    </>}
+    {finance && <>
     <a className="block py-3 font-semibold underline underline-offset-4 print:hidden"
       href={`/recorder/treasury.html?community=${encodeURIComponent(community.slug)}&lang=${t("ne","en")}`}>
       {t("सामुदायिक कोष र सदस्यता शुल्क", "Community treasury and membership fees")}
@@ -302,13 +317,19 @@ function Register({ community, t }: { community: Community; t: Translate }) {
       href={`/recorder/welfare.html?community=${encodeURIComponent(community.slug)}&lang=${t("ne","en")}`}>
       {t("सहायता समिति र भुक्तानी", "Assistance committee and payments")}
     </a>
+    </>}
+    {owner && <>
+    <RoleManager base={base} ceremonies={ceremonies.data} t={t} />
     <Backups slug={community.slug} t={t} />
     <FamilyAccounts base={base} families={list} t={t} />
+    </>}
+    {(registry || reports) && <>
     <section className={card + " print:hidden"}>
       <h2 className={heading}>{t("परिवार दर्ता", "Family register")} · {list.length}</h2>
+    {registry && <>
       <a className="block py-2 font-semibold underline underline-offset-4"
         href={`/recorder/tree.html?community=${encodeURIComponent(community.slug)}&lang=${t("ne","en")}`}>
-        {t("वंशवृक्ष र पुस्ता · शाखा, हस्तान्तरण र प्रतिनिधि", "Family tree and generations · Branches, handover priority and delegation")}
+        {owner ? t("वंशवृक्ष र पुस्ता · शाखा, हस्तान्तरण र प्रतिनिधि", "Family tree and generations · Branches, handover priority and delegation") : t("वंशावली र शाखाहरू", "Family tree and branches")}
       </a>
       <a className="block py-2 font-semibold underline underline-offset-4"
         href={`/recorder/tree.html?community=${encodeURIComponent(community.slug)}&lang=${t("ne","en")}#contacts`}>
@@ -322,6 +343,8 @@ function Register({ community, t }: { community: Community; t: Translate }) {
         href={`/recorder/tree.html?community=${encodeURIComponent(community.slug)}&lang=${t("ne","en")}#verification`}>
         {t("घरधुरी विवरण जाँच", "Household verification")}
       </a>
+    </>}
+    {reports && <>
       <a href={historyUrl + "#annual"} className="block py-2 font-semibold underline underline-offset-4">
         {t("वार्षिक प्रतिवेदन र तुलना", "Annual reports and comparison")}
       </a>
@@ -330,6 +353,8 @@ function Register({ community, t }: { community: Community; t: Translate }) {
       </a>
       <label>{t("परिवार खोज्नुहोस्", "Find a family")}<input className={input} value={search} onChange={e => setSearch(e.target.value)} /></label>
       <ul className="max-h-48 overflow-y-auto">{list.filter(f => matchesFamily(f, search)).map(f => <li key={f.id}><a className="inline-block py-2 underline underline-offset-4" href={historyUrl + "#" + f.id}>{f.code} · {f.representative}{f.branch_name && " · " + f.branch_name}</a></li>)}</ul>
+    </>}
+    {registry && <>
       <details><summary className="cursor-pointer font-semibold">{t("पुरानो कोडबाट परिवार थप्नुहोस्", "Add family with a legacy code")}</summary>
         <WriteForm path={base + "/families"} title={t("परिवार दर्ता गर्नुहोस्", "Register family")} t={t}>
           <FamilyField families={list} name="parent" optional label={t("छुट्टिएको भए मूल परिवार", "Parent household if separated")} />
@@ -337,19 +362,24 @@ function Register({ community, t }: { community: Community; t: Translate }) {
           <Field name="representative" label={t("प्रतिनिधिको नाम", "Representative name")} />
         </WriteForm>
       </details>
+    </>}
     </section>
+    </>}
     <section id="ceremony-register" className={card + " print:hidden"}><h2 className={heading}>{t("समारोह", "Ceremonies")}</h2>
+    {registry && <>
       {list.length > 0 ? <a className="inline-block py-3 underline" href={`/recorder/tree.html?community=${encodeURIComponent(community.slug)}&lang=${t("ne","en")}#sagun`}>
         {t("समारोहको सूचना र सगुन दर्ता", "Ceremony notices and sagun")}
       </a> : <p>{t("पहिले आयोजक परिवार दर्ता गर्नुहोस्।", "Register the host family first.")}</p>}
       {ceremony && <a className="block py-3 underline" href={`/recorder/tree.html?community=${encodeURIComponent(community.slug)}&lang=${t("ne","en")}&event=${ceremony.id}#attendance`}>
         {t("समारोहको तयारी र उपस्थिति","Preparation and attendance")}
       </a>}
+    </>}
+      {!ceremony && <p>{t("समारोह उपलब्ध छैन।","No ceremonies available.")}</p>}
       {ceremony && <label className="block">{t("समारोह खोल्नुहोस्", "Open ceremony")}<select className={input} value={ceremony.id} onChange={e => setSelected(e.target.value)}>
         {ceremonies.data.map(c => <option key={c.id} value={c.id}>{c.date} · {kindNames(t)[c.kind]} · {c.recipient}</option>)}
       </select></label>}
     </section>
-    {ceremony && <Ledger key={ceremony.id} ceremony={ceremony} events={events} families={list} t={t} />}
+    {ceremony && role !== "secretary" && <Ledger role={role} key={ceremony.id} ceremony={ceremony} events={events} families={list} t={t} />}
   </>
 }
 
@@ -370,7 +400,7 @@ function Workspace({ english }: { english: boolean }) {
     {!groups.data || groups.isError ? <LoadState failed={groups.isError} t={t} /> : group ? <>
       {groups.data.length > 1 && <select aria-label={t("समुदाय", "Community")} className={input + " print:hidden"} value={group.slug} onChange={e => setSlug(e.target.value)}>
         {groups.data.map(g => <option key={g.slug} value={g.slug}>{t(g.nepali_name, g.name)}</option>)}</select>}
-      <Register key={group.slug} community={group} t={t} />
+      <Register key={group.slug + "/" + group.role} community={group} t={t} />
     </> : <p>{t("आफ्नो परिवारको खातामा पहुँचका लागि समुदायका प्रशासकलाई सम्पर्क गर्नुहोस्।", "For household access, contact your community administrator with your family code and verified email.")}</p>}
   </main>
 }

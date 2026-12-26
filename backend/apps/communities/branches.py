@@ -53,15 +53,15 @@ def numbered_home(branch, serial):
 
 
 class BranchWrite(AssignedCommunityMixin, generics.GenericAPIView):
+    roles = ("secretary",)
     queryset = Family.objects.none()
 
     def validated(self, request):
         form = self.get_serializer(data=request.data)
         form.is_valid(raise_exception=True)
         community = Community.objects.select_for_update().get(pk=self.community.pk)
-        if (
-            form.validated_data["owner"] != request.user.pk
-            or not community.administrators.filter(pk=request.user.pk).exists()
+        if form.validated_data["owner"] != request.user.pk or not self.authorized(
+            community
         ):
             raise PermissionDenied()
         return community, form.validated_data

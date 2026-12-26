@@ -925,8 +925,8 @@ function render() {
     }
   })
   branchRegister(overview)
-  const openPlan=priorityRegister(overview)
-  delegationRegister(overview)
+  const openPlan=data.manage_handover===false ? null : priorityRegister(overview)
+  if(data.manage_handover!==false) delegationRegister(overview)
   if(data.people.some(p=>p.role)) kinRegister(overview)
   if (!data.families.length) return add(overview,"p",t("पहिले पोर्टलमा घर दर्ता गर्नुहोस्।","Register a household in the portal first."))
   const people=everyone()

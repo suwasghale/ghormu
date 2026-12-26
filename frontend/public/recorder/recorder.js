@@ -100,7 +100,7 @@ function render() {
   byId("desk").hidden = false
   if (pack.history && !pack.eventId) label("title", "परिवारको सहयोग इतिहास", "Family contribution history")
   byId("ceremonyDesk").hidden = !pack.eventId
-  byId("downloadHistory").hidden = !!snapshot
+  byId("downloadHistory").hidden = !!snapshot || !!pack.ceremony?.collection_only
   byId("choose").hidden = true
   byId("remove").disabled = hasOutstanding(pack)
   if (!pack.eventId) {
@@ -110,7 +110,7 @@ function render() {
       picker.replaceChildren(new Option("-", ""))
       for (const c of options) picker.add(new Option(c.date + " · " + c.recipient, String(c.id)))
       if (options.some(c => String(c.id) === params.get("event"))) picker.value = params.get("event")
-      byId("choose").hidden = options.length === 0
+      byId("choose").hidden = !!snapshot.read_only_register || options.length === 0
     }
     return
   }
@@ -151,7 +151,8 @@ function render() {
       receipts.append(button)
     }
   }
-  renderCorrections(pack, t, change => run(async () => {
+  byId("corrections").hidden=!!ceremony?.collection_only || !!ceremony?.read_only_register
+  if(!ceremony?.collection_only && !ceremony?.read_only_register) renderCorrections(pack, t, change => run(async () => {
     await persist({ ...pack, corrections: [...(pack.corrections ?? []), change] })
     status(t("संशोधन सुरक्षित भयो। सिङ्क भएपछि मात्र जम्मा बदलिन्छ।", "Correction saved. Totals change only after sync."))
     if (navigator.onLine) await sync(false)
@@ -168,7 +169,7 @@ function render() {
     const aside=byId("previous")
     aside.replaceChildren()
     const family=Number(select.value)
-    aside.hidden=!family || !ceremony?.host
+    aside.hidden=ceremony?.collection_only || !family || !ceremony?.host
     if(aside.hidden) return
     if(!snapshot) {
       aside.textContent=t("अघिल्लो योगदान हेर्न अनलाइन हुँदा पारिवारिक विवरण सेभ गर्नुहोस्।","Use Save family history offline while connected to see earlier exchanges.")
@@ -266,7 +267,7 @@ byId("choose").onsubmit = event => {
   run(async () => {
     const eventId = byId("chooseEvent").value
     const ceremony = snapshot.ceremonies.find(c => String(c.id) === eventId)
-    if (!ceremony || ceremony.gift_cost !== null || pack.eventId) return
+    if (snapshot.read_only_register || !ceremony || ceremony.gift_cost !== null || pack.eventId) return
     const received = snapshot.contributions.filter(row => row.ceremony === ceremony.id)
     const path = "communities/" + pack.community + "/ceremonies/" + eventId + "/contributions"
     await persist({ ...pack, ceremony, title: ceremony.date + " · " + ceremony.recipient, eventId, path,
@@ -334,6 +335,7 @@ byId("unlock").onsubmit = event => {
       const path = events + "/" + eventId + "/contributions"
       const [families, ceremonies, received] = await Promise.all([api(base + "/families"), api(events), api(path)])
       const ceremony = ceremonies.find(c => String(c.id) === eventId)
+      if (ceremony?.read_only_register) throw Error(t("यो खाताबाट योगदान दर्ता गर्न मिल्दैन।", "This account cannot record contributions."))
       if (!ceremony || ceremony.gift_cost !== null) throw Error(t("यो समारोह बन्द छ।", "This ceremony is closed."))
       await persist({ owner, community, ceremony, title: ceremony.date + " · " + ceremony.recipient, eventId, path, families, received, entries: [], closed: false })
       await navigator.storage?.persist?.().catch(() => {})
@@ -379,7 +381,8 @@ async function sync(refreshArchive = true) {
   const received = await api(pack.path)
   const events = await api("communities/" + pack.community + "/ceremonies")
   const ceremony = events.find(e => String(e.id) === pack.eventId)
-  await persist({ ...pack, ceremony, received, closed: !ceremony || ceremony.gift_cost !== null })
+  await persist({ ...pack, ceremony, received, closed: !ceremony || ceremony.read_only_register || ceremony.gift_cost !== null })
+  if (ceremony?.read_only_register) throw Error(t("यो खाताबाट योगदान दर्ता गर्न मिल्दैन।", "This account cannot record contributions. Unsynced entries remain on this device."))
   for (const row of pack.entries.filter(e => e.state === "pending")) {
     let update, server
     try {

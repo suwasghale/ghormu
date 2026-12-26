@@ -1,0 +1,159 @@
+import pytest
+
+from apps.communities.models import (
+    Ceremony,
+    Community,
+    CommunityAssignment,
+    Contribution,
+    Family,
+)
+
+pytestmark = pytest.mark.django_db
+root = "/api/v1/communities/"
+base = root + "ghale/"
+
+
+@pytest.fixture
+def setup(api_client, user, other_user):
+    group = Community.objects.get(slug="ghale")
+    group.administrators.add(user)
+    other_user.is_verified = True
+    other_user.save()
+    api_client.force_authenticate(user)
+    host = Family.objects.create(community=group, code="GH001", representative="Host")
+    giver = Family.objects.create(community=group, code="GH002", representative="Giver")
+    events = [
+        Ceremony.objects.create(
+            host=host, kind="other", recipient=str(i), date="2026-12-15"
+        )
+        for i in range(2)
+    ]
+
+    def grant(role, event=None):
+        response = api_client.post(
+            base + "roles/",
+            {"email": other_user.email, "role": role, "ceremony": event},
+            format="json",
+        )
+        assert response.status_code == 200, response.data
+        api_client.force_authenticate(other_user)
+        assert api_client.get(root).json()[0]["role"] == role
+        return response.data["id"]
+
+    return grant, events, giver
+
+
+@pytest.mark.parametrize(
+    ("role", "allowed"),
+    [
+        ("collector", set()),
+        ("verifier", set()),
+        ("secretary", {"meetings", "tree"}),
+        ("treasurer", {"treasury", "welfare", "history"}),
+        ("auditor", {"history"}),
+    ],
+)
+def test_role_boundaries(api_client, setup, role, allowed):
+    grant, events, _ = setup
+    grant(role, events[0].pk if role in ("collector", "verifier") else None)
+    for route in (
+        "tree",
+        "history",
+        "accounts",
+        "roles",
+        "backups",
+        "treasury",
+        "welfare",
+        "meetings",
+        "dashboard",
+    ):
+        response = api_client.get(base + route + "/")
+        assert response.status_code == (200 if route in allowed else 404), (
+            role,
+            route,
+            response.data,
+        )
+        if route == "history" and route in allowed:
+            assert response.json()["read_only_register"] == (role == "auditor")
+        if route == "tree" and route in allowed:
+            assert not response.json()["manage_handover"]
+    for route in (
+        "roles",
+        "tree/priorities",
+        "tree/delegations",
+        "accounts",
+        "backups",
+    ):
+        assert api_client.post(base + route + "/", {}, format="json").status_code == 404
+    assert api_client.post(
+        base + "families/", {"code": "GH003", "representative": "New"}, format="json"
+    ).status_code == (201 if role == "secretary" else 404)
+    assert api_client.get(base + "ceremonies/").status_code == 200
+
+
+def test_scoped_collection_and_revoke(api_client, setup, user):
+    grant, events, giver = setup
+    first, second = events
+    link = grant("collector", first.pk)
+    assert set(api_client.get(base + "families/").json()[0]) == {
+        "id",
+        "code",
+        "representative",
+    }
+    events = api_client.get(base + "ceremonies/").json()
+    assert len(events) == 1 and events[0]["collection_only"]
+    path = base + f"ceremonies/{first.pk}/"
+    wrong = base + f"ceremonies/{second.pk}/contributions/"
+    data = {"family": giver.pk, "amount": "55.00", "contributor": "Giver"}
+    assert api_client.get(wrong).status_code == 404
+    assert api_client.post(wrong, data, format="json").status_code == 404
+    assert (
+        api_client.post(path + "contributions/", data, format="json").status_code == 201
+    )
+    assert api_client.post(path + "handover/", {}).status_code == 404
+    assert api_client.post(path + "contributions/1/corrections/", {}).status_code == 404
+    member = CommunityAssignment.objects.get(pk=link).member
+    api_client.force_authenticate(user)
+    assert api_client.post(base + f"roles/{link}/revoke/", {}).status_code == 200
+    api_client.force_authenticate(member)
+    assert api_client.get(root).json() == []
+    assert api_client.get(path + "contributions/").status_code == 404
+    assert (
+        api_client.post(path + "contributions/", data, format="json").status_code == 404
+    )
+    assert Contribution.objects.count() == 1
+
+
+def test_verifier_only_closes_assigned_event(api_client, setup, user):
+    grant, events, giver = setup
+    first, second = events
+    Contribution.objects.create(
+        ceremony=first, family=giver, amount=55, contributor="Name", recorded_by=user
+    )
+    grant("verifier", first.pk)
+    assert api_client.get(base + "ceremonies/").json()[0]["read_only_register"]
+    data = {"expected_total": "55", "gift_cost": "10"}
+    assert (
+        api_client.post(base + f"ceremonies/{second.pk}/handover/", data).status_code
+        == 404
+    )
+    assert (
+        api_client.post(base + f"ceremonies/{first.pk}/contributions/", {}).status_code
+        == 404
+    )
+    assert (
+        api_client.post(base + f"ceremonies/{first.pk}/handover/", data).status_code
+        == 200
+    )
+
+
+def test_owner_cannot_assign_foreign_event_or_escalate(api_client, setup, other_user):
+    other = Community.objects.create(name="Tamang", code_prefix="TA", slug="tamang")
+    home = Family.objects.create(code="TA001", community=other, representative="Host")
+    event = Ceremony.objects.create(
+        host=home, date="2026-10-10", kind="other", recipient="Other"
+    )
+    data = {"email": other_user.email, "role": "collector", "ceremony": event.pk}
+    assert api_client.post(base + "roles/", data).status_code == 404
+    assert api_client.post(base + "roles/", data | {"role": "owner"}).status_code == 400
+    assert not CommunityAssignment.objects.exists()

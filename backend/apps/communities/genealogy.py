@@ -122,6 +122,7 @@ class GrantRecord(serializers.ModelSerializer):
 
 
 class TreeSnapshot(serializers.Serializer):
+    manage_handover = serializers.BooleanField()
     dashboard = DashboardSnapshot()
     sagun = SagunRecord(many=True)
     contacts = ContactRecord(many=True)
@@ -201,6 +202,7 @@ def check_lineage(people, person_id, parents, partners, year):
 
 
 class FamilyTree(AssignedCommunityMixin, generics.GenericAPIView):
+    roles = ("secretary",)
     serializer_class = PersonChange
     queryset = FamilyPerson.objects.none()
 
@@ -214,6 +216,7 @@ class FamilyTree(AssignedCommunityMixin, generics.GenericAPIView):
     @extend_schema(responses=TreeSnapshot)
     def get(self, request, slug):
         snapshot = {
+            "manage_handover": self.role == "owner",
             "dashboard": overview(self.community),
             "owner": request.user.pk,
             "community": slug,
@@ -262,7 +265,7 @@ class FamilyTree(AssignedCommunityMixin, generics.GenericAPIView):
             raise PermissionDenied("Use the original recorder account.")
         # Serialize partner changes and cycle checks across this community.
         community = Community.objects.select_for_update().get(pk=self.community.pk)
-        if not community.administrators.filter(pk=request.user.pk).exists():
+        if not self.authorized(community):
             raise PermissionDenied()
         family = get_object_or_404(Family, community=community, pk=data["family"])
         people = {p.pk: p for p in self.people()}
@@ -354,6 +357,7 @@ def next_branch_code(family):
 
 
 class HouseholdChanges(AssignedCommunityMixin, generics.GenericAPIView):
+    roles = ("secretary",)
     serializer_class = HouseholdAction
     queryset = HouseholdChange.objects.none()
 
@@ -364,10 +368,7 @@ class HouseholdChanges(AssignedCommunityMixin, generics.GenericAPIView):
         form.is_valid(raise_exception=True)
         data = form.validated_data
         community = Community.objects.select_for_update().get(pk=self.community.pk)
-        if (
-            data["owner"] != request.user.pk
-            or not community.administrators.filter(pk=request.user.pk).exists()
-        ):
+        if data["owner"] != request.user.pk or not self.authorized(community):
             raise PermissionDenied()
         previous = HouseholdChange.objects.filter(
             submission_id=data["submission_id"]
@@ -483,6 +484,7 @@ class KinshipForm(serializers.Serializer):
 
 
 class Kinship(AssignedCommunityMixin, generics.GenericAPIView):
+    roles = ("secretary",)
     serializer_class = KinshipForm
     queryset = FamilyPerson.objects.none()
 
@@ -493,10 +495,7 @@ class Kinship(AssignedCommunityMixin, generics.GenericAPIView):
         form.is_valid(raise_exception=True)
         data = form.validated_data
         community = Community.objects.select_for_update().get(pk=self.community.pk)
-        if (
-            data["owner"] != request.user.pk
-            or not community.administrators.filter(pk=request.user.pk).exists()
-        ):
+        if data["owner"] != request.user.pk or not self.authorized(community):
             raise PermissionDenied()
         person = get_object_or_404(
             FamilyPerson, pk=data["id"], family__community=community
@@ -600,10 +599,7 @@ class HandoverPriorities(AssignedCommunityMixin, generics.GenericAPIView):
         form.is_valid(raise_exception=True)
         data = form.validated_data
         community = Community.objects.select_for_update().get(pk=self.community.pk)
-        if (
-            data["owner"] != request.user.pk
-            or not community.administrators.filter(pk=request.user.pk).exists()
-        ):
+        if data["owner"] != request.user.pk or not self.authorized(community):
             raise PermissionDenied()
         token = data["submission_id"]
         existing = HandoverPlan.objects.filter(pk=token).first()
@@ -734,10 +730,7 @@ class Delegations(AssignedCommunityMixin, generics.GenericAPIView):
         form.is_valid(raise_exception=True)
         d = form.validated_data
         community = Community.objects.select_for_update().get(pk=self.community.pk)
-        if (
-            d["owner"] != request.user.pk
-            or not community.administrators.filter(pk=request.user.pk).exists()
-        ):
+        if d["owner"] != request.user.pk or not self.authorized(community):
             raise PermissionDenied()
         event = get_object_or_404(
             Ceremony.objects.select_for_update(),

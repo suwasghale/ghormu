@@ -92,6 +92,7 @@ class ContactedForm(serializers.Serializer):
 
 
 class Contacted(AssignedCommunityMixin, generics.GenericAPIView):
+    roles = ("secretary",)
     serializer_class = ContactedForm
     queryset = CeremonyInvitation.objects.none()
 
@@ -100,9 +101,8 @@ class Contacted(AssignedCommunityMixin, generics.GenericAPIView):
     def post(self, request, slug):
         form = self.get_serializer(data=request.data)
         form.is_valid(raise_exception=True)
-        if (
-            form.validated_data["owner"] != request.user.pk
-            or not self.community.administrators.filter(pk=request.user.pk).exists()
+        if form.validated_data["owner"] != request.user.pk or not self.authorized(
+            self.community
         ):
             raise PermissionDenied()
         row = (

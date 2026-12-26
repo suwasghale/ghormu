@@ -74,6 +74,7 @@ class ContactForm(serializers.ModelSerializer):
 
 
 class ContactUpdate(AssignedCommunityMixin, generics.GenericAPIView):
+    roles = ("secretary",)
     serializer_class = ContactForm
     queryset = HouseholdContact.objects.none()
 
@@ -84,10 +85,7 @@ class ContactUpdate(AssignedCommunityMixin, generics.GenericAPIView):
         form.is_valid(raise_exception=True)
         data = form.validated_data
         community = Community.objects.select_for_update().get(pk=self.community.pk)
-        if (
-            data["owner"] != request.user.pk
-            or not community.administrators.filter(pk=request.user.pk).exists()
-        ):
+        if data["owner"] != request.user.pk or not self.authorized(community):
             raise PermissionDenied()
         family = get_object_or_404(Family, community=community, pk=data["family"])
         current = HouseholdContact.objects.filter(family=family).first()

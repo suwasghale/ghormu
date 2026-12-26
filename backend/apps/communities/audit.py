@@ -71,6 +71,7 @@ def apply_change(ceremony, row, actor, data):
 
 
 class CorrectContribution(AssignedCommunityMixin, generics.GenericAPIView):
+    roles = ("treasurer",)
     serializer_class = ContributionChangeSerializer
 
     @extend_schema(responses=ContributionSerializer)
@@ -134,6 +135,7 @@ class AuditRecordSerializer(serializers.Serializer):
 
 
 class CeremonyAudit(AssignedCommunityMixin, generics.GenericAPIView):
+    read_roles = ("treasurer", "auditor")
     queryset = Contribution.objects.none()
     filter_backends = ()
     serializer_class = AuditRecordSerializer

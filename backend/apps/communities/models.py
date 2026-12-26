@@ -826,3 +826,54 @@ class RecoveryEvent(models.Model):
 
     def __str__(self):
         return f"{self.community_id} / {self.action} / {self.recorded_at}"
+
+
+class CommunityAssignment(models.Model):
+    class Role(models.TextChoices):
+        SECRETARY = "secretary", "Secretary"
+        TREASURER = "treasurer", "Treasurer"
+        COLLECTOR = "collector", "Collector"
+        VERIFIER = "verifier", "Verifier"
+        AUDITOR = "auditor", "Auditor"
+
+    community = models.ForeignKey(
+        Community, on_delete=models.CASCADE, related_name="assignments"
+    )
+    member = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="community_assignments",
+    )
+    role = models.CharField(max_length=12, choices=Role.choices)
+    ceremony = models.ForeignKey(Ceremony, on_delete=models.CASCADE, null=True)
+    granted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    granted_at = models.DateTimeField(auto_now_add=True)
+    revoked_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+", null=True
+    )
+    revoked_at = models.DateTimeField(null=True)
+
+    class Meta:
+        ordering = ["-pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["community", "member"],
+                condition=models.Q(revoked_at__isnull=True),
+                name="one_active_community_role",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(role__in=["collector", "verifier"], ceremony__isnull=False)
+                    | models.Q(
+                        role__in=["secretary", "treasurer", "auditor"],
+                        ceremony__isnull=True,
+                    )
+                ),
+                name="community_role_scope",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.community_id} / {self.member_id} / {self.role}"

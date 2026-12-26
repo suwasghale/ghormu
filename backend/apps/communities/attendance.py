@@ -134,6 +134,7 @@ def visible(invite):
 
 
 class Attendance(AssignedCommunityMixin, generics.GenericAPIView):
+    roles = ("secretary",)
     serializer_class = AttendanceForm
     queryset = CeremonyRecord.objects.none()
 
@@ -146,7 +147,7 @@ class Attendance(AssignedCommunityMixin, generics.GenericAPIView):
             data=request.data, many=True, max_length=120, allow_empty=False
         )
         form.is_valid(raise_exception=True)
-        if not self.community.administrators.filter(pk=request.user.pk).exists():
+        if not self.authorized(self.community):
             raise PermissionDenied()
         saved = []
         # Keep lock order stable across devices and accept unaffected households.

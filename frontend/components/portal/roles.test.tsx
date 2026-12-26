@@ -1,0 +1,65 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { afterEach, expect, it, vi } from "vitest"
+import { apiClient } from "@/lib/api/client"
+import Portal from "./register"
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+it.each(["Collector", "Verifier", "Secretary", "Treasurer", "Auditor"])("limits the %s workspace", async name => {
+  const base = "communities/ghale"
+  const sources: Record<string, unknown> = {
+    communities: [{ slug: "ghale", name: "Ghale", role: name.toLowerCase() }],
+    [base + "/families"]: [1, 2, 3].map(id => ({ id, code: "GH0"+id, representative: "House "+id })),
+    [base + "/ceremonies"]: [{ id: 1, host: 1, date: "2026-09-02", kind: "marriage", recipient: "Host", gift_cost: null }],
+    [base + "/ceremonies/1/contributions"]: [{ id: 1, family: 2, contributor: "Giver", amount: "50.00", revision: 0 }],
+    [base + "/ceremonies/1/audit"]: [],
+  }
+  const get = vi.spyOn(apiClient, "get").mockImplementation(async path => structuredClone(sources[path]))
+  render(<Portal english />)
+  await screen.findByText("Role · " + name)
+  if (name !== "Secretary") await screen.findByText(/Giver/)
+  else expect(get.mock.calls.some(([path]) => path.endsWith("/contributions"))).toBe(false)
+  expect(!!screen.queryAllByText("Record contribution").length).toBe(["Collector", "Treasurer"].includes(name))
+  expect(!!screen.queryAllByText("Finalize handover").length).toBe(name === "Verifier")
+  expect(!!screen.queryByText("Import households")).toBe(name === "Secretary")
+  expect(!!screen.queryByText("Annual reports and comparison")).toBe(["Treasurer", "Auditor"].includes(name))
+  expect(screen.queryByText("Community roles and access")).toBeNull()
+  expect(screen.queryByText("Backup and recovery")).toBeNull()
+})
+
+it("lets an owner grant and revoke a collector for the selected open ceremony", async () => {
+  const base = "communities/ghale"
+  const path = base + "/roles"
+  const event = { id: 1, host: 1, date: "2026-09-02", kind: "marriage", recipient: "Host", gift_cost: null }
+  const sources: Record<string, unknown> = {
+    communities: [{ slug: "ghale", name: "Ghale", role: "owner" }],
+    [base + "/families"]: [{ id: 1, code: "GH01", representative: "Host" }],
+    [base + "/ceremonies"]: [event, { ...event, id: 2, gift_cost: "10" }],
+    [base + "/ceremonies/1/contributions"]: [],
+    [base + "/accounts"]: { accounts: [], requests: [] },
+    [path]: [],
+  }
+  const grant = { email: "team@example.com", role: "collector", ceremony: 1 }
+  vi.stubGlobal("confirm", () => true)
+  vi.spyOn(apiClient, "get").mockImplementation(async url => structuredClone(sources[url]))
+  const post = vi.spyOn(apiClient, "post").mockImplementation(async url => {
+    sources[path] = [{ ...grant, id: 5, granted_at: event.date, revoked_at: url === path ? null : event.date }]
+    return {}
+  })
+  render(<Portal english />)
+  fireEvent.click(await screen.findByText("Community roles and access"))
+  fireEvent.change(await screen.findByLabelText("Team account email"), { target: { value: grant.email } })
+  const select = screen.getByLabelText("Assigned ceremony") as HTMLSelectElement
+  expect(select.options).toHaveLength(2)
+  fireEvent.change(select, { target: { value: "1" } })
+  fireEvent.click(screen.getByText("Grant role"))
+  await waitFor(() => expect(post).toHaveBeenCalledWith(path, grant))
+  fireEvent.click(await screen.findByText("Revoke role"))
+  await waitFor(() => expect(post).toHaveBeenCalledWith(path + "/5/revoke", {}))
+  await screen.findByText(/Revoked ·/)
+})

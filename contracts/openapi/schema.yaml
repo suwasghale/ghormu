@@ -3117,6 +3117,84 @@ paths:
               schema:
                 $ref: '#/components/schemas/DashboardSnapshot'
           description: ''
+  /api/v1/communities/{slug}/roles/:
+    get:
+      operationId: communities_roles_list
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AssignmentRecord'
+          description: ''
+    post:
+      operationId: communities_roles_create
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignmentInputRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AssignmentInputRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AssignmentInputRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssignmentRecord'
+          description: ''
+  /api/v1/communities/{slug}/roles/{assignment}/revoke/:
+    post:
+      operationId: communities_roles_revoke_create
+      parameters:
+      - in: path
+        name: assignment
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssignmentRecord'
+          description: ''
   /api/v1/communities/{slug}/tree/:
     get:
       operationId: communities_tree_retrieve
@@ -5257,6 +5335,12 @@ components:
           pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
           readOnly: true
           nullable: true
+        collection_only:
+          type: boolean
+          readOnly: true
+        read_only_register:
+          type: boolean
+          readOnly: true
         requires_verifier:
           type: boolean
           readOnly: true
@@ -5270,6 +5354,7 @@ components:
           readOnly: true
       required:
       - acknowledged_at
+      - collection_only
       - date
       - day
       - finalized_at
@@ -5277,6 +5362,7 @@ components:
       - host
       - id
       - kind
+      - read_only_register
       - received_by_name
       - recipient
       - requires_verifier
@@ -5314,6 +5400,20 @@ components:
       - confirm_password
       - current_password
       - new_password
+    CommunityRoleEnum:
+      enum:
+      - secretary
+      - treasurer
+      - collector
+      - verifier
+      - auditor
+      type: string
+      description: |-
+        * `secretary` - Secretary
+        * `treasurer` - Treasurer
+        * `collector` - Collector
+        * `verifier` - Verifier
+        * `auditor` - Auditor
     Community:
       type: object
       properties:
@@ -5330,10 +5430,14 @@ components:
         code_prefix:
           type: string
           maxLength: 8
+        role:
+          type: string
+          readOnly: true
       required:
       - code_prefix
       - name
       - nepali_name
+      - role
       - slug
     ConfirmEmailChangeRequest:
       type: object
@@ -11804,6 +11908,8 @@ components:
     TreeSnapshot:
       type: object
       properties:
+        manage_handover:
+          type: boolean
         dashboard:
           $ref: '#/components/schemas/DashboardSnapshot'
         sagun:
@@ -11859,6 +11965,7 @@ components:
       - dashboard
       - delegations
       - families
+      - manage_handover
       - open_events
       - owner
       - people
@@ -12194,6 +12301,8 @@ components:
     History:
       type: object
       properties:
+        read_only_register:
+          type: boolean
         owner:
           type: string
           format: uuid
@@ -12231,6 +12340,7 @@ components:
       - families
       - invitations
       - owner
+      - read_only_register
     HistoryEntry:
       type: object
       properties:
@@ -12274,6 +12384,59 @@ components:
         * `recorded` - recorded
         * `corrected` - corrected
         * `handover` - handover
+    AssignmentInputRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+        role:
+          $ref: '#/components/schemas/CommunityRoleEnum'
+        ceremony:
+          type: integer
+          minimum: 1
+          nullable: true
+      required:
+      - email
+      - role
+    AssignmentRecord:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        email:
+          type: string
+          format: email
+        role:
+          $ref: '#/components/schemas/CommunityRoleEnum'
+        ceremony:
+          type: integer
+          nullable: true
+        granted_at:
+          type: string
+          format: date-time
+          readOnly: true
+        revoked_at:
+          type: string
+          format: date-time
+          nullable: true
+        granted_by:
+          type: string
+          format: uuid
+          description: Unique identifier for the user.
+        revoked_by:
+          type: string
+          format: uuid
+          description: Unique identifier for the user.
+          nullable: true
+      required:
+      - email
+      - granted_at
+      - granted_by
+      - id
+      - role
     AuditRecord:
       type: object
       properties:

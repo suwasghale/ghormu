@@ -141,6 +141,7 @@ def balances(entries):
 
 
 class BookView(AssignedCommunityMixin, generics.GenericAPIView):
+    roles = ("treasurer",)
     queryset = Community.objects.none()
 
     def lock(self):
@@ -151,6 +152,13 @@ class BookView(AssignedCommunityMixin, generics.GenericAPIView):
         self.admins = {
             a.pk: a for a in self.group.administrators.filter(is_active=True)
         }
+        for grant in self.group.assignments.filter(
+            role="treasurer",
+            revoked_at=None,
+            member__is_active=True,
+            member__is_verified=True,
+        ).select_related("member"):
+            self.admins[grant.member_id] = grant.member
         if self.request.user.pk not in self.admins:
             raise PermissionDenied()
         self.last = (

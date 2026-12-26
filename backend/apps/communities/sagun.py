@@ -89,6 +89,7 @@ class SagunForm(serializers.Serializer):
 
 
 class SagunUpdate(AssignedCommunityMixin, generics.GenericAPIView):
+    roles = ("secretary",)
     serializer_class = SagunForm
     queryset = SagunNotice.objects.none()
 
@@ -99,10 +100,7 @@ class SagunUpdate(AssignedCommunityMixin, generics.GenericAPIView):
         form.is_valid(raise_exception=True)
         data = form.validated_data
         community = Community.objects.select_for_update().get(pk=self.community.pk)
-        if (
-            data["owner"] != request.user.pk
-            or not community.administrators.filter(pk=request.user.pk).exists()
-        ):
+        if data["owner"] != request.user.pk or not self.authorized(community):
             raise PermissionDenied()
         host = Family.objects.filter(community=community, pk=data["host"]).first()
         if not host:
