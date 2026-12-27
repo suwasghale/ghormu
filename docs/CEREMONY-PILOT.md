@@ -21,14 +21,18 @@ Use this guide for the Ghale register first. Check the community name and host c
 
 ## On each phone, while connected
 
-1. Open the assigned ceremony and select **Open offline recorder on this device**. Use a normal browser profile. Add the recorder to the home screen if desired. Use that same browser or installed app throughout.
+1. Choose the assigned ceremony, check the host and date, then select **Start ceremony-day recording**. Use a normal browser profile. Add the recorder to the home screen if desired. Use that same browser or installed app throughout.
 2. Choose a device passphrase of at least 10 characters. Store it safely. It cannot be reset for that copy. Download the ceremony and check that the phone has a registration number.
 3. Turn on airplane mode, close and reopen the recorder, and unlock. Compare the community, date and host to the paper sheet. Confirm that household search works. Reconnect and sync. If this fails, resolve it before taking contributions.
 4. Do not clear browser data, uninstall the app or remove the register while entries are pending. A server backup cannot recover entries that never left a phone.
 
 ## At the collection table
 
-Search by household code, member or representative. Confirm the household verbally before entering cash. Use the representative shortcut only when that person actually handed over the contribution. Enter the amount offered. Earlier exchanges are voluntary reference information.
+Search by household code, member or representative. For example, GH-01 and GH01 find the same code. Nepali digits work too. If several households share a name, check the code before choosing. Save the current entry or select **Clear unsaved entry** before changing households.
+
+Use **Full register** for details and **Ceremony-day mode** to return to recording. Check the pending and review counts even when the phone shows Online.
+
+Confirm the household verbally before entering cash. Use the representative shortcut only when that person actually handed over the contribution. Enter the amount offered. Earlier exchanges are voluntary reference information.
 
 For goods, enter the item, quantity and unit separately. Keep bags and kilograms distinct. Save once and check the entry list before issuing a provisional slip. A missing contribution is not a debt. Record attendance separately.
 

@@ -1,3 +1,5 @@
+import { householdSearch } from "./household-search.js"
+import { display } from "./sagun.js"
 import { parseCash, rupees } from "./cash.js"
 import { fieldDesk } from "./field.js"
 import { renderReadiness } from "./readiness.js"
@@ -57,6 +59,7 @@ window.addEventListener("beforeinstallprompt", event => {
   }
 })
 function connection() {
+  showQueue()
   byId("connection").textContent = navigator.onLine ? "" :
     t("अफलाइन · यस उपकरणमा सुरक्षित विवरण मात्र देखिन्छ।", "Offline · Only the saved device copy is available.")
 }
@@ -99,6 +102,69 @@ async function downloadHistory() {
   status(t("इतिहास यो उपकरणमा सुरक्षित भयो।", "History saved for offline use."))
 }
 
+let dayMode = params.get("mode") === "day"
+label("toEntry","दर्ता","Record")
+label("toReceipts","रसिद","Receipts")
+label("toCash","नगद","Cash")
+byId("toEntry").onclick = () => byId("familySearch").focus()
+function reveal(id) {
+  const panel = byId(id)
+  if (!panel) return
+  panel.open = true
+  panel.querySelector("summary").focus()
+  panel.scrollIntoView({block:"start"})
+}
+byId("toReceipts").onclick = () => reveal("recent")
+byId("toCash").onclick = () => reveal("cashCheck")
+
+function showQueue() {
+  if (!pack?.eventId) return
+  const rows = [...pack.entries, ...(pack.corrections ?? [])]
+  const pending = rows.filter(row => row.state === "pending").length
+  const review = rows.filter(row => row.state === "review").length
+  const number = n => english ? String(n) : String(n).replace(/\d/g, d => "०१२३४५६७८९"[d])
+  byId("network").textContent = navigator.onLine ? t("अनलाइन","Online") : t("अफलाइन","Offline")
+  byId("queueBar").classList.toggle("attention", !navigator.onLine || !!(pending + review))
+  byId("queueState").textContent = [
+    pending ? number(pending) + t(" सिङ्क बाँकी"," pending") : "",
+    review ? number(review) + t(" जाँच बाँकी"," to review") : "",
+  ].filter(Boolean).join(" · ") || t("सिङ्क गर्न बाँकी छैन","Nothing queued")
+}
+
+function layout() {
+  const form = byId("record")
+  byId("eventTitle").textContent = pack.community + " · " + (dayMode && pack.ceremony?.recipient ? pack.ceremony.recipient : pack.title)
+  const tools = byId("dayTools")
+  const actions = byId("phoneActions")
+  document.body.classList.toggle("day", dayMode)
+  byId("queueBar").hidden = !dayMode
+  byId("dayControls").hidden = !dayMode
+  byId("toEntry").hidden = form.hidden
+  byId("toReceipts").hidden = !byId("recent")
+  byId("toCash").hidden = !byId("cashCheck")
+  byId("changeMode").textContent = dayMode ? t("पूरा विवरण","Full register") : t("समारोह दर्ता","Ceremony-day mode")
+  if (dayMode && form.previousElementSibling !== byId("dayControls")) {
+    byId("dayControls").after(form)
+    tools.append(byId("sync"))
+    byId("fieldDesk").after(byId("phoneStatus"))
+  } else if (!dayMode && form.previousElementSibling !== byId("handoverPriority")) {
+    byId("handoverPriority").after(form)
+    actions.insertBefore(byId("sync"), byId("lock"))
+    byId("dayControls").after(byId("phoneStatus"))
+  }
+  showQueue()
+}
+
+byId("changeMode").onclick = () => {
+  dayMode = !dayMode
+  const current = new URL(location.href)
+  current.searchParams.set("mode", dayMode ? "day" : "full")
+  alternate.searchParams.set("mode", dayMode ? "day" : "full")
+  byId("language").href = alternate.href
+  history.replaceState(null,"",current)
+  layout()
+}
+
 function render() {
   displayHistory(snapshot, pack, t)
   if (!pack) return
@@ -120,8 +186,11 @@ function render() {
     }
     return
   }
-  byId("eventTitle").textContent = pack.community + " · " + pack.title
   const ceremony = pack.ceremony ?? snapshot?.ceremonies.find(c => String(c.id) === pack.eventId)
+  if (ceremony) {
+    const host = pack.families.find(f => f.id === ceremony.host)
+    byId("hostLabel").textContent = [display(ceremony.date),host?.code,host?.representative].filter(Boolean).join(" · ")
+  }
   renderReadiness(byId("readiness"), ceremony, pack.families, pack.received, t, pack)
   const finished = !!pack.device?.finished_at || !!pack.finishing
   byId("finish").hidden = finished || pack.closed || !pack.eventId
@@ -209,37 +278,68 @@ function render() {
       aside.append(p)
     }
   }
-  select.onchange=reference
+  const lookup = householdSearch(available)
+  const suggestions = byId("suggestions")
+  const hasDraft = () => !!(byId("name").value || byId("amount").value || byId("goods").children.length)
+  let chosen = select.value
+  label("resetDraft","अधुरो विवरण हटाउनुहोस्","Clear unsaved entry")
+  byId("resetDraft").onclick = () => {
+    if (hasDraft() && !confirm(t("यो अधुरो विवरण हटाउने?", "Clear this unsaved entry?"))) return
+    byId("record").reset()
+    byId("goods").replaceChildren()
+    chosen = ""
+    filterFamilies()
+    status("")
+    search.focus()
+  }
+  function choose(id) {
+    if (chosen && chosen !== String(id) && hasDraft()) {
+      select.value = chosen
+      status(t("पहिले खुला विवरण जाँच्नुहोस्।","Check the current entry before switching households."))
+      return
+    }
+    search.value = ""
+    chosen = String(id)
+    filterFamilies()
+    select.focus()
+  }
+  select.onchange = () => choose(select.value)
   function filterFamilies() {
-    const selected = select.value
-    const q = search.value.trim().toLowerCase().replace(/[०-९]/g, n => String(n.charCodeAt(0) - 2406))
-    select.replaceChildren(new Option("-", ""))
-    for (const f of available) {
-      const values = [f.code, f.legacy_code,...(f.aliases??[]), f.representative, f.clan, f.branch_name, ...(f.members ?? [])]
-      if (values.some(v => v?.toLowerCase().includes(q))) {
-        select.add(new Option(f.code + " · " + f.representative, String(f.id)))
+    const matches = lookup(search.value)
+    const retained = available.find(f => String(f.id) === chosen)
+    const keep = retained && hasDraft()
+    select.replaceChildren(new Option(t("घर छान्नुहोस्","Choose a household"), ""))
+    const label = f => f.code + " · " + f.representative
+    if (chosen && !retained && hasDraft()) select.options[0].text = t("पहिलेको रसिद जाँच्नुहोस्","Check existing receipt")
+    if (keep && !matches.includes(retained)) select.add(new Option(label(retained), chosen))
+    for (const home of matches) select.add(new Option(label(home), String(home.id)))
+    if (keep || matches.includes(retained)) select.value = chosen
+    else if (!hasDraft()) chosen = ""
+    suggestions.replaceChildren()
+    suggestions.hidden = !search.value.trim()
+    if (!suggestions.hidden) {
+      const message = document.createElement("small")
+      message.textContent = matches.length ? t("मिलेका घर","Matches") + " · " + matches.length :
+        t("बाँकी घर भेटिएन। रसिदमा पनि हेर्नुहोस्।","No available household. Check receipts too.")
+      suggestions.append(message)
+      for (const home of matches.slice(0,4)) {
+        const button = document.createElement("button")
+        button.type = "button"
+        button.textContent = [label(home),home.branch_name].filter(Boolean).join(" · ")
+        button.onclick = () => choose(home.id)
+        suggestions.append(button)
       }
     }
-    if ([...select.options].some(o => o.value === selected)) select.value = selected
     reference()
   }
   search.oninput = filterFamilies
   filterFamilies()
   byId("record").hidden = finished || pack.closed || available.length === 0
-  fieldDesk(byId("fieldDesk"), ceremony, pack, t, byId("record").hidden ? null : id => {
-    if ((select.value && Number(select.value)!==id || !select.value) && (byId("name").value || byId("amount").value || byId("goods").children.length)) {
-      byId("family").focus()
-      return status(t("पहिले खुला विवरण जाँच्नुहोस्।","Check the current entry before switching households."))
-    }
-    search.value=""
-    filterFamilies()
-    select.value=String(id)
-    reference()
-    select.focus()
-  }, (scope, values) => run(async () => {
+  fieldDesk(byId("fieldDesk"), ceremony, pack, t, byId("record").hidden ? null : choose, (scope, values) => run(async () => {
     await persist({ ...pack, cashDrafts: { ...pack.cashDrafts, [scope]: values } })
     status(t("गणना यस फोनमा सुरक्षित भयो।", "Worksheet saved on this phone."))
   }))
+  layout()
   const list = byId("entries")
   list.replaceChildren()
   for (const row of pack.entries) {
@@ -276,6 +376,7 @@ function render() {
 async function run(operation) {
   if (busy) return
   busy = true
+  byId("desk").setAttribute("aria-busy","true")
   for (const button of document.querySelectorAll("button")) button.disabled = true
   try { await operation() }
   catch (error) {
@@ -283,6 +384,8 @@ async function run(operation) {
       t("सर्भरसँग सम्पर्क भएन। फोनमा सुरक्षित प्रविष्टि पछि सिङ्क हुन्छ।", "Server unreachable. Saved entries stay on this device for retry.") : error.message)
   } finally {
     busy = false
+    byId("desk").removeAttribute("aria-busy")
+    label("sync","अहिले सिङ्क गर्नुहोस्","Sync now")
     for (const button of document.querySelectorAll("button")) button.disabled = false
     render()
   }
@@ -434,6 +537,7 @@ async function registerPhone() {
 
 async function sync(refreshArchive = true) {
   if (!pack) return
+  label("sync","सिङ्क हुँदैछ…","Syncing…")
   if (await identity() !== pack.owner) throw Error(t("तयार गर्ने खाताबाट प्रवेश गर्नुहोस्।", "Sign in with the account that downloaded this register."))
   if (!pack.eventId) return downloadHistory()
   const received = await api(pack.path)

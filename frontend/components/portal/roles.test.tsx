@@ -26,6 +26,7 @@ it.each(["Collector", "Verifier", "Secretary", "Treasurer", "Auditor"])("limits 
   if (name !== "Secretary") await screen.findByText(/Giver/)
   else expect(get.mock.calls.some(([path]) => path.endsWith("/contributions"))).toBe(false)
   expect(get.mock.calls.some(([path]) => path.endsWith("/cash-counts"))).toBe(!["Collector", "Secretary"].includes(name))
+  expect(!!screen.queryByText("Start ceremony-day recording")).toBe(["Collector", "Treasurer"].includes(name))
   expect(!!screen.queryAllByText("Record contribution").length).toBe(["Collector", "Treasurer"].includes(name))
   expect(!!screen.queryAllByText("Finalize handover").length).toBe(name === "Verifier")
   expect(!!screen.queryByText("Import households")).toBe(name === "Secretary")
@@ -41,7 +42,7 @@ it("lets an owner grant and revoke a collector for the selected open ceremony", 
   const sources: Record<string, unknown> = {
     communities: [{ slug: "ghale", name: "Ghale", role: "owner" }],
     [base + "/families"]: [{ id: 1, code: "GH01", representative: "Host" }],
-    [base + "/ceremonies"]: [event, { ...event, id: 2, gift_cost: "10" }],
+    [base + "/ceremonies"]: [{ ...event, id: 2, gift_cost: "10" }, event],
     [base + "/ceremonies/1/contributions"]: [],
     [base + "/ceremonies/1/cash-counts"]: { collectors: [] },
     [base + "/accounts"]: { accounts: [], requests: [] },
@@ -55,6 +56,7 @@ it("lets an owner grant and revoke a collector for the selected open ceremony", 
     return {}
   })
   render(<Portal english />)
+  expect(await screen.findByText("Start ceremony-day recording")).toHaveAttribute("href", "/recorder/index.html?community=ghale&event=1&lang=en&mode=day")
   fireEvent.click(await screen.findByText("Community roles and access"))
   fireEvent.change(await screen.findByLabelText("Team account email"), { target: { value: grant.email } })
   const select = screen.getByLabelText("Assigned ceremony") as HTMLSelectElement

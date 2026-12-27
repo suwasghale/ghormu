@@ -37,6 +37,44 @@ main{max-width:48rem}input,select{min-width:0;width:100%;box-sizing:border-box}l
 }
 #fieldDesk,#entries{overflow-wrap:anywhere}#fieldDesk summary{padding:.65rem 0;font-weight:600}#fieldDesk details details{padding-left:.75rem}#fieldDesk button,#useName{background:white;color:#214f3d;text-align:left;display:block;margin:.4rem 0;width:100%;overflow-wrap:anywhere}#fieldDesk label{margin:.65rem 0}#fieldDesk select{width:100%}#fieldDesk details{border-top:1px solid #c6d2c8}#goods fieldset{min-width:0}
 .family-context{margin:.8rem 0}.family-context summary{padding:.65rem 0;font-weight:600}.family-context label{margin:.75rem 0}@media print{.family-context{display:none!important}}
+
+main{overflow-wrap:anywhere}
+button,summary,nav a{min-height:48px}
+nav{gap:.65rem;flex-wrap:wrap}
+nav a{display:inline-flex;align-items:center}
+#eventHead{display:flex;align-items:center;justify-content:space-between;gap:.8rem}
+#eventHead h2{font-size:1.25rem;min-width:0}
+#changeMode{flex:none;max-width:46%;font-size:.9rem}
+#suggestions{display:grid;gap:.4rem;min-width:0}
+#suggestions button,#changeMode,#addGoods,#resetDraft,#dayTools button{background:white;color:#214f3d}
+#suggestions button{text-align:left;overflow-wrap:anywhere}
+#record,#record>*{min-width:0}
+#record input,#record select,#save{min-height:52px}
+#amount{font-size:1.25rem;font-variant-numeric:tabular-nums}
+#save{font-weight:650}
+#phoneActions{display:flex;flex-wrap:wrap;gap:.7rem}
+#phoneActions button{flex:1 1 8rem}
+#phoneActions #finish{flex-basis:100%}
+:focus-visible{outline:3px solid #9c5414;outline-offset:3px}
+.day main{padding-top:.4rem}
+.day #title,.day #installGuide,.day #connection{display:none}
+.day #signal{position:sticky;top:0;z-index:3;background:#f8f7f1;padding:.3rem 0;border-bottom:1px solid #c0cec4}
+.day #queueBar{display:flex;justify-content:space-between;align-items:center;gap:.5rem;padding:.5rem .7rem;background:#e1eee5;color:#164834;font-size:.94rem}
+.day #queueBar.attention{color:#713907;background:#fceaca}
+.day #status{font-size:.91rem;margin:.3rem 0;max-height:4.4em;overflow:auto}
+.day #desk{padding-top:.25rem;border-top:0}
+.day #eventHead h2{margin:.6rem 0}
+.day #hostLabel{font-size:.92rem}
+#dayTools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));gap:.45rem;margin:.7rem 0}
+#dayTools button{font-size:.94rem;padding:.5rem .2rem}
+#dayTools #sync{background:#214f3d;color:white}
+#desk[aria-busy=true] #sync{cursor:progress}
+.day :is(input,select,summary,button,section,h2,ul){scroll-margin-top:9rem}
+.day #record{padding-bottom:1.2rem;border-bottom:1px solid #aebbb0}
+.day #record label{font-weight:600}
+.day #amountHint{font-weight:400}
+.day #previous{border-left:3px solid #698276;padding-left:.7rem;font-size:.9rem}
+@media(max-height:450px){.day #signal{position:static}}
 </style>
 <script type="module" src="./recorder.js"></script>
 </head>
@@ -44,22 +82,30 @@ main{max-width:48rem}input,select{min-width:0;width:100%;box-sizing:border-box}l
 <nav><a id="back" href="/portal">पोर्टल</a><a id="language" href="?lang=en">English</a><a id="myFamily" href="./family.html"></a></nav>
 <h1 id="title"></h1>
 <details id="installGuide"><summary id="installLabel"></summary><p id="installText"></p><button type="button" hidden id="install"></button></details>
-<p id="status" role="status" aria-live="polite"></p>
-<p id="connection"></p>
+<div id="signal"><div id="queueBar" hidden><strong id="network"></strong><span id="queueState"></span></div><p id="status" role="status" aria-live="polite"></p>
+<p id="connection"></p></div>
 <section id="gate" hidden><p id="guide"></p>
 <button type="button" hidden id="onlineHistory"></button>
 <form id="unlock"><label><span id="passLabel"></span><input id="pass" type="password" required></label>
 <label id="phoneField"><span id="phoneLabel"></span><input id="phone" maxlength="60" autocomplete="off"></label><button id="open"></button></form></section>
 <section id="desk" hidden>
-<form id="choose" hidden><label><span id="chooseLabel"></span><select id="chooseEvent" required></select></label><button id="chooseButton"></button></form><div id="ceremonyDesk"><h2 id="eventTitle"></h2><p id="phoneStatus"></p><div id="fieldDesk"></div><section id="readiness"></section><div id="handoverPriority"></div>
-<form id="record"><label><span id="familySearchLabel"></span><input id="familySearch" type="search" autocomplete="off"></label><label><span id="familyLabel"></span><select id="family" required></select></label>
+<form id="choose" hidden><label><span id="chooseLabel"></span><select id="chooseEvent" required></select></label><button id="chooseButton"></button></form><div id="ceremonyDesk"><div id="eventHead"><h2 id="eventTitle"></h2><button type="button" id="changeMode"></button></div>
+<div id="dayControls" hidden>
+  <div id="hostLabel"></div>
+  <div id="dayTools">
+    <button type="button" id="toEntry"></button>
+    <button type="button" id="toReceipts"></button>
+    <button type="button" id="toCash"></button>
+  </div>
+</div><p id="phoneStatus"></p><div id="fieldDesk"></div><section id="readiness"></section><div id="handoverPriority"></div>
+<form id="record"><label><span id="familySearchLabel"></span><input id="familySearch" type="search" autocomplete="off"></label><div id="suggestions" hidden></div><label><span id="familyLabel"></span><select id="family" required></select></label>
 <button type="button" id="useName" hidden></button><aside id="previous" hidden></aside>
 <label><span id="nameLabel"></span><input id="name" required maxlength="120"></label>
-<label><span id="amountLabel"></span><input id="amount" inputmode="decimal" type="text" autocomplete="off" aria-describedby="amountHint" /><small id="amountHint"></small></label><div id="goods"></div><button id="addGoods" type="button"></button><button id="save"></button></form>
+<label><span id="amountLabel"></span><input id="amount" inputmode="decimal" type="text" autocomplete="off" aria-describedby="amountHint" /><small id="amountHint"></small></label><div id="goods"></div><button id="addGoods" type="button"></button><button id="save"></button><button type="button" id="resetDraft"></button></form>
 <div id="ceremonyExports" hidden><p id="exportNote"></p><button type="button" id="excelCeremony"></button> <button type="button" id="pdfCeremony"></button><details><summary id="receiptLabel"></summary><div id="receipts"></div></details></div>
 <div id="corrections"></div>
 <h2 id="entriesTitle"></h2><ul id="entries"></ul></div>
-<button type="button" hidden id="finish"></button> <button id="sync" type="button"></button> <button id="lock" type="button"></button>
+<div id="phoneActions"><button type="button" hidden id="finish"></button> <button id="sync" type="button"></button> <button id="lock" type="button"></button></div>
 <p><button id="downloadHistory" type="button"></button></p>
 <p><button id="remove" type="button"></button></p></section>
 <section id="history" hidden>

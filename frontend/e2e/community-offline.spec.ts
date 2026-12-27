@@ -5,7 +5,7 @@ import path from "node:path"
 import type { AddressInfo } from "node:net"
 
 function isAsset(url: string) {
-  return /^\/recorder\/(tree\.html|tree\.js|launch\.js|verification\.js|onboarding\.js|dashboard\.js|dashboard\.css|contacts\.js|sagun\.js|attendance\.js|bs-months\.js|welfare\.html|welfare\.js|treasury\.html|treasury\.js|meetings\.html|meetings\.js|issues\.js|issues\.html|family\.html|family\.js|family\.webmanifest|device\.js|index\.html|worker\.js|recorder\.js|cash\.js|field\.js|readiness\.js|participation\.js|history\.js|annual\.js|exchange\.js|corrections\.js|exports\.js|workbook\.js|manifest\.webmanifest)$/.test(url) ||
+  return /^\/recorder\/(tree\.html|tree\.js|launch\.js|verification\.js|onboarding\.js|dashboard\.js|dashboard\.css|contacts\.js|sagun\.js|attendance\.js|bs-months\.js|welfare\.html|welfare\.js|treasury\.html|treasury\.js|meetings\.html|meetings\.js|issues\.js|issues\.html|family\.html|family\.js|family\.webmanifest|device\.js|index\.html|worker\.js|recorder\.js|household-search\.js|cash\.js|field\.js|readiness\.js|participation\.js|history\.js|annual\.js|exchange\.js|corrections\.js|exports\.js|workbook\.js|manifest\.webmanifest)$/.test(url) ||
     /^\/icons\/web-app-manifest-(192x192|512x512)\.png$/.test(url)
 }
 
@@ -413,7 +413,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v37")
+      const cache = await caches.open("ceremony-recorder-shell-v38")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")
@@ -964,6 +964,7 @@ test("private assistance survives offline reload, then moves through review and 
 })
 
 test("family tree follows generations and syncs an encrypted offline child", async ({ context, page }) => {
+  let failRead = false, registerCalls = 0
   const owner = "3dc7111a-c023-4bb9-a74a-ce75d85cf5d9"
   const branches=[{id:4,clan:"Example",name:"East",number:1}]
   const delegations:Array<{id:string;ceremony:number;member:number;delegate:string;reason:string;recorded_at:string}>=[]
@@ -1009,6 +1010,7 @@ test("family tree follows generations and syncs an encrypted offline child", asy
       return json(people[1])
     }
     if (url === "/api/proxy/communities/ghale/tree/register") {
+      registerCalls++
       const chunks=[]
       for await (const chunk of req) chunks.push(chunk)
       const body=JSON.parse(Buffer.concat(chunks).toString())
@@ -1027,6 +1029,10 @@ test("family tree follows generations and syncs an encrypted offline child", asy
       return json(changes[0])
     }
     if (url !== "/api/proxy/communities/ghale/tree") return res.writeHead(404).end()
+    if (req.method === "GET" && failRead) {
+      failRead = false
+      return res.writeHead(503).end()
+    }
     if (req.method === "GET") return json({owner,community:"ghale",as_of:new Date().toISOString(),people,
       families:families.map(f=>({verifier_order:[],handover_plan:null,...f})),changes,branches,delegations,
       open_events:[{id:7,host:2,date:"2026-12-01",recipient:"Visitor",verifiers:[{id:8,priority:1,name:"Maya",code:"GH-01-01"},
@@ -1107,8 +1113,11 @@ test("family tree follows generations and syncs an encrypted offline child", asy
     await page.getByLabel("Device passphrase").fill("private family tree")
     await page.getByText("Unlock").click()
     await expect(page.locator("#overview")).toContainText("Example / East")
+    failRead = true
     await context.setOffline(false)
     await expect(page.getByRole("status")).toHaveText("GH-01-01 · Root")
+    expect(failRead).toBe(false)
+    expect(registerCalls).toBe(1)
     await page.getByLabel("Find by name or household code").fill("GH001")
     await expect(page.locator("#results")).toContainText("GH-01-01")
     await page.getByLabel("Select a person").selectOption("b")
@@ -1771,7 +1780,7 @@ test("110-household pilot survives a simulated 72-hour outage and two phones rec
   try {
     const pages = await Promise.all(contexts.map(async (context,i)=>{
       const page = await context.newPage()
-      await page.goto(origin+"/recorder/index.html?community=ghale&event=1&lang="+(i?"ne":"en"))
+      await page.goto(origin+"/recorder/index.html?community=ghale&event=1&mode=day&lang="+(i?"ne":"en"))
       await page.locator("#pass").fill(pass)
       await page.locator("#open").click()
       await expect(page.locator("#family option")).toHaveCount(110)
@@ -1782,10 +1791,29 @@ test("110-household pilot survives a simulated 72-hour outage and two phones rec
         await expect(page.locator("#lock")).toHaveText("दर्तामा ताला लगाउनुहोस्")
         await expect(page.locator("#save")).toHaveText("यस फोनमा सुरक्षित गर्नुहोस्")
       }
+      await expect(page.locator("#network")).toHaveText(i?"अफलाइन":"Offline")
+      await expect(page.locator("#hostLabel")).toContainText("GH-001")
+      await expect(page.locator("#familySearch")).toBeInViewport()
+      await page.locator("#toReceipts").click()
+      await expect(page.locator("#lookup")).toBeVisible()
+      await page.locator("#toCash").click()
+      await expect(page.locator("#counted")).toBeVisible()
+      await page.locator("#toEntry").click()
+      await expect(page.locator("#familySearch")).toBeFocused()
       for (const id of [i+2,4]) {
-        await page.locator("#family").selectOption(String(id))
+        const code = "GH00"+id
+        await page.locator("#familySearch").fill(i?code.replace(/\d/g,n=>"०१२३४५६७८९"[Number(n)]):code)
+        await page.locator("#suggestions button").first().click()
+        await expect(page.locator("#family")).toHaveValue(String(id))
         await page.locator("#useName").click()
         if (id === 3) {
+          await page.locator("#familySearch").fill("GH004")
+          await page.locator("#suggestions button").first().click()
+          await expect(page.locator("#family")).toHaveValue("3")
+          await page.locator("#changeMode").click()
+          await expect(page.locator("#dayControls")).toBeHidden()
+          await page.locator("#changeMode").click()
+          await expect(page.locator("#name")).toHaveValue("Pilot 3")
           await page.locator("#amount").fill("१००.२५१")
           await page.locator("#save").click()
           await expect(page.locator("#status")).toContainText("रकम जाँच्नुहोस्")
@@ -1802,6 +1830,7 @@ test("110-household pilot survives a simulated 72-hour outage and two phones rec
       await page.locator("#pass").fill(pass)
       await page.locator("#open").click()
       await expect(page.locator("#entries li")).toHaveCount(2)
+      await expect(page.locator("#queueState")).toContainText(i?"२ सिङ्क बाँकी":"2 pending")
       await expect(page.locator("#areas > summary")).toContainText("107")
       expect(await page.evaluate(()=>document.body.scrollWidth<=innerWidth)).toBe(true)
       return page
@@ -1814,6 +1843,7 @@ test("110-household pilot survives a simulated 72-hour outage and two phones rec
     await pages[0].locator("#sync").click()
     await expect(pages[0].locator("#entries")).toContainText("Needs review")
     await expect(pages[0].locator("#entries")).toContainText("Server record")
+    await expect(pages[0].locator("#queueState")).toContainText("1 to review")
     expect(phones.size).toBe(2)
     expect(attempts.filter(key=>key===ledger.get(2)?.submission_id).length).toBeGreaterThanOrEqual(2)
     expect(ledger.get(3)?.amount).toBe("100.25")

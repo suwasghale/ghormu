@@ -95,7 +95,14 @@ async function save(next) {
   data=next
 }
 async function snapshot(owner) {
-  const tree = await api(path)
+  const tree = await api(path).catch(async error => {
+    const transient = error instanceof TypeError || error.name === "TimeoutError" ||
+      [502, 503, 504].includes(error.status)
+    if (!navigator.onLine || !transient) throw error
+    // A phone can reconnect before the network is ready. Retry only this read.
+    await new Promise(resolve => setTimeout(resolve, 350))
+    return api(path)
+  })
   if (!owner || owner!==tree.owner || tree.community!==slug) throw Object.assign(Error(),{status:403})
   return {...tree,queue:[]}
 }
