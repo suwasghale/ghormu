@@ -57,6 +57,7 @@ it("lets an owner grant and revoke a collector for the selected open ceremony", 
   })
   render(<Portal english />)
   expect(await screen.findByText("Start ceremony-day recording")).toHaveAttribute("href", "/recorder/index.html?community=ghale&event=1&lang=en&mode=day")
+  fireEvent.click(screen.getByRole("button",{name:"More"}))
   fireEvent.click(await screen.findByText("Community roles and access"))
   fireEvent.change(await screen.findByLabelText("Team account email"), { target: { value: grant.email } })
   const select = screen.getByLabelText("Assigned ceremony") as HTMLSelectElement
@@ -90,6 +91,7 @@ it("blocks handover until the owner reconciles an unavailable phone", async () =
     return {}
   })
   render(<Portal english />)
+  fireEvent.click(await screen.findByRole("button",{name:"Handover"}))
   await screen.findByText("Awaiting finish · 1 / 1")
   expect(screen.queryByText("Finalize handover")).toBeNull()
   const put = vi.spyOn(apiClient,"put").mockImplementation(async () => {

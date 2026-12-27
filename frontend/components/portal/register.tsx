@@ -1,10 +1,12 @@
 "use client"
 
+import { ArrowLeft, ArrowRight, BookOpen, CalendarDays, ChartNoAxesColumn, ChevronRight, CircleUserRound, ContactRound, HeartHandshake, Landmark, ListChecks, Network, Search, Settings2, UsersRound, type LucideIcon } from "lucide-react"
+import "./portal.css"
 import { householdSearch } from "@/public/recorder/household-search.js"
 import { renderReadiness } from "@/public/recorder/readiness.js"
 import { renderDashboard } from "@/public/recorder/dashboard.js"
 import "@/public/recorder/dashboard.css"
-import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react"
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react"
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query"
 import { GiftPreview, reviewHandover } from "./handover"
 import { rupees } from "@/public/recorder/cash.js"
@@ -148,7 +150,7 @@ function pendingRegister(): string | null {
   }
 }
 
-function CommunityOverview({ base, english, select }: { base: string; english: boolean; select: (id: string) => void }) {
+function CommunityOverview({ base, english, select, accounts }: { base: string; english: boolean; select: (id: string) => void; accounts: () => void }) {
   const path = base + "/dashboard"
   const tree = "/recorder/tree.html?community=" + encodeURIComponent(base.split("/")[1]) + "&lang=" + (english ? "en" : "ne")
   const root = useRef<HTMLDivElement>(null)
@@ -165,17 +167,11 @@ function CommunityOverview({ base, english, select }: { base: string; english: b
       attendanceUrl: (id: number) => tree + "&event=" + id + "#attendance",
       ledger(id: number) {
         select(String(id))
-        document.getElementById("ceremony-register")?.scrollIntoView?.()
+
       },
-      corrections() {
-        const panel = document.getElementById("family-accounts") as HTMLDetailsElement | null
-        if (panel) {
-          panel.open = true
-          panel.scrollIntoView?.()
-        }
-      },
+      corrections: accounts,
     })
-  }, [data, english, tree, select, isError])
+  }, [data, english, tree, select, accounts, isError])
   function refresh() {
     void cache.invalidateQueries({ predicate: query => String(query.queryKey[0]).startsWith(base + "/") })
   }
@@ -193,6 +189,8 @@ function CommunityOverview({ base, english, select }: { base: string; english: b
 function Ledger({ role, ceremony, events, families, t }: { role: Role; ceremony: Ceremony; events: string; families: Family[]; t: Translate }) {
   const finance = role === "owner" || role === "treasurer"
   const canRecord = finance || role === "collector"
+  const [review,setReview] = useState(ceremony.gift_cost !== null || role === "verifier")
+  const [filter,setFilter] = useState("")
   const base = events + "/" + ceremony.id
   const settlement = useSettlement(base, role !== "collector")
   const devices = useRecorders(base + "/devices", role, ceremony.gift_cost !== null)
@@ -220,13 +218,72 @@ function Ledger({ role, ceremony, events, families, t }: { role: Role; ceremony:
   const remaining = families.filter(f => f.id !== ceremony.host && !recorded.has(f.id))
   const withItems = rows.filter(row => row.items?.length).length
   const currency = new Intl.NumberFormat(t("ne-NP", "en-NP"), { style: "currency", currency: "NPR" })
-  return <section id="event-ledger" className={card}>
-    {canRecord && ceremony.gift_cost === null && <a className="inline-block underline print:hidden"
-      href={`/recorder/index.html?community=${encodeURIComponent(events.split("/")[1])}&event=${ceremony.id}&lang=${t("ne", "en")}`}>
-      {t("यस फोनमा अफलाइन दर्ता खोल्नुहोस्", "Open offline recorder on this device")}
-    </a>}
-    <h3 className={heading}>{ceremony.recipient} · {kindNames(t)[ceremony.kind]}</h3>
-    <p>{ceremony.day ?? ceremony.date} · {families.find(f => f.id === ceremony.host)?.code}</p>
+  const invited = ceremony.readiness?.expected
+  const count = invited?.filter(id=>recorded.has(id)).length ?? rows.length
+  const homeById = new Map(families.map(home=>[home.id,home]))
+  const visible = new Set(householdSearch(rows.map(row=>({
+    ...homeById.get(row.family), family:row.family,
+    members:[row.contributor,...(homeById.get(row.family)?.members ?? [])],
+  })))(filter).map((home:{family:number})=>home.family))
+  return <section id="event-ledger" className="portal-ledger">
+    <h3 className="hidden print:block">{ceremony.recipient} · {kindNames(t)[ceremony.kind]} · {ceremony.day ?? ceremony.date} · {families.find(f => f.id === ceremony.host)?.code}</h3>
+    <div className="portal-totals print:hidden">
+      <div><span>{invited ? t("सहयोग गर्ने घर","Invited homes recorded") : t("सिङ्क भएका रसिद","Synced receipts")}</span>
+        <strong>{count}{invited ? " / "+invited.length : ""}</strong></div>
+      <div><span>{t("सिङ्क भएको नगद","Synced cash")}</span><strong>{currency.format(total)}</strong></div>
+      {!!invited?.length && <progress value={count} max={invited.length} aria-label={t("सहभागिता","Participation")} />}
+    </div>
+    {pending && <p className="font-semibold print:hidden">{t("यो फोनमा सिङ्क बाँकी छ।","This phone has unsynced changes.")}</p>}
+    <div className="portal-switch print:hidden">
+      <button type="button" aria-pressed={!review} onClick={()=>setReview(false)}>{t("रसिद","Receipts")} ({rows.length})</button>
+      <button type="button" aria-pressed={review} onClick={()=>setReview(true)}>{role==="collector" ? t("फोन र सिङ्क","Phones and sync") : t("हिसाब र हस्तान्तरण","Handover")}</button>
+    </div>
+    <div className={review ? "hidden print:block" : "space-y-4"}>
+    {canRecord && ceremony.gift_cost === null && remaining.length > 0 && <details className="portal-add print:hidden"><summary>{t("अनलाइन सहयोग थप्नुहोस्","Add contribution online")}</summary><WriteForm path={base + "/contributions"} title={t("योगदान दर्ता गर्नुहोस्", "Record contribution")} t={t}>
+      {finance ? <GivingHousehold families={remaining} ceremony={ceremony} group={group} t={t} /> :
+        <FamilyField families={remaining} name="family" label={t("योगदान दिने परिवार", "Contributing family")} />}
+      <Field label={t("योगदान बुझाउने व्यक्ति", "Contributor name")} name="contributor" />
+      <label>{t("नगद (रु.)", "Cash received (NPR)")}<input className={input} type="number" name="amount" min="0" max="9999999999.99" step="0.01" placeholder="0.00" /></label>
+      <ItemFields t={t} />
+    </WriteForm></details>}
+    {rows.length > 0 && <label className="portal-search print:hidden"><Search size={18}/>
+      <input type="search" aria-label={t("रसिद खोज्नुहोस्","Search receipts")} placeholder={t("नाम वा कोडबाट रसिद खोज्नुहोस्","Search receipts by name or code")} value={filter} onChange={e=>setFilter(e.target.value)} />
+    </label>}
+    {!rows.length && <p className="py-4 text-muted-foreground print:hidden">{t("कुनै रसिद सिङ्क भएको छैन।","No synced receipts yet.")}</p>}
+    {!!rows.length && !visible.size && <p className="print:hidden">{t("रसिद भेटिएन।","No matching receipts.")}</p>}
+    <table className={visible.size ? "w-full text-left wrap-anywhere" : "hidden print:table w-full"}><caption className="text-left font-semibold">{t("योगदान विवरण", "Contributions")}</caption>
+      <thead><tr><th>{t("परिवार", "Family")}</th><th>{t("व्यक्ति", "Contributor")}</th><th className="text-right">{t("रकम", "Amount")}</th></tr></thead>
+      <tbody>{rows.map(row => <tr key={row.id} aria-hidden={!visible.has(row.family)} className={visible.has(row.family) ? "" : "hidden print:table-row"}><td>{families.find(f => f.id === row.family)?.code}</td><td>{row.contributor}
+          {!!row.items?.length && <span className="block">{itemText(row.items)}</span>}
+          {row.revision > 0 && <small className="block">{t("संशोधन", "Revision")} {row.revision}</small>}
+          {finance && ceremony.gift_cost === null && <button type="button" className="block min-h-11 underline print:hidden"
+            onClick={() => { setEditing(row); requestAnimationFrame(()=>document.getElementById("receipt-edit")?.scrollIntoView?.({block:"center"})) }}>{t("सच्याउनुहोस्", "Correct")}</button>}
+        </td><td className="text-right">
+          {currency.format(Number(row.amount))}
+          <button type="button" className="ml-auto block min-h-11 px-2 underline print:hidden"
+            onClick={() => receipt(t, group, ceremony, row, families)}>
+            {t("रसिद", "Receipt")}
+          </button>
+        </td></tr>)}</tbody>
+    </table>
+    {finance && editing && ceremony.gift_cost === null && <div id="receipt-edit"><CorrectionForm key={editing.id} base={base} entry={editing}
+      code={families.find(f => f.id === editing.family)?.code ?? ""} t={t} close={() => setEditing(null)} /></div>}
+    <p>{t("जम्मा संकलन", "Total collected")} <strong>{currency.format(total)}</strong></p>
+    {withItems > 0 && <p>{t("जिन्सी जम्मा", "Goods received")} · {itemText(itemTotals(rows))}</p>}
+    {rows.length > 0 && <div className="space-y-2 print:hidden">
+      <p className="text-sm">{t("सिङ्क भएका विवरण मात्र। डाउनलोड गरिएका फाइल गोप्य राख्नुहोस्।", "Synced entries only. Keep downloaded files private.")}</p>
+      <div className="flex flex-wrap gap-3">
+        <button className={action} type="button" onClick={() => exportLedger(t, group, families, [{ ceremony, rows }])}>
+          {t("एक्सेलमा राख्नुहोस्", "Download Excel")}
+        </button>
+        {ceremony.gift_cost === null && <button className={action} type="button" onClick={() => window.print()}>
+          {t("दर्ता छाप्नुहोस् वा PDF राख्नुहोस्", "Print register or save PDF")}
+        </button>}
+      </div>
+    </div>}
+    <p className="hidden print:block">{t("गोप्य · सिङ्क भएका विवरण मात्र", "Confidential · Synced entries only")}</p>
+    </div>
+    <div className={review ? "space-y-4" : "hidden print:block"}>
     <div className="space-y-2 border-y border-current/20 py-3 text-sm print:hidden">
       {canClose && <section aria-label={t("हस्तान्तरण जाँच","Handover checklist")} className="space-y-2 rounded-lg bg-current/5 p-3">
         <h4 className="font-semibold">{t("हस्तान्तरण जाँच","Handover checklist")}</h4>
@@ -247,7 +304,7 @@ function Ledger({ role, ceremony, events, families, t }: { role: Role; ceremony:
         {ceremony.gift_cost === null && !!ceremony.readiness?.expected?.some(id => !recorded.has(id)) &&
           <p>{t("रसिद नभएको घरलाई ऋणी नमान्नुहोस्।","An invitation without a receipt is not a debt.")}</p>}
       </section>}
-      <div ref={report} className="space-y-2" />
+      <details><summary>{t("सहभागिता र निम्ता","Invitations and participation")}</summary><div ref={report} className="space-y-2" /></details>
       {ceremony.gift_cost === null && <>
         <p>{pending ? t("यो फोनमा सिङ्क बाँकी छ।", "This device has unsynced changes.") :
           t("अन्य फोनको सिङ्क छुट्टै जाँच्नुहोस्।", "Check other recording devices separately.")}</p>
@@ -261,44 +318,6 @@ function Ledger({ role, ceremony, events, families, t }: { role: Role; ceremony:
     </div>
     {role === "owner" && ceremony.gift_cost === null && <Assignments key={base} query={devices} path={base + "/devices"} ceremony={ceremony} families={families} received={rows} t={t} />}
     {role !== "auditor" && <RecorderList query={devices} path={base + "/devices"} role={role} t={t} />}
-    {canRecord && ceremony.gift_cost === null && remaining.length > 0 && <WriteForm path={base + "/contributions"} title={t("योगदान दर्ता गर्नुहोस्", "Record contribution")} t={t}>
-      {finance ? <GivingHousehold families={remaining} ceremony={ceremony} group={group} t={t} /> :
-        <FamilyField families={remaining} name="family" label={t("योगदान दिने परिवार", "Contributing family")} />}
-      <Field label={t("योगदान बुझाउने व्यक्ति", "Contributor name")} name="contributor" />
-      <label>{t("नगद (रु.)", "Cash received (NPR)")}<input className={input} type="number" name="amount" min="0" max="9999999999.99" step="0.01" placeholder="0.00" /></label>
-      <ItemFields t={t} />
-    </WriteForm>}
-    <table className="w-full text-left wrap-anywhere"><caption className="text-left font-semibold">{t("योगदान विवरण", "Contributions")}</caption>
-      <thead><tr><th>{t("परिवार", "Family")}</th><th>{t("व्यक्ति", "Contributor")}</th><th className="text-right">{t("रकम", "Amount")}</th></tr></thead>
-      <tbody>{rows.map(row => <tr key={row.id}><td>{families.find(f => f.id === row.family)?.code}</td><td>{row.contributor}
-          {!!row.items?.length && <span className="block">{itemText(row.items)}</span>}
-          {row.revision > 0 && <small className="block">{t("संशोधन", "Revision")} {row.revision}</small>}
-          {finance && ceremony.gift_cost === null && <button type="button" className="block min-h-11 underline print:hidden"
-            onClick={() => setEditing(row)}>{t("सच्याउनुहोस्", "Correct")}</button>}
-        </td><td className="text-right">
-          {currency.format(Number(row.amount))}
-          <button type="button" className="ml-auto block min-h-11 px-2 underline print:hidden"
-            onClick={() => receipt(t, group, ceremony, row, families)}>
-            {t("रसिद", "Receipt")}
-          </button>
-        </td></tr>)}</tbody>
-    </table>
-    {finance && editing && ceremony.gift_cost === null && <CorrectionForm key={editing.id} base={base} entry={editing}
-      code={families.find(f => f.id === editing.family)?.code ?? ""} t={t} close={() => setEditing(null)} />}
-    <p>{t("जम्मा संकलन", "Total collected")} <strong>{currency.format(total)}</strong></p>
-    {withItems > 0 && <p>{t("जिन्सी जम्मा", "Goods received")} · {itemText(itemTotals(rows))}</p>}
-    {rows.length > 0 && <div className="space-y-2 print:hidden">
-      <p className="text-sm">{t("सिङ्क भएका विवरण मात्र। डाउनलोड गरिएका फाइल गोप्य राख्नुहोस्।", "Synced entries only. Keep downloaded files private.")}</p>
-      <div className="flex flex-wrap gap-3">
-        <button className={action} type="button" onClick={() => exportLedger(t, group, families, [{ ceremony, rows }])}>
-          {t("एक्सेलमा राख्नुहोस्", "Download Excel")}
-        </button>
-        {ceremony.gift_cost === null && <button className={action} type="button" onClick={() => window.print()}>
-          {t("दर्ता छाप्नुहोस् वा PDF राख्नुहोस्", "Print register or save PDF")}
-        </button>}
-      </div>
-    </div>}
-    <p className="hidden print:block">{t("गोप्य · सिङ्क भएका विवरण मात्र", "Confidential · Synced entries only")}</p>
     {role !== "collector" && rows.length > 0 && (settlement.data && !settlement.isError ?
       <Settlement report={settlement.data} ceremony={ceremony} base={base} writable={role !== "auditor"}
         host={families.find(f => f.id === ceremony.host)?.code} goods={itemText(itemTotals(rows))} t={t} /> :
@@ -348,7 +367,8 @@ function Ledger({ role, ceremony, events, families, t }: { role: Role; ceremony:
       </>}
       <GiftPreview total={collected} t={t} />
     </WriteForm>}
-    {(finance || role === "auditor") && <AuditLog base={base} t={t} />}
+    </div>
+    {!review && (finance || role === "auditor") && <AuditLog base={base} t={t} />}
   </section>
 }
 
@@ -375,108 +395,132 @@ function RegisterDesk({ community, t, list, ceremonies }: {
   const registry = owner || role === "secretary"
   const finance = owner || role === "treasurer"
   const reports = finance || role === "auditor"
+  const [view, setView] = useState("events")
+  const navigate = useCallback((page: string) => {
+    setView(page)
+    document.getElementById("portal-top")?.scrollIntoView?.()
+  }, [])
+  const openEvent = useCallback((id: string) => {
+    setSelected(id)
+    navigate("events")
+  }, [navigate])
+  const openAccounts = useCallback(() => {
+    navigate("tools")
+    const panel = document.getElementById("family-accounts") as HTMLDetailsElement | null
+    if (panel) {
+      panel.open = true
+      requestAnimationFrame(() => panel.scrollIntoView?.({block:"center"}))
+    }
+  }, [navigate])
+  const tabs: [string,string,LucideIcon][] = [["events",t("समारोह","Events"),CalendarDays]]
+  if (registry || reports) tabs.push(["homes",t("परिवार","Families"),UsersRound])
+  if (owner) tabs.push(["overview",t("सारांश","Overview"),ChartNoAxesColumn])
+  if (registry || finance) tabs.push(["tools",t("अन्य","More"),Settings2])
+  const query = "?community=" + encodeURIComponent(community.slug) + "&lang=" + t("ne","en")
+  const tree = "/recorder/tree.html" + query
+  const matches: Family[] = householdSearch(list)(search)
+  const canRecord = finance || role === "collector"
+  const host = list.find(home => home.id === ceremony?.host)
   return <>
-    <p className="print:hidden">{t("भूमिका","Role")} · {labels(t)[role]}</p>
-    <section id="ceremony-register" className="space-y-3 rounded-xl border border-current/20 p-4 print:hidden">
-      <h2 className="flex items-center justify-between gap-3 text-xl font-semibold">
-        {t("समारोह", "Ceremonies")}
-        {ceremony && <span className="text-sm font-medium">{ceremony.gift_cost === null ? t("दर्ता खुला", "Open register") : t("हस्तान्तरण भयो", "Handed over")}</span>}
-      </h2>
-      {ceremony && <label className="block text-sm">{t("समारोह खोल्नुहोस्", "Open ceremony")}<select className={input + " min-w-0 text-base"} value={ceremony.id} onChange={e => setSelected(e.target.value)}>
-        {ceremonies.map(c => <option key={c.id} value={c.id}>{c.day ?? c.date} · {kindNames(t)[c.kind]} · {c.recipient}</option>)}
-      </select></label>}
-      {ceremony && <p className="text-sm">{t("आयोजक", "Host")} · {list.find(f => f.id === ceremony.host)?.code} · {ceremony.recipient}</p>}
-      {ceremony?.gift_cost === null && (finance || role === "collector") && <a
-        className="flex min-h-14 items-center justify-between rounded-lg bg-primary px-4 py-3 font-semibold text-primary-foreground"
-        href={`/recorder/index.html?community=${encodeURIComponent(community.slug)}&event=${ceremony.id}&lang=${t("ne","en")}&mode=day`}>
-        {t("समारोहको योगदान दर्ता", "Start ceremony-day recording")} <span aria-hidden="true">→</span>
-      </a>}
-      <div className="grid gap-x-4 divide-y divide-current/15 text-sm font-semibold [&_a]:flex [&_a]:min-h-12 [&_a]:items-center">
-        {ceremony && role !== "secretary" && <a href="#event-ledger">{t("हिसाब र हस्तान्तरण", "Register and handover")}</a>}
-        {registry && <>
-          {list.length > 0 ? <a className="inline-block py-3 underline" href={`/recorder/tree.html?community=${encodeURIComponent(community.slug)}&lang=${t("ne","en")}#sagun`}>
-            {t("समारोहको सूचना र सगुन दर्ता", "Ceremony notices and sagun")}
-          </a> : <p>{t("पहिले आयोजक परिवार दर्ता गर्नुहोस्।", "Register the host family first.")}</p>}
-          {ceremony && <a className="block py-3 underline" href={`/recorder/tree.html?community=${encodeURIComponent(community.slug)}&lang=${t("ne","en")}&event=${ceremony.id}#attendance`}>
-            {t("समारोहको तयारी र उपस्थिति","Preparation and attendance")}
+    <div className="portal-role print:hidden">{t("भूमिका","Role")} · {labels(t)[role]}</div>
+    {tabs.length > 1 && <nav className="portal-tabs print:hidden" aria-label={t("समुदाय","Portal sections")}>
+      {tabs.map(([id,title,Icon]) => <button type="button" key={id} aria-pressed={view===id}
+        onClick={()=>navigate(id)}><Icon size={19} aria-hidden="true"/>{title}</button>)}
+    </nav>}
+    <div hidden={view!=="events"}>
+      <section id="ceremony-register" className="ceremony-focus print:hidden">
+        {ceremony ? <>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <label htmlFor="event-choice">{t("समारोह छान्नुहोस्","Choose ceremony")}</label>
+            <span className="portal-state">{ceremony.gift_cost === null ? t("खुला","Open register") : t("हस्तान्तरण भयो","Handed over")}</span>
+          </div>
+          <select id="event-choice" value={ceremony.id} onChange={e=>setSelected(e.target.value)}>
+            {ceremonies.map(c => <option key={c.id} value={c.id}>{c.recipient} · {kindNames(t)[c.kind]}{ceremonies.length>1 && " · " + (c.day ?? c.date)}</option>)}
+          </select>
+          <p className="text-sm">{t("आयोजक","Host")} · {[host?.code,host?.representative ?? ceremony.recipient,ceremony.day ?? ceremony.date].filter(Boolean).join(" · ")}</p>
+          {ceremony.gift_cost === null && canRecord && <a className="portal-main-action"
+            href={`/recorder/index.html?community=${encodeURIComponent(community.slug)}&event=${ceremony.id}&lang=${t('ne','en')}&mode=day`}>
+            {t("कार्यक्रममा सहयोग टिप्नुहोस्","Start ceremony-day recording")} <ArrowRight size={20} aria-hidden="true"/>
           </a>}
+        </> : <>
+          <h2 className={heading}>{t("अहिले कुनै समारोह छैन","No ceremonies yet")}</h2>
+          {registry && !list.length && <>
+            <p>{t("सगुन दर्ता गर्न पहिले आयोजक परिवार थप्नुहोस्।","Add the host household before registering sagun.")}</p>
+            <button type="button" className="portal-main-action" onClick={()=>navigate("homes")}>{t("परिवार दर्ता सुरु गर्नुहोस्","Set up families")} <ArrowRight size={20}/></button>
+          </>}
+          {registry && !!list.length && <a className="portal-main-action" href={tree+"#sagun"}>{t("सगुन दर्ता गर्नुहोस्","Register sagun")} <ArrowRight size={20}/></a>}
+          {!registry && <p>{t("समुदायका व्यवस्थापकसँग सम्पर्क गर्नुहोस्।","Check with the community owner for ceremony access.")}</p>}
         </>}
-          {!ceremony && <p>{t("समारोह उपलब्ध छैन।","No ceremonies available.")}</p>}
-        {(registry || reports) && <a href="#households">{t("परिवार खोज्नुहोस्", "Household directory")} · {list.length}</a>}
-      </div>
-    </section>
-    {owner && <>
-    <CommunityOverview base={base} english={t("ne", "en") === "en"} select={setSelected} />
-    </>}
-    {registry && <>
-    <a className="block py-3 font-semibold underline underline-offset-4 print:hidden"
-      href={`/recorder/meetings.html?community=${encodeURIComponent(community.slug)}&lang=${t("ne","en")}`}>
-      {t("बैठक, उपस्थिति र निर्णय", "Meetings, attendance and decisions")}
-    </a>
-    </>}
-    {finance && <>
-    <a className="block py-3 font-semibold underline underline-offset-4 print:hidden"
-      href={`/recorder/treasury.html?community=${encodeURIComponent(community.slug)}&lang=${t("ne","en")}`}>
-      {t("सामुदायिक कोष र सदस्यता शुल्क", "Community treasury and membership fees")}
-    </a>
-    <a className="block py-3 font-semibold underline underline-offset-4 print:hidden"
-      href={`/recorder/welfare.html?community=${encodeURIComponent(community.slug)}&lang=${t("ne","en")}`}>
-      {t("सहायता समिति र भुक्तानी", "Assistance committee and payments")}
-    </a>
-    </>}
-    {owner && <>
-    <RoleManager base={base} ceremonies={ceremonies} t={t} />
-    <Backups slug={community.slug} t={t} />
-    <FamilyAccounts base={base} families={list} t={t} />
-    </>}
-    {(registry || reports) && <>
-    <section id="households" className={card + " print:hidden"}>
-      <h2 className={heading}>{t("परिवार दर्ता", "Family register")} · {list.length}</h2>
-    {registry && <>
-      <a className="block py-2 font-semibold underline underline-offset-4"
-        href={`/recorder/tree.html?community=${encodeURIComponent(community.slug)}&lang=${t("ne","en")}#launch`}>
-        {t("तयारी र अभ्यास", "Launch checklist and practice ceremony")}
-      </a>
-      <a className="block py-2 font-semibold underline underline-offset-4"
-        href={`/recorder/tree.html?community=${encodeURIComponent(community.slug)}&lang=${t("ne","en")}`}>
-        {owner ? t("वंशवृक्ष र पुस्ता · शाखा, हस्तान्तरण र प्रतिनिधि", "Family tree and generations · Branches, handover priority and delegation") : t("वंशावली र शाखाहरू", "Family tree and branches")}
-      </a>
-      <a className="block py-2 font-semibold underline underline-offset-4"
-        href={`/recorder/tree.html?community=${encodeURIComponent(community.slug)}&lang=${t("ne","en")}#contacts`}>
-        {t("बसोबास र सूचना सम्पर्क", "Residence and notification contacts")}
-      </a>
-      <a className="block py-2 font-semibold underline underline-offset-4"
-        href={`/recorder/tree.html?community=${encodeURIComponent(community.slug)}&lang=${t("ne","en")}#onboarding`}>
-        {t("एकैपटक धेरै घर थप्नुहोस्", "Import households")}
-      </a>
-      <a className="block py-2 font-semibold underline underline-offset-4"
-        href={`/recorder/tree.html?community=${encodeURIComponent(community.slug)}&lang=${t("ne","en")}#verification`}>
-        {t("घरधुरी विवरण जाँच", "Household verification")}
-      </a>
-    </>}
-    {reports && <>
-      <a href={historyUrl + "#annual"} className="block py-2 font-semibold underline underline-offset-4">
-        {t("वार्षिक प्रतिवेदन र तुलना", "Annual reports and comparison")}
-      </a>
-      <a href={historyUrl} className="block font-semibold underline underline-offset-4">
-        {t("परिवारको सहयोग इतिहास हेर्नुहोस् वा अफलाइन राख्नुहोस्", "View or save family contribution history offline")}
-      </a>
-      <label>{t("परिवार खोज्नुहोस्", "Find a family")}<input className={input} value={search} onChange={e => setSearch(e.target.value)} /></label>
-      <ul className="max-h-48 overflow-y-auto">{householdSearch(list)(search).map((f: Family) => <li key={f.id}><a className="flex min-h-12 items-center border-b border-current/15 py-2 underline underline-offset-4" href={historyUrl + "#" + f.id}>{f.code} · {f.representative}{f.branch_name && " · " + f.branch_name}</a></li>)}</ul>
-    </>}
-    {registry && <>
-      <details><summary className="cursor-pointer font-semibold">{t("पुरानो कोडबाट परिवार थप्नुहोस्", "Add family with a legacy code")}</summary>
+        {registry && ceremony && <div className="portal-shortcuts">
+          <a href={tree+"#sagun"}>{t("सगुन र सूचना","Sagun and notices")}</a>
+          <a href={tree+"&event="+ceremony.id+"#attendance"}>{t("उपस्थिति","Attendance")}</a>
+        </div>}
+      </section>
+      {ceremony && role !== "secretary" && <Ledger role={role} key={ceremony.id} ceremony={ceremony} events={events} families={list} t={t} />}
+    </div>
+    {(registry || reports) && <section hidden={view!=="homes"} id="households" className="portal-page print:hidden">
+      <h2 className={heading}>{t("परिवार दर्ता","Family register")} · {list.length}</h2>
+      {list.length>0 && <label className="portal-search"><Search size={19} aria-hidden="true"/>
+        <input type="search" aria-label={t("परिवार खोज्नुहोस्","Find a family")} placeholder={t("नाम वा घरको कोड","Search by name or household code")} value={search} onChange={e=>setSearch(e.target.value)} />
+      </label>}
+      {registry && (<details className="portal-add" open={!list.length}><summary>{t("परिवार थप्नुहोस्","Add household")}</summary>
         <WriteForm path={base + "/families"} title={t("परिवार दर्ता गर्नुहोस्", "Register family")} t={t}>
-          <FamilyField families={list} name="parent" optional label={t("छुट्टिएको भए मूल परिवार", "Parent household if separated")} />
+          {list.length>0 && <FamilyField families={list} name="parent" optional label={t("छुट्टिएको भए मूल परिवार", "Parent household if separated")} />}
+          {!list.length && <p>{t("पहिलो घरको लागि यो कोड प्रयोग गर्न सक्नुहुन्छ","Suggested first household code")} · <strong>{community.code_prefix}001</strong></p>}
           <Field name="code" label={t("स्थायी परिवार कोड", "Permanent family code")} example={community.code_prefix + "001 / " + community.code_prefix + "001-1"} />
           <Field name="representative" label={t("प्रतिनिधिको नाम", "Representative name")} />
         </WriteForm>
-      </details>
-    </>}
-    </section>
-    </>}
-    {ceremony && role !== "secretary" && <Ledger role={role} key={ceremony.id} ceremony={ceremony} events={events} families={list} t={t} />}
+      </details>)}
+      {registry && <div className="portal-links">
+        <Tool href={tree} icon={Network}>{t("वंशवृक्ष र शाखा","Family tree and branches")}</Tool>
+        <Tool href={tree+"#onboarding"} icon={UsersRound}>{t("परिवार आयात गर्नुहोस्","Import households")}</Tool>
+        <Tool href={tree+"#contacts"} icon={ContactRound}>{t("ठेगाना र सम्पर्क","Residence and contacts")}</Tool>
+        <Tool href={tree+"#verification"} icon={ListChecks}>{t("घरको प्रमाणीकरण","Household verification")}</Tool>
+      </div>}
+      {list.length>0 && <div className="portal-directory">
+        {!matches.length && <p>{t("कुनै परिवार भेटिएन।","No matching households.")}</p>}
+        {matches.map(f=>{
+          const name = <><strong>{f.code}</strong><span>{f.representative}{f.branch_name && <small className="block">{f.branch_name}</small>}</span></>
+          return reports ? <a key={f.id} href={historyUrl+"#"+f.id}>{name}<ChevronRight size={17}/></a> : <p key={f.id}>{name}</p>
+        })}
+      </div>}
+      {reports && !finance && <Reports url={historyUrl} t={t}/>}
+    </section>}
+    {owner && <div className="print:hidden" hidden={view!=="overview"}>
+      <CommunityOverview base={base} english={t("ne","en")==="en"} select={openEvent} accounts={openAccounts}/>
+    </div>}
+    {(registry || finance) && <section hidden={view!=="tools"} className="portal-page print:hidden">
+      <h2 className={heading}>{t("समुदायका काम","Community tools")}</h2>
+      <div className="portal-links">
+        {registry && <>
+          <Tool href={"/recorder/meetings.html"+query} icon={UsersRound}>{t("बैठक र निर्णय","Meetings and decisions")}</Tool>
+          <Tool href={tree+"#launch"} icon={ListChecks}>{t("तयारी र अभ्यास","Launch checklist and practice ceremony")}</Tool>
+        </>}
+        {finance && <>
+          <Tool href={"/recorder/treasury.html"+query} icon={Landmark}>{t("समुदायको कोष","Community treasury")}</Tool>
+          <Tool href={"/recorder/welfare.html"+query} icon={HeartHandshake}>{t("सहायता र भुक्तानी","Assistance committee and payments")}</Tool>
+        </>}
+      </div>
+      {finance && <Reports url={historyUrl} t={t}/>}
+      {owner && <>
+        <h2 className={heading}>{t("व्यवस्थापन","Administration")}</h2>
+        <FamilyAccounts base={base} families={list} t={t} />
+        <RoleManager base={base} ceremonies={ceremonies} t={t} />
+        <Backups slug={community.slug} t={t} />
+      </>}
+    </section>}
   </>
+}
+
+function Tool({href, icon:Icon, children}:{href:string; icon:LucideIcon; children:ReactNode}) {
+  return <a href={href}><Icon size={20} aria-hidden="true"/><span>{children}</span><ChevronRight size={16} aria-hidden="true"/></a>
+}
+
+function Reports({url,t}:{url:string;t:Translate}) {
+  return <div className="portal-links">
+    <Tool href={url} icon={BookOpen}>{t("सहयोगको इतिहास","Contribution history")}</Tool>
+    <Tool href={url+"#annual"} icon={ChartNoAxesColumn}>{t("वार्षिक प्रतिवेदन र तुलना","Annual reports and comparison")}</Tool>
+  </div>
 }
 
 function Workspace({ english }: { english: boolean }) {
@@ -484,16 +528,22 @@ function Workspace({ english }: { english: boolean }) {
   const groups = useRows<Community>("communities")
   const [slug, setSlug] = useState("ghale")
   const group = groups.data?.find(g => g.slug === slug) ?? groups.data?.[0]
-  return <main lang={english ? "en" : "ne"} className="mx-auto max-w-2xl space-y-4 px-4 py-5 [overflow-wrap:anywhere] sm:px-5 sm:py-10">
-    <nav className="flex justify-between underline print:hidden"><a href={english ? "/en/community" : "/ne/community"}>{t("समुदाय", "Community")}</a>
-      <a href={english ? "/portal" : "/portal?lang=en"}>{t("English", "नेपाली")}</a></nav>
-    <h1 className="font-display text-2xl font-semibold sm:text-4xl">{group && t(group.nepali_name, group.name) + " · "}{t("सामुदायिक पोर्टल", "Community portal")}</h1>
-    <div className="grid grid-cols-2 gap-3 text-sm print:hidden">
-    <a className="flex min-h-12 items-center font-semibold underline underline-offset-4" href={"/recorder/family.html?lang=" + t("ne", "en")}>{t("मेरो परिवारको पासबुक", "My household passbook")}</a>
-    <a className="block py-2 font-semibold underline underline-offset-4 print:hidden" href={"/recorder/welfare.html?lang=" + t("ne","en")}>
-      {t("मेरो परिवारको सहायता अनुरोध", "My household assistance requests")}
-    </a>
-    </div>
+  const personal = <>
+    <Tool icon={BookOpen} href={"/recorder/family.html?lang="+t("ne","en")}>{t("मेरो घरको पासबुक","My household passbook")}</Tool>
+    <Tool icon={HeartHandshake} href={"/recorder/welfare.html?lang="+t("ne","en")}>{t("मेरो घरको सहायता निवेदन","My household assistance requests")}</Tool>
+  </>
+  return <main id="portal-top" lang={english ? "en" : "ne"} className="gh-portal">
+    <header className="print:hidden">
+      <div className="flex items-center justify-between gap-3 text-sm">
+        <a className="inline-flex min-h-11 items-center gap-2" href={english ? "/en/community" : "/ne/community"}><ArrowLeft size={16}/> Ghormu</a>
+        <a className="inline-flex min-h-11 items-center" href={english ? "/portal" : "/portal?lang=en"}>{t("English","नेपाली")}</a>
+      </div>
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="font-display text-2xl font-semibold sm:text-3xl">{group ? t(group.nepali_name,group.name) : t("समुदाय","Community")} {t("पोर्टल","portal")}</h1>
+        {group && <details className="portal-personal"><summary><CircleUserRound size={19}/>{t("मेरो घर","My household")}</summary><div className="portal-links">{personal}</div></details>}
+      </div>
+      {!group && groups.data && <div className="portal-links">{personal}</div>}
+    </header>
     {group && <p className="hidden print:block">Ghormu {group.name} Group</p>}
     {!groups.data || groups.isError ? <LoadState failed={groups.isError} t={t} /> : group ? <>
       {groups.data.length > 1 && <select aria-label={t("समुदाय", "Community")} className={input + " print:hidden"} value={group.slug} onChange={e => setSlug(e.target.value)}>

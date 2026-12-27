@@ -37,11 +37,22 @@ it("compares only earlier exchanges between the selected household and host with
   vi.spyOn(apiClient, "get").mockImplementation(async path => structuredClone(path.endsWith("/devices") ? [] : sources[path]))
   try {
     render(<Portal english />)
+    fireEvent.click(await screen.findByText("Add contribution online"))
     fireEvent.change(await screen.findByLabelText("Contributing family"), { target: { value: "2" } })
     expect(await screen.findByText(/Last received/)).toHaveTextContent("100.50")
     expect(screen.getByText(/Last given/)).toHaveTextContent("Rice × 2 kg")
     expect(screen.queryByText(/999.00|777.00/)).toBeNull()
-    expect(screen.getByLabelText("Cash received (NPR)")).toHaveValue(null)
+    const cash = screen.getByLabelText("Cash received (NPR)")
+    expect(cash).toHaveValue(null)
+    fireEvent.change(cash, { target:{value:"500"} })
+    fireEvent.click(screen.getByRole("button",{name:"Families"}))
+    expect(cash).not.toBeVisible()
+    fireEvent.change(screen.getByLabelText("Find a family"), { target:{value:"GH०२"} })
+    expect(screen.getByRole("link",{name:/House 2/})).toHaveAttribute("href",expect.stringContaining("#2"))
+    expect(screen.queryByRole("link",{name:/House 3/})).toBeNull()
+    fireEvent.click(screen.getByRole("button",{name:"Events"}))
+    expect(cash).toBeVisible()
+    expect(cash).toHaveValue(500)
   } finally {
     vi.restoreAllMocks()
   }
@@ -93,6 +104,7 @@ it.each([false,true])("finalizes the reviewed amount with delegation %s", async 
   vi.spyOn(window, "confirm").mockReturnValue(true)
   try {
     render(<Portal english />)
+    fireEvent.click(await screen.findByRole("button",{name:"Handover"}))
     const storageKey = "ghormu.ceremony-recorder.v1"
     localStorage.setItem(storageKey, JSON.stringify({ pendingFor: ledger }))
     fireEvent(window, new Event("storage"))
@@ -146,6 +158,11 @@ it("corrects an open entry and reviews the private audit log", async () => {
   vi.spyOn(window, "confirm").mockReturnValue(true)
   try {
     render(<Portal english />)
+    const search = await screen.findByRole("searchbox",{name:"Search receipts"})
+    fireEvent.change(search,{target:{value:"missing"}})
+    expect(screen.getByText("No matching receipts.")).toBeVisible()
+    expect(screen.queryByRole("button",{name:"Correct"})).toBeNull()
+    fireEvent.change(search,{target:{value:"GH००२"}})
     fireEvent.click(await screen.findByRole("button", { name: "Correct" }))
     fireEvent.change(screen.getByLabelText("Correct amount (NPR)"), { target: { value: "110.25" } })
     fireEvent.change(screen.getByLabelText("Reason for correction"), { target: { value: "Counted again" } })
@@ -180,6 +197,7 @@ it("links a verified member, approves a request and revokes household access", a
   })
   try {
     render(<Portal english />)
+    fireEvent.click(await screen.findByRole("button",{name:"More"}))
     fireEvent.click(await screen.findByText(/Family accounts and requests/))
     fireEvent.change(await screen.findByLabelText("Household code"), { target: { value: "2" } })
     fireEvent.change(screen.getByLabelText("Verified account email"), { target: { value: account.email } })
@@ -216,6 +234,7 @@ it("shows synced household progress and opens the BS calendar and correction que
   localStorage.setItem(key, JSON.stringify({ pendingFor: base + "/ceremonies/3/contributions" }))
   try {
     render(<Portal english />)
+    fireEvent.click(await screen.findByRole("button",{name:"Overview"}))
     expect(await screen.findByText(/Unsynced recorder/)).toBeInTheDocument()
     fireEvent.click(await screen.findByText("Ceremony calendar"))
     const month = screen.getByLabelText("Calendar month") as HTMLSelectElement

@@ -1,0 +1,79 @@
+.gh-portal {
+  --pine: #195340;
+  --edge: #d6e1da;
+  --soft: #edf4ef;
+  max-width: 54rem;
+  margin: auto;
+  padding: .5rem clamp(1rem,4vw,2rem) 5rem;
+  overflow-wrap: anywhere;
+}
+.gh-portal > header {color:var(--pine)}
+.gh-portal :is(a,button,summary,select) {cursor:pointer}
+.gh-portal :focus-visible {outline:3px solid #ae6520;outline-offset:3px}
+.gh-portal :is(input:not([type=checkbox],[type=radio]),select) {min-width:0;max-width:100%;font-size:1rem}
+.gh-portal button:disabled {cursor:default;opacity:.55}
+.gh-portal :is(section,details,fieldset,[id]) {scroll-margin-top:5.5rem}
+.gh-portal summary {min-height:44px;align-content:center;padding:.5rem 0;font-weight:600}
+.portal-role {font-size:.92rem;color:#53675c;margin:.15rem 0 .85rem}
+.portal-personal {position:relative}
+.portal-personal summary {display:flex;gap:.4rem;align-items:center;font-size:.94rem}
+.portal-personal summary::-webkit-details-marker {display:none}
+.portal-personal[open] .portal-links {position:absolute;right:0;width:min(20rem,88vw);background:white;z-index:5;box-shadow:0 8px 26px #1537271c;grid-template-columns:1fr}
+.portal-tabs,.portal-switch {display:flex;align-items:stretch;gap:.25rem}
+.portal-tabs {position:sticky;top:0;z-index:3;border-bottom:1px solid var(--edge);background:var(--background);margin-bottom:1.25rem}
+.portal-tabs button,.portal-switch button {flex:1;display:flex;gap:.5rem;align-items:center;justify-content:center;min-width:0;padding:.7rem .2rem;min-height:46px;line-height:1.3;color:#53675c;font-weight:600}
+.portal-tabs button {border-bottom:3px solid transparent}
+.portal-tabs button[aria-pressed=true] {border-color:var(--pine);color:var(--pine)}
+.portal-tabs button:hover,.portal-links a:hover,.portal-directory a:hover,.portal-add summary:hover {background:var(--soft)}
+.portal-page:not([hidden]),.ceremony-focus,.portal-ledger {display:grid;grid-template-columns:minmax(0,1fr);gap:1rem}
+.ceremony-focus {background:var(--soft);padding:clamp(.9rem,3vw,1.5rem);border-radius:1rem;gap:.7rem;color:#284c3c}
+.ceremony-focus select {width:100%;min-height:48px;background:white;border:1px solid #b5cabe;border-radius:.55rem;padding:0 .7rem;font-weight:600}
+.portal-state {color:var(--pine);font-weight:600;display:flex;align-items:center;gap:.4rem}
+.portal-state::before {content:"";width:.5rem;height:.5rem;background:currentColor;border-radius:50%}
+.portal-main-action {display:flex;justify-content:space-between;align-items:center;gap:.5rem;background:var(--pine);color:white;font-weight:600;border-radius:.55rem;min-height:52px;padding:.75rem 1rem}
+.portal-main-action:hover {background:#113e30}
+.portal-shortcuts {display:flex;justify-content:space-between;gap:.75rem;font-weight:600;font-size:.95rem}
+.portal-shortcuts a {align-content:center;min-height:44px;text-decoration:underline;text-underline-offset:4px}
+.portal-ledger {margin-top:1.25rem}
+.portal-totals {display:grid;grid-template-columns:1fr 1fr;gap:.65rem}
+.portal-totals div+div {border-left:1px solid var(--edge);padding-left:1rem}
+.portal-totals span {font-size:.91rem;color:#53675c}
+.portal-totals strong {display:block;font-size:clamp(1.1rem,4.8vw,1.55rem);font-variant-numeric:tabular-nums;line-height:1.4}
+.portal-totals progress {grid-column:1/-1;appearance:none;border:0;border-radius:1rem;background:var(--soft);overflow:hidden;width:100%;height:.42rem}
+.portal-totals progress::-webkit-progress-bar {background:var(--soft)}
+.portal-totals progress::-webkit-progress-value {background:var(--pine);border-radius:1rem}
+.portal-totals progress::-moz-progress-bar {background:var(--pine)}
+#households:has(input[type=search]:not(:placeholder-shown)) > :is(.portal-links,.portal-add) {display:none}
+.portal-search input::placeholder {color:#53675c;opacity:1}
+.portal-switch {background:var(--soft);padding:.25rem;border-radius:.6rem;font-size:.95rem}
+.portal-switch button[aria-pressed=true] {background:white;color:var(--pine);border-radius:.45rem;box-shadow:0 1px 4px #15372720}
+.portal-ledger table {table-layout:fixed;font-size:.94rem}
+.portal-ledger :is(th,td) {vertical-align:top;padding:.65rem .2rem;border-bottom:1px solid var(--edge)}
+.portal-ledger th {font-size:.87rem;color:#53675c}
+.portal-ledger table caption {text-align:left;font-size:1.12rem}
+.portal-ledger td button {color:var(--pine);font-size:.9rem}
+.portal-ledger form,#households form {background:var(--soft);padding:1rem;border-radius:.65rem;margin-block:.75rem}
+.gh-portal form button {min-height:44px}
+.portal-add summary {color:var(--pine);border:1px solid var(--edge);padding:.75rem;border-radius:.5rem}
+.portal-search {display:flex;align-items:center;padding:0 .85rem;gap:.6rem;color:var(--pine);border-radius:.6rem;border:1px solid #a9b8af;background:white}
+.portal-search input {flex:1;min-height:48px;outline:none!important}
+.portal-search:focus-within {outline:2px solid var(--pine)}
+.portal-links,.portal-directory {border:1px solid var(--edge);border-radius:.7rem;overflow:hidden}
+.portal-links {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--edge)}
+.portal-links a,.portal-directory :is(a,p) {display:flex;align-items:center;gap:.75rem;min-height:55px;padding:.7rem .9rem;background:var(--background)}
+.portal-links a {color:var(--pine);font-weight:600}
+.portal-links svg,.portal-directory svg {flex-shrink:0}
+.portal-links svg:last-child,.portal-directory svg {margin-left:auto}
+.portal-directory :is(a,p)+:is(a,p) {border-top:1px solid var(--edge)}
+.portal-directory strong {color:var(--pine);width:28%;font-variant-numeric:tabular-nums}
+@media(max-width:600px){
+  .portal-tabs button {flex-direction:column;font-size:clamp(.76rem,3.6vw,.88rem);gap:.25rem}
+  .portal-links {grid-template-columns:1fr}
+  .portal-personal summary {font-size:.85rem}
+  .portal-totals div {display:flex;flex-direction:column;justify-content:space-between}
+}
+@media print {
+  .gh-portal {padding:0;max-width:none}
+  .portal-ledger {display:block}
+  .portal-ledger :is(.portal-totals,.portal-switch,.portal-search,form),.gh-portal :is(.portal-tabs,.ceremony-focus,.portal-page) {display:none}
+}
