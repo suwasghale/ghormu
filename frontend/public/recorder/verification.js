@@ -418,4 +418,13 @@ export function verification(root,data,{add,field,choice,t,states,branchLabel,pi
   group.onchange=issue.onchange=search.oninput=draw
   box.ontoggle=()=>{if(box.open) draw()}
   box.open=location.hash==="#verification"
+  return {rows,labels,open(key){
+    group.value="all"
+    issue.value=key
+    search.value=""
+    box.open=true
+    draw()
+    issue.focus()
+    box.scrollIntoView()
+  }}
 }

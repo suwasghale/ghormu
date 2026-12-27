@@ -576,6 +576,15 @@ Use **Compare two households** to check any two codes or select **Compare with**
 
 When assigning a new permanent code, check the names shown before confirming. The server rechecks exact representative names within the branch during sync. If another phone registered a namesake, review the refreshed record and discard the pending request. Submit a new registration only if these are separate households. The spreadsheet importer retains its stricter exact-match checks. Register confirmed namesakes individually.
 
+### Preparing for a first ceremony
+
+Owners and secretaries can open **Family register → Launch checklist and practice ceremony**. Enable the offline tree while connected, then unlock it in airplane mode to rehearse. The checklist reads the last synced tree. Sync any outstanding household edits before relying on the counts.
+
+- Ghale uses 28 main households and about 110 registered households as planning estimates. Other communities see their own counts without these estimates.
+- The breakdown counts independent households once, before removing a host. For an eligible host among 110 independent households, a real confirmation would target 109. The area totals include all registered households, including exempt ones. A clear record has no automated flags and still needs local confirmation.
+- Select a flag to open the corresponding household review. Check the branch, parent links, contacts and handover plan before confirming a real Sagun.
+- In the practice ceremony, A hosts. Enter cash or goods for B, C and D, simulate sync and check the totals before handover. The exercise uses temporary sample records and sends no invitations. Reset, refresh or tree sync discards the exercise. Test real device connectivity separately.
+
 ### Owner approval for household merges
 
 Apply migration 0026_household_merges before serving the updated API. Compare offline if needed. Approval and reversal require the owner account online. Sync all devices first, including older offline copies. Registered recording sessions must be finished. The server cannot detect unregistered offline changes.

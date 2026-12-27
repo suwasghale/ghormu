@@ -1,3 +1,4 @@
+import { launch } from "./launch.js"
 import { verification, nameMatch, householdIndex } from "./verification.js"
 import { onboarding } from "./onboarding.js"
 import { renderDashboard } from "./dashboard.js"
@@ -778,6 +779,7 @@ function priorityRegister(parent) {
 function branchRegister(parent) {
   if (!data.branches) return
   const box=add(parent,"details")
+  box.id="branches"
   add(box,"summary",t("वंश शाखा र परिवार कोड","Ancestral branches and household codes"))
   for(const b of data.branches) {
     const homes=data.families.filter(f=>f.ancestry===b.id)
@@ -867,7 +869,7 @@ function render() {
     location.reload()
   }).disabled=!!queuedCount || !!data.queue.length || !!data.pending
   add(overview,"small",t("अन्तिम अद्यावधिक","Last refresh")+" · "+when(data.as_of)+" · "+waiting+" "+(queuedCount+data.queue.length+Number(!!data.pending)))
-  verification(overview,data,{
+  const review=verification(overview,data,{
     add,field,choice,t,states,branchLabel,pick,when,
     merges:(request,show)=>run(async()=>{
       if(!navigator.onLine || data.pending || data.queue.length || queuedCount || dirty)
@@ -890,6 +892,7 @@ function render() {
       openPlan?.(home)
     }
   })
+  if(review) launch(overview,data,review,{add,field,t,slug,roles})
   if(data.dashboard){
     const panel=add(overview,"details")
     panel.id="dashboard"

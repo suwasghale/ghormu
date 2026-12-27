@@ -365,6 +365,10 @@ function Register({ community, t }: { community: Community; t: Translate }) {
       <h2 className={heading}>{t("परिवार दर्ता", "Family register")} · {list.length}</h2>
     {registry && <>
       <a className="block py-2 font-semibold underline underline-offset-4"
+        href={`/recorder/tree.html?community=${encodeURIComponent(community.slug)}&lang=${t("ne","en")}#launch`}>
+        {t("तयारी र अभ्यास", "Launch checklist and practice ceremony")}
+      </a>
+      <a className="block py-2 font-semibold underline underline-offset-4"
         href={`/recorder/tree.html?community=${encodeURIComponent(community.slug)}&lang=${t("ne","en")}`}>
         {owner ? t("वंशवृक्ष र पुस्ता · शाखा, हस्तान्तरण र प्रतिनिधि", "Family tree and generations · Branches, handover priority and delegation") : t("वंशावली र शाखाहरू", "Family tree and branches")}
       </a>

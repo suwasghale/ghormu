@@ -5,7 +5,7 @@ import path from "node:path"
 import type { AddressInfo } from "node:net"
 
 function isAsset(url: string) {
-  return /^\/recorder\/(tree\.html|tree\.js|verification\.js|onboarding\.js|dashboard\.js|dashboard\.css|contacts\.js|sagun\.js|attendance\.js|bs-months\.js|welfare\.html|welfare\.js|treasury\.html|treasury\.js|meetings\.html|meetings\.js|issues\.js|issues\.html|family\.html|family\.js|family\.webmanifest|device\.js|index\.html|worker\.js|recorder\.js|readiness\.js|history\.js|annual\.js|exchange\.js|corrections\.js|exports\.js|workbook\.js|manifest\.webmanifest)$/.test(url) ||
+  return /^\/recorder\/(tree\.html|tree\.js|launch\.js|verification\.js|onboarding\.js|dashboard\.js|dashboard\.css|contacts\.js|sagun\.js|attendance\.js|bs-months\.js|welfare\.html|welfare\.js|treasury\.html|treasury\.js|meetings\.html|meetings\.js|issues\.js|issues\.html|family\.html|family\.js|family\.webmanifest|device\.js|index\.html|worker\.js|recorder\.js|readiness\.js|history\.js|annual\.js|exchange\.js|corrections\.js|exports\.js|workbook\.js|manifest\.webmanifest)$/.test(url) ||
     /^\/icons\/web-app-manifest-(192x192|512x512)\.png$/.test(url)
 }
 
@@ -363,7 +363,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v32")
+      const cache = await caches.open("ceremony-recorder-shell-v33")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")
@@ -1455,6 +1455,32 @@ test("offline household review filters branches and prints only a private checkl
     await page.getByLabel("Device passphrase").fill("private family tree")
     await page.getByText("Unlock").click()
     const review=page.locator("#verification")
+    const launch=page.locator("#launch")
+    await launch.locator("summary").click()
+    await expect(launch).toContainText("Ghormu · 1 / 3")
+    await expect(launch).toContainText("1 / 28")
+    await expect(launch).toContainText("Independent households before excluding a host · 3")
+    const writes:string[]=[]
+    page.on("request",req=>{if(req.method()!=="GET") writes.push(req.url())})
+    await launch.getByText("Confirm practice Sagun").click()
+    await launch.getByLabel("Demo cash NPR B").fill("500")
+    await launch.getByLabel("Demo goods C").fill("Rice")
+    await launch.getByText("Simulate sync").click()
+    await expect(launch).toContainText("Enter cash or goods for demo D")
+    await launch.getByLabel("Demo cash NPR D").fill("600")
+    expect(await page.evaluate(()=>document.body.scrollWidth<=innerWidth)).toBe(true)
+    await launch.getByText("Simulate sync").click()
+    await expect(launch).toContainText("3 households · NPR 1100")
+    await expect(launch).toContainText("Rice")
+    await launch.getByText("Verify and finish practice handover").click()
+    await expect(launch).toContainText("Practice complete")
+    await launch.getByText("Reset practice").click()
+    await expect(launch).not.toContainText("1100")
+    expect(writes).toEqual([])
+    await launch.getByText("Parent relationship (1)").click()
+    await expect(review.getByLabel("Review filter")).toHaveValue("lineage")
+    await expect(review.locator("article")).toHaveCount(1)
+    await review.getByLabel("Review filter").selectOption("flagged")
     await expect(review).toContainText("1 / 4 households with no flags")
     await expect(review.locator("article")).toHaveCount(3)
     await expect(review).toContainText("Email → GH-01-03")
