@@ -30,6 +30,7 @@ SCOPE = {
     m.FamilyPerson: "family__community",
     m.HandoverMember: "plan__community",
     m.Ceremony: "host__community",
+    m.CeremonyHousehold: "ceremony__host__community",
     m.CeremonyCashCount: "ceremony__host__community",
     m.Contribution: "ceremony__host__community",
     m.ContributionCorrection: "contribution__ceremony__host__community",

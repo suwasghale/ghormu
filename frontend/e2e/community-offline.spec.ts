@@ -5,7 +5,7 @@ import path from "node:path"
 import type { AddressInfo } from "node:net"
 
 function isAsset(url: string) {
-  return /^\/recorder\/(tree\.html|tree\.js|launch\.js|verification\.js|onboarding\.js|dashboard\.js|dashboard\.css|contacts\.js|sagun\.js|attendance\.js|bs-months\.js|welfare\.html|welfare\.js|treasury\.html|treasury\.js|meetings\.html|meetings\.js|issues\.js|issues\.html|family\.html|family\.js|family\.webmanifest|device\.js|index\.html|worker\.js|recorder\.js|cash\.js|field\.js|readiness\.js|history\.js|annual\.js|exchange\.js|corrections\.js|exports\.js|workbook\.js|manifest\.webmanifest)$/.test(url) ||
+  return /^\/recorder\/(tree\.html|tree\.js|launch\.js|verification\.js|onboarding\.js|dashboard\.js|dashboard\.css|contacts\.js|sagun\.js|attendance\.js|bs-months\.js|welfare\.html|welfare\.js|treasury\.html|treasury\.js|meetings\.html|meetings\.js|issues\.js|issues\.html|family\.html|family\.js|family\.webmanifest|device\.js|index\.html|worker\.js|recorder\.js|cash\.js|field\.js|readiness\.js|participation\.js|history\.js|annual\.js|exchange\.js|corrections\.js|exports\.js|workbook\.js|manifest\.webmanifest)$/.test(url) ||
     /^\/icons\/web-app-manifest-(192x192|512x512)\.png$/.test(url)
 }
 
@@ -232,6 +232,8 @@ test("family history survives offline restart and reconciles local entries once"
     if (url.endsWith("/history")) return json({
       owner, community: "ghale", families, ceremonies, as_of: new Date().toISOString(),
       assistance: [{family:1,date:"2026-07-16",amount:"40.25",reversed:false},{family:1,date:"2026-07-17",amount:"40.25",reversed:true}],
+      participation: [{ceremony:4,family:2,status:"invited",role:"bhanji",representative:"Earlier head",visit:"present"}],
+      representatives: [{family:2,previous:"Former name",representative:"Branch",effective_on:"2025-01-12"}],
       invitations: [{ceremony:4,family:2,followup:"later"}],
       contributions: [{ ceremony: 3, family: 1, contributor: "Prior giver", amount: "500.50", items:[{name:"Rice",quantity:"2.500",unit:"kg"}] },
         ...received.map(r => ({ ...r, ceremony: 4 }))],
@@ -268,6 +270,21 @@ test("family history survives offline restart and reconciles local entries once"
     await page.locator("#pass").fill(pass)
     await page.locator("#open").click()
     await expect(report).toContainText("Prior giver")
+    await page.locator("#find").fill("Former name")
+    await expect(page.locator("#house")).toHaveValue("2")
+    await expect(report).toContainText("Former name → Branch")
+    const activity = page.locator("#participation")
+    await activity.locator("summary").click()
+    await expect(activity).toContainText("At Sagun · Bhanji · Earlier head")
+    await expect(activity).toContainText("Present")
+    await page.getByLabel("Filter participation").selectOption("host")
+    await expect(activity.locator("article")).toHaveCount(1)
+    await page.evaluate(()=>{window.print=()=>{}})
+    await page.locator("#printStatement").click()
+    await expect(page.locator("#exchangePrint")).toContainText("Ceremony participation")
+    await expect(page.locator("#exchangePrint")).not.toContainText(/Earlier head|Former name|Present/)
+    await page.evaluate(()=>window.dispatchEvent(new Event("afterprint")))
+    await page.locator("#find").fill("")
     await report.getByRole("button", { name: "Receipt" }).click()
     const dialog = page.getByRole("dialog")
     await expect(dialog).toContainText("ghale-3-1")
@@ -348,6 +365,8 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Given · NPR 100.01")
     await expect(report).not.toContainText("Pending sync")
     await page.locator("#other").selectOption("1")
+    await expect(report).toContainText("Last received")
+    await expect(report).toContainText("Last given")
     await expect(report).toContainText("Received before costs (1) · NPR 500.50 · Rice × 2.5 kg")
     await page.locator("#year").selectOption("bs-2082")
     await expect(report).not.toContainText("Offline giver")
@@ -394,7 +413,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v35")
+      const cache = await caches.open("ceremony-recorder-shell-v36")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")

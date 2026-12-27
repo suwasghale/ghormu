@@ -576,6 +576,15 @@ Use **Compare two households** to check any two codes or select **Compare with**
 
 When assigning a new permanent code, check the names shown before confirming. The server rechecks exact representative names within the branch during sync. If another phone registered a namesake, review the refreshed record and discard the pending request. Submit a new registration only if these are separate households. The spreadsheet importer retains its stricter exact-match checks. Register confirmed namesakes individually.
 
+### Household participation and exchange history
+
+Apply migration **0028_ceremony_households** before deploying the API. Refresh the encrypted family history online after upgrading. In the portal, open **View or save family contribution history offline** and select a household. Choose **Other household** for a two-way comparison. The year, ceremony type and event filters apply to both contributions and participation. Cash and goods stay separate. The latest exchange in either direction is a reference only.
+
+- **Ceremony participation** distinguishes hosting, synced contributions, pending entries, conflicts, upcoming invitations, open invitations without entries, closed ceremonies without entries, exemptions and optional participation. Dates are relative to the last snapshot in Nepal time. The participation dropdown narrows this panel only. A missing receipt never creates a debt.
+- Confirmation of a new Sagun preserves invited households, the host, and unambiguous optional or exempt households. Shared members are not counted separately. Older ceremonies use existing receipts, invitations and attendance evidence only. Present-day classifications are never backdated.
+- Owners can search former representatives, review family separations, and see the role and representative at confirmation. Treasurers and auditors receive participation categories without the historical identities or visits. Exemption reasons and change notes are excluded from the history snapshot.
+- **Print family statement** includes a participation summary for a single household across the selected period. Two-household statements show their exchanges only. Neither includes the private relationship timeline or attendance details.
+
 ### Settling a ceremony
 
 Apply the communities migration **0027_ceremony_cash_counts** before serving the updated portal. Refresh open portal tabs. Previously finalized ceremonies stay closed and do not acquire invented cash counts.

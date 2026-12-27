@@ -94,7 +94,11 @@ def fingerprint(pair):
         "homes": list(m.Family.all_objects.filter(pk__in=pair).order_by("pk").values())
     }
     for model, field, query in related(pair):
-        records[model._meta.label + "." + field] = list(query.order_by("pk").values())
+        rows = list(query.order_by("pk").values())
+        # Preserve pre-0028 merge digests when neither household has new history.
+        if model is m.CeremonyHousehold and not rows:
+            continue
+        records[model._meta.label + "." + field] = rows
     contributions = m.Contribution.objects.filter(family_id__in=pair)
     for model, links in (
         (m.Ceremony, {"pk__in": contributions.values("ceremony_id")}),

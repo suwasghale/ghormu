@@ -14,12 +14,14 @@ from rest_framework.response import Response
 from .calendar_bs import nepali_date
 from .models import (
     Ceremony,
+    CeremonyHousehold,
     CeremonyInvitation,
     CeremonyRecord,
     Community,
     Contribution,
     Family,
     FamilyProposal,
+    HouseholdChange,
     WelfareRequest,
 )
 from .readiness import CeremonyReadiness, readiness_by_event
@@ -684,7 +686,59 @@ def open_invitations(community, families, ceremonies):
         yield {"ceremony": event, "family": family, "followup": actions.get(pk, "")}
 
 
+class ParticipationHistory(serializers.Serializer):
+    ceremony = serializers.IntegerField()
+    family = serializers.IntegerField()
+    status = serializers.CharField()
+    representative = serializers.CharField(required=False)
+    role = serializers.CharField(required=False)
+    visit = serializers.CharField(required=False)
+
+
+class RepresentativeHistory(serializers.Serializer):
+    family = serializers.IntegerField()
+    branch = serializers.IntegerField(allow_null=True)
+    previous = serializers.CharField()
+    representative = serializers.CharField()
+    branch_head = serializers.CharField()
+    effective_on = serializers.DateField(allow_null=True)
+    recorded_at = serializers.DateTimeField()
+
+
+def participation_history(families, ceremonies, owner):
+    result = {}
+    for row in CeremonyHousehold.objects.filter(
+        family__in=families, ceremony__in=ceremonies
+    ):
+        item = {
+            "family": row.family_id,
+            "ceremony": row.ceremony_id,
+            "status": row.status,
+        }
+        if owner:
+            item.update(representative=row.representative, role=row.role)
+        result[row.ceremony_id, row.family_id] = item
+    if owner:
+        visits = CeremonyRecord.objects.filter(
+            section="visit",
+            notice_id=F("invitation__notice_id"),
+            notice__host_id=F("notice__ceremony__host_id"),
+            notice__ceremony__in=ceremonies,
+            invitation__family__in=families,
+        ).exclude(invitation__family_id=F("notice__host_id"))
+        for event, family, answer in visits.values_list(
+            "notice__ceremony_id", "invitation__family_id", "answer"
+        ):
+            result.setdefault(
+                (event, family),
+                {"family": family, "ceremony": event, "status": "invited"},
+            )["visit"] = answer
+    return list(result.values())
+
+
 class HistorySerializer(serializers.Serializer):
+    participation = ParticipationHistory(many=True)
+    representatives = RepresentativeHistory(many=True)
     read_only_register = serializers.BooleanField()
     owner = serializers.UUIDField()
     community = serializers.CharField()
@@ -725,6 +779,23 @@ class CommunityHistory(AssignedCommunityMixin, generics.GenericAPIView):
                 "contributions": contributions,
                 "read_only_register": self.role == "auditor",
                 "assistance": assistance_movements(community, families),
+                "participation": participation_history(
+                    families, ceremonies, self.role == "owner"
+                ),
+                "representatives": HouseholdChange.objects.filter(family__in=families)
+                .filter(Q(branch=None) | Q(branch__in=families))
+                .order_by("-recorded_at")
+                .values(
+                    "family",
+                    "branch",
+                    "previous",
+                    "representative",
+                    "branch_head",
+                    "effective_on",
+                    "recorded_at",
+                )
+                if self.role == "owner"
+                else [],
                 "invitations": open_invitations(community, families, ceremonies),
             }
         ).data

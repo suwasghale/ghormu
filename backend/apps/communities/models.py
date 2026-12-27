@@ -972,3 +972,26 @@ class CeremonyCashCount(models.Model):
                 fields=["ceremony", "request_id"], name="unique_ceremony_cash_request"
             ),
         ]
+
+
+class CeremonyHousehold(models.Model):
+    """Household identity and participation at official Sagun confirmation."""
+
+    ceremony = models.ForeignKey(Ceremony, on_delete=models.PROTECT)
+    family = models.ForeignKey(Family, on_delete=models.PROTECT)
+    representative = models.CharField(max_length=120)
+    role = models.CharField(max_length=12, blank=True)
+    status = models.CharField(
+        max_length=12,
+        choices=[(key, key) for key in ("host", "invited", "optional", "exempt")],
+    )
+
+    def __str__(self):
+        return f"{self.ceremony_id} · {self.family_id} · {self.status}"
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["ceremony", "family"], name="unique_ceremony_household"
+            ),
+        ]

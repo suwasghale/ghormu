@@ -55,7 +55,7 @@ export function referenceLines(t,kinds,rows) {
 }
 
 // Build a separate sheet from the current selection. Exclude editing controls and other accounts.
-export function printStatement(t, title, filter, stamp, rows, kinds) {
+export function printStatement(t, title, filter, stamp, rows, kinds, highlights = []) {
   const sheet=document.createElement("section")
   sheet.id="exchangePrint"
   const add=(tag,text,parent=sheet)=>{
@@ -69,6 +69,7 @@ export function printStatement(t, title, filter, stamp, rows, kinds) {
   add("h1",title)
   add("p",filter)
   add("p",stamp)
+  if(highlights.length) add("p",t("समारोह सहभागिता","Ceremony participation")+" · "+highlights.join(" · "))
   for(const line of exchangeSummary(t,rows)) add("h3",line)
   for(const r of rows){
     const card=add("article","")

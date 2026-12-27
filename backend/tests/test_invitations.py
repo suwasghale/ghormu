@@ -453,3 +453,34 @@ def test_history_reports_only_posted_assistance_and_open_roster(
     notice.ceremony.gift_cost = 0
     notice.ceremony.save()
     assert api_client.get(url).json()["invitations"] == []
+
+
+def test_history_freezes_sagun_participation_without_private_reasons(setup, api_client):
+    person, submit, contact = setup
+    exempt = person(4, "cheli", "exempt")
+    optional = person(5, "daughter", "optional")
+    person(6, "main", "review")
+    person(7, "main", "exempt")
+    person(7, "main", "independent")
+    exempt.exemption_reason = "Private distance"
+    exempt.save()
+    notice = submit()
+    submit()
+    exempt.participation = "independent"
+    exempt.save()
+    home = contact.family
+    home.representative = "New head"
+    home.save()
+    notice.ceremony.gift_cost = 0
+    notice.ceremony.save()
+    response = api_client.get("/api/v1/communities/ghale/history/")
+    assert "Private distance" not in response.content.decode()
+    data = response.json()
+    records = {row["family"]: row for row in data["participation"]}
+    assert len(data["participation"]) == len(records) == 6
+    assert records[notice.host_id]["status"] == "host"
+    assert records[exempt.family_id]["status"] == "exempt"
+    assert records[optional.family_id]["status"] == "optional"
+    assert records[home.pk]["representative"] == "Home 3"
+    assert records[home.pk]["role"] == "bhanji"
+    assert sum(row["status"] == "invited" for row in records.values()) == 3

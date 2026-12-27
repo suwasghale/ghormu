@@ -4940,6 +4940,54 @@ components:
       - code
       - id
       - representative
+    ParticipationHistory:
+      type: object
+      properties:
+        ceremony:
+          type: integer
+        family:
+          type: integer
+        status:
+          type: string
+        representative:
+          type: string
+        role:
+          type: string
+        visit:
+          type: string
+      required:
+      - ceremony
+      - family
+      - status
+    RepresentativeHistory:
+      type: object
+      properties:
+        family:
+          type: integer
+        branch:
+          type: integer
+          nullable: true
+        previous:
+          type: string
+        representative:
+          type: string
+        branch_head:
+          type: string
+        effective_on:
+          type: string
+          format: date
+          nullable: true
+        recorded_at:
+          type: string
+          format: date-time
+      required:
+      - branch
+      - branch_head
+      - effective_on
+      - family
+      - previous
+      - recorded_at
+      - representative
     ReviewItem:
       type: object
       properties:
@@ -12914,6 +12962,14 @@ components:
     History:
       type: object
       properties:
+        participation:
+          type: array
+          items:
+            $ref: '#/components/schemas/ParticipationHistory'
+        representatives:
+          type: array
+          items:
+            $ref: '#/components/schemas/RepresentativeHistory'
         read_only_register:
           type: boolean
         owner:
@@ -12953,7 +13009,9 @@ components:
       - families
       - invitations
       - owner
+      - participation
       - read_only_register
+      - representatives
     HistoryEntry:
       type: object
       properties:

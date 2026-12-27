@@ -1,6 +1,7 @@
+import { participationPanel, participationRows, representativeIndex } from "./participation.js"
 import { renderAnnual } from "./annual.js"
 import { hasOutstanding } from "./corrections.js"
-import { eventChoices, exchangeSummary, inYear, printStatement, yearOptions } from "./exchange.js"
+import { eventChoices, referenceLines, inYear, printStatement, yearOptions } from "./exchange.js"
 import { display } from "./sagun.js"
 import { exportLedger, itemText, itemTotals, paise, receipt } from "./exports.js"
 
@@ -65,7 +66,7 @@ export function displayHistory(snapshot, pack, t) {
   const report = el("report")
   el("historyTitle").textContent = t("परिवारको सहयोग इतिहास", "Family contribution history") + " · " + snapshot.community
   el("asOf").textContent = t("पछिल्लो विवरण", "Snapshot") + " · " + new Date(snapshot.as_of).toLocaleString(locale, { timeZone: "Asia/Kathmandu" }) + " NPT"
-  el("findLabel").textContent = t("कोड वा प्रतिनिधिको नाम खोज्नुहोस्", "Find by code, branch or member")
+  el("findLabel").textContent = t("कोड वा प्रतिनिधिको नाम खोज्नुहोस्", "Find by code, branch, member or former representative")
   el("houseLabel").textContent = t("परिवार", "Household")
   el("yearLabel").textContent=t("वर्ष","Year")
   el("kindLabel").textContent=t("समारोहको प्रकार","Ceremony type")
@@ -105,6 +106,7 @@ export function displayHistory(snapshot, pack, t) {
     byEvent.get(row.ceremony).push(row)
   }
 
+  const pastNames = representativeIndex(snapshot)
   function show() {
     report.replaceChildren()
     const id = Number(house.value)
@@ -127,11 +129,14 @@ export function displayHistory(snapshot, pack, t) {
     add(report, "h3", filter)
     el("watermark").textContent = t("गोप्य", "CONFIDENTIAL") + " · " + snapshot.community + " · " + family.code
     if (family.parent) add(report, "p", t("मूल परिवार", "Parent household") + " · " + name(family.parent))
+    const events = snapshot.ceremonies.filter(c => inYear(c.date,year.value) && (!kind.value || c.kind===kind.value) &&
+      (!event.value || c.id===Number(event.value))).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id)
+    const activity = participationRows(snapshot,events,byEvent,id,peer,pack)
+    const highlights = participationPanel(report,snapshot,id,peer,activity,{t,add,name,kinds})
     const summary = add(report, "p", "", "sum")
     const breakdown=add(report,"div","")
     let given = 0n, received = 0n, count = 0
-    for (const c of [...snapshot.ceremonies].sort((a,b)=>b.date.localeCompare(a.date))) {
-      if (!inYear(c.date,year.value) || (kind.value && c.kind!==kind.value) || (event.value && c.id!==Number(event.value))) continue
+    for (const c of events) {
       const host = c.host === id
       const matches = row => (!peer || row.family!==c.host) && ((host && (!peer || row.family === peer)) || (row.family === id && (!peer || c.host === peer)))
       const all = byEvent.get(c.id) ?? []
@@ -166,19 +171,21 @@ export function displayHistory(snapshot, pack, t) {
         }
       }
     }
+    if (count || highlights.length) {
+      statement.hidden=false
+      statement.onclick=()=>printStatement(t,name(id),filter,el("asOf").textContent,exchanges,kinds,highlights)
+    }
     if (count) {
       if(peer) {
         summary.hidden=true
         breakdown.className="sum"
-        for(const line of exchangeSummary(t,exchanges)) add(breakdown,"p",line)
+        for(const line of referenceLines(t,kinds,exchanges)) add(breakdown,"p",line)
       } else {
         for(const sent of [true,false]){
           const items=itemTotals(exchanges.filter(r=>r.sent===sent))
           if(items.length) add(breakdown,"p",(sent?t("दिएको जिन्सी","Goods given"):t("पाएको जिन्सी","Goods received"))+" · "+itemText(items))
         }
       }
-      statement.hidden=false
-      statement.onclick=()=>printStatement(t,name(id),filter,el("asOf").textContent,exchanges,kinds)
       const excel = el("excelHistory")
       excel.hidden = false
       excel.textContent = t("एक्सेलमा राख्नुहोस् (सिङ्क भएको मात्र)", "Download Excel (synced only)")
@@ -193,7 +200,7 @@ export function displayHistory(snapshot, pack, t) {
     const query = find.value.trim().toLowerCase().replace(/[०-९]/g, n => String(n.charCodeAt(0) - 2406))
     const choices = roster.filter(([id, label]) => {
       const f = families.get(id)
-      return [label,f.legacy_code,...(f.aliases??[]),f.clan,f.branch_name,...(f.members ?? [])].join(" ").toLowerCase().includes(query)
+      return [label,f.legacy_code,...(f.aliases??[]),f.clan,f.branch_name,...(f.members ?? []),...(pastNames.get(id) ?? [])].join(" ").toLowerCase().includes(query)
     })
     const selected = choices.length === 1 ? choices[0][0] : house.value || (location.hash==="#annual"?"":location.hash.slice(1))
     options(house, choices, t("परिवार छान्नुहोस्", "Select household"), selected)
