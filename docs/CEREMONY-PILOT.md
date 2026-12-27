@@ -78,6 +78,12 @@ For goods, enter the item, quantity and unit separately. Keep bags and kilograms
 | Account session expired | Sign in through the portal using the original account. Return to the same saved register, unlock and sync. |
 | A household cannot be identified | Keep a numbered paper record. Ask the registrar to verify the household. Avoid creating a second household just to record payment. |
 
+## First live ceremony
+
+The owner or verifier opens the ceremony register and selects **Refresh reconciliation** after each collector finishes. Under **Handover checklist**, compare the household codes and paper slips with the synced receipts. Record any unresolved discrepancy privately. An invited household without a receipt does not owe a fixed amount. Check any unexpected receipt before closing.
+
+If the cash report and receipts show different versions, refresh again after all edits have synced. A goods correction can require a recount even when the amount is unchanged. Follow the links to open phones and cash counts. If no verifier is available, review the host's family tree and confirm an eligible person or delegate is present.
+
 ## Close and hand over
 
 1. Reconnect every phone. Resolve pending entries, conflicting uploads, corrections and family requests. Each collector selects **Sync and finish recording** when done. Check the owner’s device list for unfinished phones.
@@ -85,6 +91,20 @@ For goods, enter the item, quantity and unit separately. Keep bags and kilograms
 3. Check every collector independently. Explain differences and recounts. Never change a receipt solely to make the cash balance. New or corrected entries may require a fresh count. Check goods by quantity and unit.
 4. Confirm the present verifier or authorized delegate. Enter the collective gift expense once. Verify the net cash, finalize, and print the bilingual handover sheet. Finalization closes contributions. The host can acknowledge using their linked account. Refresh and reprint after acknowledgement.
 5. Export a fresh backup after synchronization. Keep printed records and the backup private.
+
+### Pilot sign-off
+
+Complete this record privately for the selected ceremony. Keep names, balances and receipt details out of the source repository.
+
+| Check | Evidence to review | Result |
+| --- | --- | --- |
+| Device reconciliation | Each phone finished or reconciled against paper slips | Pending |
+| Cash and goods | Counts match, distinct units checked, family requests resolved | Pending |
+| Handover | Gift deducted once, preview agrees with physical cash, verifier present | Pending |
+| Host confirmation | Refresh the closed register and check the host confirmation | Pending |
+| Recovery | Verify a new encrypted backup and retain the final signed sheet | Pending |
+
+If the host has not confirmed yet, leave that step pending. Do not repeat the handover. Record any issues to resolve before a second ceremony.
 
 ## Back up and recover
 

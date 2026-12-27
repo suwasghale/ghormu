@@ -6,6 +6,8 @@ import { renderDashboard } from "@/public/recorder/dashboard.js"
 import "@/public/recorder/dashboard.css"
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react"
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query"
+import { GiftPreview, reviewHandover } from "./handover"
+import { rupees } from "@/public/recorder/cash.js"
 import { Settlement, useSettlement } from "./settlement"
 import { Assignments, RecorderList, useRecorders } from "./recorders"
 import { RoleManager, labels, type Role } from "./roles"
@@ -14,7 +16,7 @@ import { FamilyAccounts } from "./accounts"
 import { AuditLog, CorrectionForm } from "./audit"
 import { ItemFields, type Item } from "./items"
 import { earlierExchanges, referenceLines } from "@/public/recorder/exchange.js"
-import { exportLedger, receipt, itemTotals, itemText, printRegister } from "@/public/recorder/exports.js"
+import { paise, exportLedger, receipt, itemTotals, itemText, printRegister } from "@/public/recorder/exports.js"
 import { apiClient, ApiError } from "@/lib/api/client"
 
 type Translate = (ne: string, en: string) => string
@@ -204,7 +206,16 @@ function Ledger({ role, ceremony, events, families, t }: { role: Role; ceremony:
   }, [ceremony, families, rows, t, isError])
   if (!rows || isError) return <LoadState failed={isError} t={t} />
   const group = events.split("/")[1]
-  const total = rows.reduce((sum, row) => sum + Math.round(Number(row.amount) * 100), 0) / 100
+  const collected = rows.reduce((sum, row) => sum + paise(row.amount), BigInt(0))
+  const total = Number(collected) / 100
+  const canClose = role === "owner" || role === "verifier"
+  const blockers = canClose && ceremony.gift_cost === null ? reviewHandover({
+    rows, pending, editing: !!editing, t,
+    accounts: settlement.isError ? undefined : settlement.data?.collectors,
+    phones: devices.isError ? undefined : devices.data,
+    requests: ceremony.readiness?.requests ?? 0,
+    missingVerifier: !!ceremony.requires_verifier && !ceremony.verifiers?.length,
+  }) : []
   const recorded = new Set(rows.map(row => row.family))
   const remaining = families.filter(f => f.id !== ceremony.host && !recorded.has(f.id))
   const withItems = rows.filter(row => row.items?.length).length
@@ -217,6 +228,25 @@ function Ledger({ role, ceremony, events, families, t }: { role: Role; ceremony:
     <h3 className={heading}>{ceremony.recipient} · {kindNames(t)[ceremony.kind]}</h3>
     <p>{ceremony.day ?? ceremony.date} · {families.find(f => f.id === ceremony.host)?.code}</p>
     <div className="space-y-2 border-y border-current/20 py-3 text-sm print:hidden">
+      {canClose && <section aria-label={t("हस्तान्तरण जाँच","Handover checklist")} className="space-y-2 rounded-lg bg-current/5 p-3">
+        <h4 className="font-semibold">{t("हस्तान्तरण जाँच","Handover checklist")}</h4>
+        <p>{t("सिङ्क भएका रसिद","Synced receipts")} · {rows.length} · NPR {rupees(collected)}</p>
+        {withItems > 0 && <p>{itemText(itemTotals(rows))}</p>}
+        {ceremony.gift_cost !== null ? <>
+          <p>{t("बुझाएको नगद","Cash handed over")} · NPR {rupees(collected - paise(ceremony.gift_cost))}</p>
+          <p>{ceremony.acknowledged_at ? t("घरले बुझेको पुष्टि भयो।","Host confirmed receipt.") :
+            t("घरबाट बुझेको पुष्टि लिनुहोस्।","Ask the host to confirm receipt.")}</p>
+          <a className="inline-block py-2 underline" href="#handover-record">{t("अन्तिम विवरण र छपाइ","Final record and printing")}</a>
+          {role === "owner" && <p>{t("सिङ्कपछि नयाँ ब्याकअप राख्नुहोस्।","Save a fresh encrypted backup after sync.")}</p>}
+        </> : blockers.length ? <ul className="list-disc space-y-2 pl-5">
+          {blockers.map(({text,anchor}) => <li key={text}>{anchor ?
+            <a className="underline" href={"#" + anchor}>{text}</a> : text}</li>)}
+        </ul> : <a className="inline-block py-2 font-semibold underline" href="#final-review">
+          {t("नगद र सामान रुजु गर्न जानुहोस्","Review cash and goods for handover")}
+        </a>}
+        {ceremony.gift_cost === null && !!ceremony.readiness?.expected?.some(id => !recorded.has(id)) &&
+          <p>{t("रसिद नभएको घरलाई ऋणी नमान्नुहोस्।","An invitation without a receipt is not a debt.")}</p>}
+      </section>}
       <div ref={report} className="space-y-2" />
       {ceremony.gift_cost === null && <>
         <p>{pending ? t("यो फोनमा सिङ्क बाँकी छ।", "This device has unsynced changes.") :
@@ -224,7 +254,7 @@ function Ledger({ role, ceremony, events, families, t }: { role: Role; ceremony:
         {!rows.length && <p>{t("योगदान दर्ता भएको छैन।", "No contributions recorded yet.")}</p>}
         {ceremony.requires_verifier && <p>{t("हस्तान्तरण प्रमाणित गर्न योग्य", "Eligible handover verifiers")} · {ceremony.verifiers?.length ?? 0}</p>}
       </>}
-      <button type="button" className="min-h-11 underline" disabled={isFetching}
+      <button id="refresh-ledger" type="button" className="min-h-11 underline" disabled={isFetching}
         onClick={() => void cache.invalidateQueries({ predicate: q => [events, base + "/devices", base + "/cash-counts", base + "/contributions", events.replace(/ceremonies$/, "families")].includes(String(q.queryKey[0])) })}>
         {t("हिसाब ताजा गर्नुहोस्", "Refresh reconciliation")}
       </button>
@@ -274,16 +304,16 @@ function Ledger({ role, ceremony, events, families, t }: { role: Role; ceremony:
         host={families.find(f => f.id === ceremony.host)?.code} goods={itemText(itemTotals(rows))} t={t} /> :
       <LoadState failed={settlement.isError} t={t} />)}
     {ceremony.gift_cost !== null ? <>
-      <p>{t("उपहार खर्च", "Gift cost")} {currency.format(Number(ceremony.gift_cost))}</p>
+      <p id="handover-record">{t("उपहार खर्च", "Gift cost")} {currency.format(Number(ceremony.gift_cost))}</p>
       <p>{t("हस्तान्तरण रकम", "Net handover")} <strong>{currency.format(total - Number(ceremony.gift_cost))}</strong></p>
       {ceremony.verifier_label && <p>{t("जाँच्ने व्यक्ति", "Verified by")} · {ceremony.verifier_label}</p>}
       <p className="hidden pt-8 print:block">{t("प्राप्तकर्ताको हस्ताक्षर", "Recipient signature")} __________________</p>
       <p>{ceremony.acknowledged_at ? t("बुझिलिने व्यक्ति", "Receipt confirmed by") + " · " + ceremony.received_by_name + " · " + new Date(ceremony.acknowledged_at).toLocaleString(t("ne-NP","en-GB"),{ timeZone:"Asia/Kathmandu" }) + " NPT" : t("आयोजकको पुष्टि बाँकी", "Awaiting host acknowledgement")}</p>
       <button className={action + " print:hidden"} onClick={() => printRegister((ne: string) => ne, group, ceremony, rows, families)}>नेपाली हस्तान्तरण प्रतिवेदन</button>
       <button className={action + " print:hidden"} onClick={() => window.print()}>{t("विवरण छाप्नुहोस्", "Print handover")}</button>
-    </> : role !== "owner" && role !== "verifier" ? null : pending ? <p role="status">{t("हस्तान्तरणअघि यस फोनका अफलाइन प्रविष्टि सिङ्क गरी जाँच गर्नुहोस्।", "Sync and review this device’s offline entries before handover.")}</p> : !devices.data || devices.isError || devices.data.some(row => !row.finished_at) ? null : ceremony.readiness?.requests ? <p role="status">{t("पहिले परिवारका निवेदन जाँच्नुहोस्।", "Review pending family requests before handover.")}</p> : !settlement.data || settlement.isError || settlement.data.collectors.some(group => !group.balanced) ? <p>{t("पहिले सबै सङ्कलकको नगद मिलाउनुहोस्।", "Balance each recording account before handover.")}</p> : !editing && rows.length > 0 && <WriteForm key={rows.map(r => r.id + "-" + r.revision).join(",")} path={base + "/handover"} refresh={events} t={t} title={t("हस्तान्तरण पूरा गर्नुहोस्", "Finalize handover")}
+    </> : canClose && !blockers.length && <WriteForm key={rows.map(r => r.id + "-" + r.revision).join(",")} path={base + "/handover"} refresh={events} t={t} title={t("हस्तान्तरण पूरा गर्नुहोस्", "Finalize handover")}
       confirm={t("सबै फोनबाट अफलाइन योगदान सिङ्क भएको जाँच गर्नुभयो? हस्तान्तरणपछि थप दर्ता गर्न मिल्दैन।", "Have all family requests been reviewed and recording devices synced? Finalizing closes this register to further contributions.")}>
-      <fieldset className="grid gap-3">
+      <fieldset id="final-review" className="grid gap-3">
         <legend className="mb-2 font-semibold">{t("हस्तान्तरण अघि जाँच", "Before handover")}</legend>
         <label>{t("उपहार खर्च कटाउनु अघि गनेको नगद (रु.)", "Cash counted before gift costs (NPR)")}
           <input required type="number" min="0" step="0.01" className={input} onChange={event => {
@@ -301,7 +331,7 @@ function Ledger({ role, ceremony, events, families, t }: { role: Role; ceremony:
       {rows.some(row => row.revision > 0) && <input type="hidden" name="expected_revisions"
         value={rows.reduce((sum, row) => sum + row.revision, 0)} />}
       {withItems > 0 && <input type="hidden" name="expected_item_entries" value={withItems} />}
-      <input type="hidden" name="expected_total" value={total.toFixed(2)} />
+      <input type="hidden" name="expected_total" value={rupees(collected)} />
       {ceremony.requires_verifier && <>
         <label>{t("हस्तान्तरण जाँच्ने व्यक्ति", "Handover verifier")}
           <select className={input} name="verifier" defaultValue="" required>
@@ -316,7 +346,7 @@ function Ledger({ role, ceremony, events, families, t }: { role: Role; ceremony:
           : t("वंशवृक्षमा जिम्मेवारी फेरि जाँच्नुहोस्।", "Review the handover list in the family tree before closing.")}</small>
         <label><input type="checkbox" name="present" value="true" required /> {t("छानिएको व्यक्ति उपस्थित भई रकम जाँच्नुभएको छ।", "The selected person is present and has checked the total.")}</label>
       </>}
-      <Field name="gift_cost" type="number" label={t("सामूहिक उपहार खर्च (रु.)", "Collective gift cost (NPR)")} />
+      <GiftPreview total={collected} t={t} />
     </WriteForm>}
     {(finance || role === "auditor") && <AuditLog base={base} t={t} />}
   </section>

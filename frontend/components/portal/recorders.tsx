@@ -60,7 +60,7 @@ export function RecorderList({ query, path, role, t }: {
   const time = (date: string) => new Date(date).toLocaleString(t("ne-NP","en-GB"), {
     timeZone: "Asia/Kathmandu", dateStyle: "medium", timeStyle: "short",
   }) + " NPT"
-  return <section className="space-y-2 text-sm print:hidden">
+  return <section id="recording-phones" className="space-y-2 text-sm print:hidden">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h4 className="font-semibold">{role === "collector" ? t("मेरा फोन", "My recording phones") : t("दर्ता भएका फोन", "Recording phones")}</h4>
       <button type="button" className="min-h-11 underline" disabled={query.isFetching} onClick={() => void query.refetch()}>

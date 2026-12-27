@@ -97,7 +97,7 @@ export function Settlement({ report, ceremony, base, writable, host, goods, t }:
 }) {
   const closed = ceremony.gift_cost !== null
   const total = report.collectors.reduce((sum, group) => sum + paise(group.expected), BigInt(0))
-  return <section className="space-y-3 border-y py-4 [overflow-wrap:anywhere]">
+  return <section id="cash-review" className="space-y-3 border-y py-4 [overflow-wrap:anywhere]">
     <h4 className="font-semibold">{t("सङ्कलक अनुसार नगद मिलान", "Cash by recording account")}</h4>
     {!closed && <p>{t("एउटै खाताले चलाएका सबै फोनको नगद सँगै गन्नुहोस्।", "Combine cash from all phones and online entries using the same account. Count before gift expenses.")}</p>}
     {report.collectors.map(group => {
