@@ -26,6 +26,14 @@ Use this guide for the Ghale register first. Check the community name and host c
 3. Turn on airplane mode, close and reopen the recorder, and unlock. Compare the community, date and host to the paper sheet. Confirm that household search works. Reconnect and sync. If this fails, resolve it before taking contributions.
 4. Do not clear browser data, uninstall the app or remove the register while entries are pending. A server backup cannot recover entries that never left a phone.
 
+## Rehearse before accepting contributions
+
+1. While online, refresh every phone against the same ceremony and compare the host, invitation list and verifier priorities. For 110 participating households including the host, expect 109 invitations. Use the actual invitation count if eligibility differs.
+2. Disconnect, reopen and unlock. Select **Practice and team lists**. Confirm the phone number and **Unlocked offline**. A missing registration needs an online sync. If the list is unavailable or incomplete, check the official invitation list and refresh the downloaded families before dividing work.
+3. Select the same number of teams on every phone. With 109 invitations and four teams the suggested groups contain 27, 27, 27 and 28 households. They follow residence and household ID, so a large area may span teams. Compare the lists and write down who covers each team. The suggestions do not reserve households. Recheck assignments together after any roster change.
+4. In the practice dialog only, add the two example amounts, deduct the gift once, and choose a listed verifier if required. A lower-priority eligible person may stand in. Exit practice to discard the exercise. The main recorder saves real contributions even in airplane mode.
+5. Reconnect and sync before starting. A successful exercise does not confirm attendance, cash balances or permission for the real handover.
+
 ## At the collection table
 
 Search by household code, member or representative. For example, GH-01 and GH01 find the same code. Nepali digits work too. If several households share a name, check the code before choosing. Save the current entry or select **Clear unsaved entry** before changing households.

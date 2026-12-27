@@ -1,3 +1,4 @@
+import { rehearse } from "./rehearsal.js"
 import { householdSearch } from "./household-search.js"
 import { display } from "./sagun.js"
 import { parseCash, rupees } from "./cash.js"
@@ -9,6 +10,7 @@ import { appendItem, readItems, hasOutstanding, needsUpload, renderCorrections, 
 import { paise, exportLedger, itemText, printRegister, receipt } from "./exports.js"
 import { archive, displayHistory } from "./history.js"
 
+let offlineUnlock = false
 const params = new URLSearchParams(location.search)
 const english = params.get("lang") === "en"
 const t = (ne, en) => english ? en : ne
@@ -193,6 +195,11 @@ function render() {
   }
   renderReadiness(byId("readiness"), ceremony, pack.families, pack.received, t, pack)
   const finished = !!pack.device?.finished_at || !!pack.finishing
+  const practice = byId("practiceOpen")
+  practice.hidden = !ceremony || finished || pack.closed
+  practice.textContent = t("टोली र हस्तान्तरण अभ्यास","Practice and team lists")
+  practice.onclick = () => rehearse(byId("practice"), ceremony, pack.families, pack.device, offlineUnlock, t)
+  if (practice.hidden && byId("practice").open) byId("practice").close()
   byId("finish").hidden = finished || pack.closed || !pack.eventId
   byId("phoneStatus").textContent = pack.device ?
     "#" + pack.device.id + " · " + pack.device.label + " · " + (pack.device.released_by ?
@@ -451,6 +458,7 @@ byId("unlock").onsubmit = event => {
       try {
         const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes(envelope.iv) }, key, bytes(envelope.data))
         pack = JSON.parse(new TextDecoder().decode(plain))
+        offlineUnlock = !navigator.onLine
       } catch { throw Error(t("पासफ्रेज मिलेन वा प्रतिलिपि खोल्न सकिएन।", "Incorrect passphrase or unreadable device copy.")) }
       if (pack.history) {
         try {

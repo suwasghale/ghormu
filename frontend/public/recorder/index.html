@@ -75,6 +75,12 @@ nav a{display:inline-flex;align-items:center}
 .day #amountHint{font-weight:400}
 .day #previous{border-left:3px solid #698276;padding-left:.7rem;font-size:.9rem}
 @media(max-height:450px){.day #signal{position:static}}
+#practice{width:min(30rem,92vw);border:0;border-radius:.6rem;background:#f8f7f1;color:#193d31;overflow-wrap:anywhere}
+#practice::backdrop{background:#10291fcc}
+#practice summary{padding:.8rem 0;border-bottom:1px solid #c0cec4;cursor:pointer}
+#practice label{display:block;margin:.8rem 0}
+#practice select{width:100%}
+#practiceOpen{background:transparent;color:#214f3d;text-decoration:underline}
 </style>
 <script type="module" src="./recorder.js"></script>
 </head>
@@ -90,6 +96,7 @@ nav a{display:inline-flex;align-items:center}
 <label id="phoneField"><span id="phoneLabel"></span><input id="phone" maxlength="60" autocomplete="off"></label><button id="open"></button></form></section>
 <section id="desk" hidden>
 <form id="choose" hidden><label><span id="chooseLabel"></span><select id="chooseEvent" required></select></label><button id="chooseButton"></button></form><div id="ceremonyDesk"><div id="eventHead"><h2 id="eventTitle"></h2><button type="button" id="changeMode"></button></div>
+<button type="button" id="practiceOpen" hidden></button><dialog id="practice" aria-labelledby="practiceOpen"></dialog>
 <div id="dayControls" hidden>
   <div id="hostLabel"></div>
   <div id="dayTools">

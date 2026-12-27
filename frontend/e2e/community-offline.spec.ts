@@ -5,7 +5,7 @@ import path from "node:path"
 import type { AddressInfo } from "node:net"
 
 function isAsset(url: string) {
-  return /^\/recorder\/(tree\.html|tree\.js|launch\.js|verification\.js|onboarding\.js|dashboard\.js|dashboard\.css|contacts\.js|sagun\.js|attendance\.js|bs-months\.js|welfare\.html|welfare\.js|treasury\.html|treasury\.js|meetings\.html|meetings\.js|issues\.js|issues\.html|family\.html|family\.js|family\.webmanifest|device\.js|index\.html|worker\.js|recorder\.js|household-search\.js|cash\.js|field\.js|readiness\.js|participation\.js|history\.js|annual\.js|exchange\.js|corrections\.js|exports\.js|workbook\.js|manifest\.webmanifest)$/.test(url) ||
+  return /^\/recorder\/(tree\.html|tree\.js|launch\.js|verification\.js|onboarding\.js|dashboard\.js|dashboard\.css|contacts\.js|sagun\.js|attendance\.js|bs-months\.js|welfare\.html|welfare\.js|treasury\.html|treasury\.js|meetings\.html|meetings\.js|issues\.js|issues\.html|family\.html|family\.js|family\.webmanifest|device\.js|index\.html|worker\.js|recorder\.js|household-search\.js|cash\.js|field\.js|rehearsal\.js|readiness\.js|participation\.js|history\.js|annual\.js|exchange\.js|corrections\.js|exports\.js|workbook\.js|manifest\.webmanifest)$/.test(url) ||
     /^\/icons\/web-app-manifest-(192x192|512x512)\.png$/.test(url)
 }
 
@@ -413,7 +413,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v38")
+      const cache = await caches.open("ceremony-recorder-shell-v39")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")
@@ -1730,6 +1730,7 @@ test("110-household pilot survives a simulated 72-hour outage and two phones rec
   const roster = homes.slice(1).map(h => h.id)
   const event = {
     id:1, host:1, recipient:"नमुना समारोह", date:"2026-12-27", gift_cost:null, collection_only:true,
+    requires_verifier:true, verifiers:[{priority:1,name:"First",code:"GH-002"},{priority:2,name:"Second",code:"GH-003"}],
     readiness:{expected:roster, areas:Object.fromEntries(roster.map(id=>[id,["ghormu","bramrang","arukharka","other"][id%4]])),
       invitations:{manual:109},present:0,absent:0,attending:0,requests:0},
   }
@@ -1794,6 +1795,31 @@ test("110-household pilot survives a simulated 72-hour outage and two phones rec
       await expect(page.locator("#network")).toHaveText(i?"अफलाइन":"Offline")
       await expect(page.locator("#hostLabel")).toContainText("GH-001")
       await expect(page.locator("#familySearch")).toBeInViewport()
+      if (!i) {
+        await page.reload()
+        await page.locator("#pass").fill(pass)
+        await page.locator("#open").click()
+        await page.locator("#practiceOpen").click()
+        const practice = page.getByRole("dialog")
+        await expect(practice).toContainText("Unlocked offline.")
+        await practice.getByLabel("Number of teams").selectOption("4")
+        await expect(practice.locator("summary")).toHaveCount(4)
+        await expect(practice.locator("details p")).toHaveCount(109)
+        await practice.getByLabel("Cash collected").fill("१२५०")
+        await practice.getByLabel("Cash to hand over").fill("1250")
+        await practice.getByText("Check practice").click()
+        await expect(practice.getByRole("status")).toContainText("Deduct")
+        await practice.getByLabel("Cash to hand over").fill("1050")
+        await practice.getByText("Check practice").click()
+        await expect(practice.getByRole("status")).toContainText("Choose a listed verifier")
+        await practice.getByLabel("Present verifier").selectOption({index:2})
+        await practice.getByText("Check practice").click()
+        await expect(practice.getByRole("status")).toContainText("Practice correct")
+        await practice.getByText("Exit practice").click()
+        await expect(page.locator("#entries li")).toHaveCount(0)
+        await expect(page.locator("#queueState")).toHaveText("Nothing queued")
+        expect(attempts).toHaveLength(0)
+      }
       await page.locator("#toReceipts").click()
       await expect(page.locator("#lookup")).toBeVisible()
       await page.locator("#toCash").click()
