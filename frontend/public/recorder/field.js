@@ -1,0 +1,148 @@
+import { paise, reference, receipt, itemText } from "./exports.js"
+import { reconcile } from "./readiness.js"
+
+const areas = ["ghormu", "bramrang", "arukharka", "other", "unknown"]
+const digits = text => text.trim().toLowerCase().replace(/[०-९]/g, d => String(d.charCodeAt(0)-2406))
+
+export function fieldReport(ceremony, received, entries) {
+  const { waiting, missing } = reconcile(ceremony, received, entries)
+  const synced = new Map(received.map(row => [row.family, row]))
+  const local = entries.flatMap(row => {
+    if (row.state === "synced" && synced.has(row.family)) return [synced.get(row.family)]
+    if (waiting.includes(row)) return [row]
+    return []
+  })
+  const sum = rows => rows.reduce((total, row) => total + paise(row.amount), 0n)
+  const groups = new Map()
+  const outstanding = new Set(missing)
+  for (const id of ceremony?.readiness?.expected ?? []) {
+    const area = ceremony.readiness.areas?.[id]
+    const key = areas.includes(area) ? area : "unknown"
+    if (!groups.has(key)) groups.set(key, { total: 0, remaining: [] })
+    const group = groups.get(key)
+    group.total++
+    if (outstanding.has(id)) group.remaining.push(id)
+  }
+  return { groups, missing, phone: sum(local), register: sum(received) + sum(waiting),
+    recent: local.reverse(), slips: [...received, ...waiting] }
+}
+
+export function cashDifference(input, expected) {
+  const value = digits(input)
+  if (!/^\d{1,16}(?:\.\d{1,2})?$/.test(value)) return null
+  return paise(value) - expected
+}
+
+function money(amount) {
+  const value = amount < 0n ? -amount : amount
+  return "NPR " + (value / 100n) + "." + String(value % 100n).padStart(2, "0")
+}
+
+export function fieldDesk(root, ceremony, pack, t, pick) {
+  const opened = new Set(Array.from(root.querySelectorAll("details[open]"), el => el.id))
+  const counted = root.querySelector("#counted")?.value ?? ""
+  const scope = root.querySelector("#cashScope")?.value ?? "phone"
+  const query = root.querySelector("#lookup")?.value ?? ""
+  root.replaceChildren()
+  if (!ceremony) return
+  function add(parent, tag, text = "") {
+    const el = document.createElement(tag)
+    el.textContent = text
+    parent.append(el)
+    return el
+  }
+  function panel(id, title) {
+    const box = add(root, "details")
+    box.id = id
+    box.open = opened.has(id)
+    add(box, "summary", title)
+    return box
+  }
+  const homes = new Map(pack.families.map(f => [f.id, f]))
+  const report = fieldReport(ceremony, pack.received, pack.entries)
+  if (report.missing) {
+    const locations = panel("areas", t("बाँकी घर", "Households remaining") + " · " + report.missing.length)
+    const labels = [t("घोर्मु","Ghormu"), t("ब्रमराङ","Bramrang"), t("आरुखर्क","Arukharka"), t("अन्य","Others"), t("ठेगाना खुलेन","Unknown residence")]
+    areas.forEach((key, i) => {
+      const group = report.groups.get(key)
+      if (!group) return
+      const { total, remaining } = group
+      const details = add(locations, "details")
+      details.id = "area-" + key
+      details.open = opened.has(details.id)
+      add(details, "summary", labels[i] + " · " + (total - remaining.length) + " / " + total + t(" दर्ता", " recorded"))
+      for (const id of remaining) {
+        const home = homes.get(id)
+        const title = home ? home.code + " · " + home.representative : "#" + id
+        if (home && pick && !pack.entries.some(row => row.family === id)) {
+          add(details, "button", title).onclick = () => pick(id)
+        } else add(details, "p", title)
+      }
+    })
+  }
+  const pending = [...pack.entries, ...(pack.corrections ?? [])].filter(row => row.state !== "synced")
+  if (pending.length) {
+    const note = add(root, "div")
+    note.className = "waiting"
+    const conflicts = pending.filter(row => row.state === "review").length
+    add(note, "p", t("सिङ्क बाँकी", "Waiting to sync") + " · " + (pending.length - conflicts) +
+      " · " + t("जाँच बाँकी", "Review needed") + " · " + conflicts)
+    const link = add(note, "a", t("फोनका विवरण हेर्नुहोस्", "Review this phone’s entries"))
+    link.href = pack.corrections?.length && !document.getElementById("corrections").hidden ? "#corrections" : "#entries"
+    add(note, "p", t("फोनको प्रति राख्नुहोस्। इन्टरनेट आएपछि सिङ्क गरी दुवै विवरण जाँच्नुहोस्।",
+      "Keep this device copy. Reconnect and sync, then compare conflicting records before discarding anything."))
+  }
+  const receipts = panel("recent", t("पछिल्ला घर र रसिद खोजी", "Recent households and receipt lookup"))
+  const search = add(add(receipts, "label", t("नाम, घर कोड वा रसिद नम्बर", "Name, household code or receipt number")), "input")
+  search.id = "lookup"
+  search.type = "search"
+  search.autocomplete = "off"
+  search.value = query
+  const results = add(receipts, "div")
+  function draw() {
+    results.replaceChildren()
+    const q = digits(search.value)
+    const rows = q ? report.slips : report.recent.slice(0, 5)
+    for (const row of rows) {
+      const f = homes.get(row.family)
+      const ref = row.state === "pending" ? row.id : reference(pack.community, ceremony, row)
+      if (q && ![ref, row.contributor, f?.code, f?.legacy_code, f?.representative, ...(f?.aliases ?? []), ...(f?.members ?? [])]
+        .some(value => value && digits(value).includes(q))) continue
+      const text = [f?.code, row.contributor, "NPR " + row.amount, itemText(row.items),
+        row.state === "pending" ? t("अस्थायी","Provisional") : ref].filter(Boolean).join(" · ")
+      add(results, "button", text).onclick = () => receipt(t, pack.community, ceremony, row, pack.families)
+    }
+    if (!results.childElementCount) add(results, "p", q ? t("रसिद भेटिएन।","No matching slips.") :
+      t("यो फोनमा विवरण छैन। सबै रसिद खोज्न माथि लेख्नुहोस्।","No entries on this phone. Search above for all receipts."))
+  }
+  search.oninput = draw
+  draw()
+
+  const cash = panel("cashCheck", t("नगद मिलान", "End-of-day cash check"))
+  const select = add(add(cash, "label", t("नगदको स्रोत","Cash to compare")), "select")
+  select.id = "cashScope"
+  select.add(new Option(t("यो फोन","This phone"), "phone"))
+  select.add(new Option(t("सम्पूर्ण समारोह","Whole ceremony"), "register"))
+  select.value = scope
+  add(cash, "p", t("समारोह सुरु भएदेखिको नगद हो। जिन्सी र विवादित स्थानीय रकम जोडिँदैन। सबै फोन सिङ्क गरेपछि फेरि जाँच्नुहोस्।",
+    "Cumulative cash since the ceremony began. Excludes goods and disputed local entries. Check again after syncing all phones."))
+  const target = add(cash, "strong")
+  const input = add(add(cash, "label", t("गनेको नगद रु","Cash counted (NPR)")), "input")
+  input.id = "counted"
+  input.inputMode = "decimal"
+  input.autocomplete = "off"
+  input.value = counted
+  const result = add(cash, "p")
+  result.setAttribute("aria-live", "polite")
+  function check() {
+    const amount = report[select.value]
+    target.textContent = t("अपेक्षित नगद","Expected cash") + " · " + money(amount)
+    const diff = cashDifference(input.value, amount)
+    result.textContent = !input.value ? "" : diff === null ? t("रकम जाँच्नुहोस्।","Check the amount.") :
+      diff === 0n ? t("नगद मिल्यो।","Cash matches.") :
+      (diff < 0n ? t("कम","Short") : t("बढी","Over")) + " · " + money(diff)
+  }
+  select.onchange = () => { input.value = ""; check() }
+  input.oninput = check
+  check()
+}

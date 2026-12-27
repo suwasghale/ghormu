@@ -576,6 +576,15 @@ Use **Compare two households** to check any two codes or select **Compare with**
 
 When assigning a new permanent code, check the names shown before confirming. The server rechecks exact representative names within the branch during sync. If another phone registered a namesake, review the refreshed record and discard the pending request. Submit a new registration only if these are separate households. The spreadsheet importer retains its stricter exact-match checks. Register confirmed namesakes individually.
 
+### Collecting contributions on a phone
+
+Download the ceremony online before travelling. Reopen the recorder and unlock it offline to confirm that this phone has the right register.
+
+- **Households remaining** groups the official invitation list by residence at last sync. Tap a remaining household and use its representative's name only if that person handed over the contribution. Record actual cash or goods. A manual ceremony without an invitation list has no expected count.
+- **Recent households and receipt lookup** shows the last five uncontested entries on this phone. Search all available receipts by name, code or reference. A provisional slip is valid only as a local record until upload succeeds.
+- **End-of-day cash check** compares counted cash with this phone's entries or the whole register since the ceremony began. It includes pending cash once, excludes disputed local duplicates and uses confirmed corrections. Counted cash stays on screen only. This check does not close the ceremony or change the ledger.
+- Keep the encrypted register until uploads and corrections are resolved. After reconnecting, sync every phone, review the server and local details for each conflict, then refresh the register used for the final count. An offline phone cannot see other phones' new entries. Finish all phones before handover.
+
 ### Preparing for a first ceremony
 
 Owners and secretaries can open **Family register → Launch checklist and practice ceremony**. Enable the offline tree while connected, then unlock it in airplane mode to rehearse. The checklist reads the last synced tree. Sync any outstanding household edits before relying on the counts.

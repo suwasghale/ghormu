@@ -5498,6 +5498,10 @@ components:
           items:
             type: integer
           nullable: true
+        areas:
+          type: object
+          additionalProperties:
+            type: string
         invitations:
           type: object
           additionalProperties:
@@ -5512,6 +5516,7 @@ components:
           type: integer
       required:
       - absent
+      - areas
       - attending
       - expected
       - invitations

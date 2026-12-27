@@ -5,7 +5,7 @@ import path from "node:path"
 import type { AddressInfo } from "node:net"
 
 function isAsset(url: string) {
-  return /^\/recorder\/(tree\.html|tree\.js|launch\.js|verification\.js|onboarding\.js|dashboard\.js|dashboard\.css|contacts\.js|sagun\.js|attendance\.js|bs-months\.js|welfare\.html|welfare\.js|treasury\.html|treasury\.js|meetings\.html|meetings\.js|issues\.js|issues\.html|family\.html|family\.js|family\.webmanifest|device\.js|index\.html|worker\.js|recorder\.js|readiness\.js|history\.js|annual\.js|exchange\.js|corrections\.js|exports\.js|workbook\.js|manifest\.webmanifest)$/.test(url) ||
+  return /^\/recorder\/(tree\.html|tree\.js|launch\.js|verification\.js|onboarding\.js|dashboard\.js|dashboard\.css|contacts\.js|sagun\.js|attendance\.js|bs-months\.js|welfare\.html|welfare\.js|treasury\.html|treasury\.js|meetings\.html|meetings\.js|issues\.js|issues\.html|family\.html|family\.js|family\.webmanifest|device\.js|index\.html|worker\.js|recorder\.js|field\.js|readiness\.js|history\.js|annual\.js|exchange\.js|corrections\.js|exports\.js|workbook\.js|manifest\.webmanifest)$/.test(url) ||
     /^\/icons\/web-app-manifest-(192x192|512x512)\.png$/.test(url)
 }
 
@@ -47,7 +47,7 @@ for (const collector of [true,false]) test(collector ? "collector keeps offline 
     }
     if (url === "/api/proxy/auth/me") return json({ data: { id: owner } })
     if (url.endsWith("/families")) return json([1, 2].map(id => ({ id, code: "GH00" + id, members: id===1 ? ["Spouse"] : [], representative: "Family " + id })))
-    if (url === eventPath) return json([{ id: 1, collection_only: collector, readiness: { expected: [1, 2], invitations: { sent: 2 }, present: 1, absent: 0, attending: 1, requests: 0 }, date: "2026-12-04", recipient: "Host", gift_cost: null }])
+    if (url === eventPath) return json([{ id: 1, collection_only: collector, readiness: { expected: [1, 2], areas: {1:"ghormu",2:"bramrang"}, invitations: { sent: 2 }, present: 1, absent: 0, attending: 1, requests: 0 }, date: "2026-12-04", recipient: "Host", gift_cost: null }])
     if (url.endsWith("/corrections")) {
       corrected.push(url)
       const chunks = []
@@ -96,6 +96,13 @@ for (const collector of [true,false]) test(collector ? "collector keeps offline 
       await expect(page.locator("li").filter({ hasText: name })).toContainText("Saved on device")
     }
     if (collector) {
+      await page.setViewportSize({width:375,height:740})
+      await page.locator("#areas > summary").click()
+      await page.locator("#area-ghormu summary").click()
+      await page.locator("#area-ghormu button").click()
+      await expect(page.locator("#family")).toHaveValue("1")
+      await page.locator("#useName").click()
+      await expect(page.locator("#name")).toHaveValue("Family 1")
       await record("1", "Offline collector")
       await page.reload()
       await page.getByLabel("Device register passphrase").fill("a private offline passphrase")
@@ -103,6 +110,17 @@ for (const collector of [true,false]) test(collector ? "collector keeps offline 
       await expect(page.locator("li").filter({hasText:"Offline collector"})).toContainText("Saved on device")
       await expect(page.locator("#readiness")).toContainText("1 / 2 invited households recorded")
       await expect(page.locator("#readiness")).toContainText("Pending upload (1) · NPR 1,200.50")
+      await expect(page.locator("#areas")).toContainText("Households remaining · 1")
+      await expect(page.locator("#areas")).toContainText("Ghormu · 1 / 1")
+      await page.locator("#recent summary").click()
+      await page.locator("#lookup").fill("GH००१")
+      await page.locator("#recent button").click()
+      await expect(page.locator("#gh-receipt")).toContainText("Provisional slip")
+      await page.keyboard.press("Escape")
+      await page.locator("#cashCheck summary").click()
+      await page.locator("#counted").fill("१२००")
+      await expect(page.locator("#cashCheck")).toContainText("Short · NPR 0.50")
+      expect(await page.evaluate(()=>document.body.scrollWidth<=innerWidth)).toBe(true)
       await expect(page.locator("#corrections")).toBeHidden()
       await expect(page.locator("#downloadHistory")).toBeHidden()
       await expect(page.locator("#remove")).toBeDisabled()
@@ -156,6 +174,11 @@ for (const collector of [true,false]) test(collector ? "collector keeps offline 
     const conflict = page.locator("li").filter({ hasText: "Second contributor" })
     await expect(conflict).toContainText("Needs review")
     await expect(conflict).toContainText("Another person")
+    await expect(page.locator("#cashCheck")).toContainText("Expected cash · NPR 1300.00")
+    await page.locator("#cashCheck summary").click()
+    await page.locator("#cashScope").selectOption("register")
+    await expect(page.locator("#cashCheck")).toContainText("Expected cash · NPR 2450.00")
+    await expect(page.locator("#fieldDesk")).toContainText("Review needed · 2")
     expect(received).toHaveLength(2)
     expect(corrected).toEqual([ledger + "/2/corrections"])
     expect(received[1]).toMatchObject({items:[{name:"Rice",quantity:"3.250",unit:"kg"},{name:"Milk",quantity:"2.500",unit:"L"}]})
@@ -363,7 +386,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v33")
+      const cache = await caches.open("ceremony-recorder-shell-v34")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")

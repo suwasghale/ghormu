@@ -8,6 +8,7 @@ from .models import CeremonyInvitation, CeremonyRecord, FamilyProposal, SagunNot
 
 class CeremonyReadiness(serializers.Serializer):
     expected = serializers.ListField(child=serializers.IntegerField(), allow_null=True)
+    areas = serializers.DictField(child=serializers.CharField())
     invitations = serializers.DictField(child=serializers.IntegerField())
     present = serializers.IntegerField()
     absent = serializers.IntegerField()
@@ -30,9 +31,15 @@ def readiness_by_event(community, assigned_event=None):
     invites = CeremonyInvitation.objects.filter(
         notice__in=notices, family__community=community
     ).exclude(family_id=F("notice__host_id"))
-    for event, family, state in invites.values_list(
-        "notice__ceremony_id", "family_id", "state"
+    areas = defaultdict(dict)
+    for event, family, state, area in invites.values_list(
+        "notice__ceremony_id",
+        "family_id",
+        "state",
+        "family__notification_contact__residence",
     ):
+        if area in ("ghormu", "bramrang", "arukharka", "other"):
+            areas[event][str(family)] = area
         roster.setdefault(event, {})[family] = state
     visits = defaultdict(Counter)
     records = CeremonyRecord.objects.filter(
@@ -48,6 +55,7 @@ def readiness_by_event(community, assigned_event=None):
     def snapshot(event):
         invited = roster.get(event)
         return {
+            "areas": areas[event],
             "expected": sorted(invited) if invited is not None else None,
             "invitations": dict(Counter((invited or {}).values())),
             "present": visits[event]["visit", "present"],

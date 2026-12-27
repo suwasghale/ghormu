@@ -11,6 +11,7 @@ from apps.communities.models import (
     CommunityAssignment,
     Contribution,
     Family,
+    HouseholdContact,
     SagunNotice,
 )
 
@@ -179,6 +180,17 @@ def test_readiness_uses_official_roster_without_host_or_other_ceremonies(
         updated_by=user,
     )
     for family in (event.host, giver):
+        HouseholdContact.objects.create(
+            family=family,
+            residence="other",
+            place="Private village",
+            phone="1234567890",
+            channel="manual",
+            notice_language="ne",
+            revision=1,
+            submission_id=uuid4(),
+            updated_by=user,
+        )
         invitation = CeremonyInvitation.objects.create(
             notice=notice, family=family, due_at=timezone.now(), wave=1, state="done"
         )
@@ -198,6 +210,7 @@ def test_readiness_uses_official_roster_without_host_or_other_ceremonies(
     assert events[other.pk]["expected"] is None
     assert events[event.pk] == {
         "expected": [giver.pk],
+        "areas": {str(giver.pk): "other"},
         "invitations": {"done": 1},
         "attending": 1,
         "present": 1,

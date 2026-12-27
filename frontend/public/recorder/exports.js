@@ -25,7 +25,7 @@ export function paise(value) {
 
 // One contribution per household per ceremony. The same reference works
 // for old encrypted history snapshots without a contribution primary key.
-function reference(group, ceremony, row) {
+export function reference(group, ceremony, row) {
   return group + "-" + ceremony.id + "-" + row.family
 }
 

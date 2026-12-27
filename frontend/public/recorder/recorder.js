@@ -1,3 +1,4 @@
+import { fieldDesk } from "./field.js"
 import { renderReadiness } from "./readiness.js"
 import { earlierExchanges, referenceLines } from "./exchange.js"
 import { derive, session } from "./device.js"
@@ -179,6 +180,11 @@ function render() {
   const available = pack.families.filter(f => f.id!==ceremony?.host && !used.has(f.id))
   const search = byId("familySearch")
   function reference(){
+    const home=available.find(f=>f.id===Number(select.value))
+    const use=byId("useName")
+    use.hidden=!home?.representative
+    use.textContent=home ? t("प्रतिनिधिको नाम राख्नुहोस्","Use representative") + " · " + home.representative : ""
+    use.onclick=()=>{if(home){byId("name").value=home.representative;byId("amount").focus()}}
     const aside=byId("previous")
     aside.replaceChildren()
     const family=Number(select.value)
@@ -218,6 +224,17 @@ function render() {
   search.oninput = filterFamilies
   filterFamilies()
   byId("record").hidden = finished || pack.closed || available.length === 0
+  fieldDesk(byId("fieldDesk"), ceremony, pack, t, byId("record").hidden ? null : id => {
+    if ((select.value && Number(select.value)!==id || !select.value) && (byId("name").value || byId("amount").value || byId("goods").children.length)) {
+      byId("family").focus()
+      return status(t("पहिले खुला विवरण जाँच्नुहोस्।","Check the current entry before switching households."))
+    }
+    search.value=""
+    filterFamilies()
+    select.value=String(id)
+    reference()
+    select.focus()
+  })
   const list = byId("entries")
   list.replaceChildren()
   for (const row of pack.entries) {
@@ -235,7 +252,8 @@ function render() {
     }
     if (row.state === "review") {
       const reason = document.createElement("p")
-      reason.textContent = row.server ? t("सर्भरमा", "Server record") + " · " + row.server.contributor + " · NPR " + row.server.amount+" "+itemText(row.server.items) :
+      const current = pack.received.find(r => r.family === row.family)
+      reason.textContent = current ? t("सर्भरमा", "Server record") + " · " + current.contributor + " · NPR " + current.amount+" "+itemText(current.items) :
         t("प्रविष्टि अस्वीकृत भयो। पोर्टलको दर्तासँग जाँच गर्नुहोस्।", "Entry rejected. Check the ceremony register in the portal.")
       const button = document.createElement("button")
       button.textContent = t("जाँचपछि स्थानीय प्रविष्टि हटाउनुहोस्", "Discard reviewed local entry")
@@ -376,7 +394,7 @@ byId("record").onsubmit = event => {
   run(async () => {
     if (pack.closed || pack.finishing || pack.device?.finished_at) return
     const family = Number(byId("family").value), contributor = byId("name").value.trim()
-    if (!contributor || !pack.families.some(f => f.id === family) || pack.entries.some(e => e.family === family) || pack.received.some(e => e.family === family)) {
+    if (!contributor || family === pack.ceremony?.host || !pack.families.some(f => f.id === family) || pack.entries.some(e => e.family === family) || pack.received.some(e => e.family === family)) {
       throw Error(t("परिवार र नाम जाँच गर्नुहोस्।", "Check the family and contributor name."))
     }
     const items=readItems(byId("goods"))
