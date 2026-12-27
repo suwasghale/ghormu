@@ -16,6 +16,28 @@ export function splitRoster(ceremony, families, count) {
       .map(id => ({home: homes.get(id), area: area(id)})))
 }
 
+async function checkFiles(node, t) {
+  const channel = new MessageChannel()
+  let timeout
+  try {
+    const registration = await navigator.serviceWorker.getRegistration(location.href)
+    if (!registration?.active) throw Error()
+    const ready = await new Promise(resolve => {
+      timeout = setTimeout(() => resolve(false), 3000)
+      channel.port1.onmessage = event => resolve(event.data === true)
+      registration.active.postMessage("check-offline-files", [channel.port2])
+    })
+    if (!ready) throw Error()
+    node.textContent = t("अफलाइन फाइलहरू उपलब्ध छन्।","Offline files available.")
+  } catch {
+    node.textContent = t("अफलाइन फाइल जाँच भएन। अनलाइन हुँदा फेरि खोल्नुहोस्। फोनको डाटा नमेट्नुहोस्।",
+      "Offline files unconfirmed. Reopen online and test again before collecting. Keep browser data intact.")
+  } finally {
+    clearTimeout(timeout)
+    channel.port1.close()
+  }
+}
+
 // Deliberately receives no storage, sync or contribution handlers.
 export function rehearse(dialog, ceremony, families, device, offlineUnlock, t) {
   dialog.replaceChildren()
@@ -39,6 +61,7 @@ export function rehearse(dialog, ceremony, families, device, offlineUnlock, t) {
   add(dialog,"strong",[ceremony.recipient, host?.code, host?.representative].filter(Boolean).join(" · "))
   add(dialog,"p",device ? "#" + device.id + " · " + device.label :
     t("पहिले अनलाइन सिङ्क गरी फोन दर्ता गर्नुहोस्।","Sync online to register this phone first."))
+  void checkFiles(add(dialog,"p",t("फाइल जाँच हुँदैछ…","Checking offline files…")), t)
   add(dialog,"p",offlineUnlock ? t("अफलाइन खोल्न सफल।","Unlocked offline.") :
     t("पहिले काम सुरक्षित गर्नुहोस्। इन्टरनेट बन्द गरी फेरि खोलेर पासवर्ड हाल्नुहोस्।","Save your work, disconnect, reopen and unlock to test offline access."))
   const n = ceremony.readiness?.expected?.length

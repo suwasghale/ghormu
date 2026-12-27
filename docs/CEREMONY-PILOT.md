@@ -26,6 +26,24 @@ Use this guide for the Ghale register first. Check the community name and host c
 3. Turn on airplane mode, close and reopen the recorder, and unlock. Compare the community, date and host to the paper sheet. Confirm that household search works. Reconnect and sync. If this fails, resolve it before taking contributions.
 4. Do not clear browser data, uninstall the app or remove the register while entries are pending. A server backup cannot recover entries that never left a phone.
 
+## Verify the release on two physical phones
+
+**फोन जाँच** — दुवै फोनमा इन्टरनेट बन्द गरी दर्ता फेरि खोल्नुहोस्। अभ्यासमा अफलाइन फाइल र सही घरको सूची जाँच्नुहोस्। गलत समारोह देखिएमा रकम नलेख्नुहोस्। सिङ्क हुन बाँकी छ भने ब्राउजरको डाटा नमेट्नुहोस्।
+
+Use an isolated rehearsal ceremony with fictional households for any test that saves entries. The main register creates real receipts even when offline. On live phones use only **Practice and team lists** for examples.
+
+| Check | Phone A | Phone B |
+| --- | --- | --- |
+| Record browser, OS version, date and phone label without passwords | Pending | Pending |
+| Open online after deployment, then close, switch to airplane mode and reopen from the usual icon | Pending | Pending |
+| Unlock and confirm the host, date, phone number and assigned households | Pending | Pending |
+| Practice shows **Unlocked offline** and **Offline files available** | Pending | Pending |
+| Save work, switch apps for five minutes, return and confirm a passphrase is required | Pending | Pending |
+| In rehearsal only, save one fictional contribution offline, close, reopen and verify it survives | Pending | Pending |
+| Reconnect separately, sync, and check each receipt appears exactly once in the owner's refreshed ledger | Pending | Pending |
+
+If any check fails, use numbered paper slips until resolved. The file check confirms cached paths on this device at that moment. It cannot guarantee future storage or replace an offline restart. If the phone reports a different register, follow **Open saved register**, check the previous host and sync outstanding work before switching. Never clear storage to change ceremonies.
+
 ## Rehearse before accepting contributions
 
 1. While online, refresh every phone against the same ceremony and compare the host, invitation list and verifier priorities. For 110 participating households including the host, expect 109 invitations. Use the actual invitation count if eligibility differs.

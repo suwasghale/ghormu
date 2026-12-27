@@ -11,6 +11,7 @@ import { paise, exportLedger, itemText, printRegister, receipt } from "./exports
 import { archive, displayHistory } from "./history.js"
 
 let offlineUnlock = false
+let lockPending = false
 const params = new URLSearchParams(location.search)
 const english = params.get("lang") === "en"
 const t = (ne, en) => english ? en : ne
@@ -405,7 +406,7 @@ function render() {
 }
 
 async function run(operation) {
-  if (busy) return
+  if (busy || lockPending) return
   busy = true
   byId("desk").setAttribute("aria-busy","true")
   for (const button of document.querySelectorAll("button")) button.disabled = true
@@ -415,6 +416,7 @@ async function run(operation) {
       t("सर्भरसँग सम्पर्क भएन। फोनमा सुरक्षित प्रविष्टि पछि सिङ्क हुन्छ।", "Server unreachable. Saved entries stay on this device for retry.") : error.message)
   } finally {
     busy = false
+    if (lockPending) location.reload()
     byId("desk").removeAttribute("aria-busy")
     label("sync","अहिले सिङ्क गर्नुहोस्","Sync now")
     for (const button of document.querySelectorAll("button")) button.disabled = false
@@ -474,6 +476,7 @@ byId("unlock").onsubmit = event => {
   event.preventDefault()
   run(async () => {
     const existing = localStorage.getItem(storageKey)
+    byId("savedRegister").hidden = true
     snapshot = undefined
     const envelope = existing && JSON.parse(existing)
     salt = envelope ? bytes(envelope.salt) : crypto.getRandomValues(new Uint8Array(16))
@@ -481,7 +484,27 @@ byId("unlock").onsubmit = event => {
     if (envelope) {
       try {
         const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes(envelope.iv) }, key, bytes(envelope.data))
-        pack = JSON.parse(new TextDecoder().decode(plain))
+        const saved = JSON.parse(new TextDecoder().decode(plain))
+        if ((saved.eventId && params.has("event") && params.get("event") !== saved.eventId) ||
+            (params.has("community") && requested !== saved.community)) {
+          const target = new URL(location.href)
+          target.searchParams.set("community", saved.community)
+          target.searchParams.delete("event")
+          target.searchParams.delete("history")
+          target.hash = ""
+          if (saved.eventId) target.searchParams.set("event", saved.eventId)
+          else target.searchParams.set("history", "1")
+          const link = byId("savedRegister")
+          link.href = target.href
+          link.textContent = [t("सुरक्षित दर्ता खोल्नुहोस्","Open saved register"),saved.community,saved.title].filter(Boolean).join(" · ")
+          link.hidden = false
+          byId("pass").value = ""
+          key = undefined
+          status(t("छानिएको दर्ता फरक छ। पहिले सुरक्षित दर्ता खोलेर सिङ्क गर्नुहोस्।",
+            "Different register selected. Open and sync the saved register first."))
+          return
+        }
+        pack = saved
         offlineUnlock = !navigator.onLine
       } catch { throw Error(t("पासफ्रेज मिलेन वा प्रतिलिपि खोल्न सकिएन।", "Incorrect passphrase or unreadable device copy.")) }
       if (pack.history) {
@@ -519,10 +542,6 @@ byId("unlock").onsubmit = event => {
     if (!pack.eventId) status(t("इतिहास अनलक भयो।", "History unlocked."))
     if (pack.history && !snapshot) status(t("इतिहास फेरि डाउनलोड गर्नुहोस्।", "Download the history again."))
     if (navigator.onLine && existing) await sync()
-    if ((pack.eventId && params.has("event") && params.get("event") !== pack.eventId) ||
-        (params.has("community") && params.get("community") !== pack.community)) {
-      status(t("यस फोनमा अर्को समारोह छ। नयाँ समारोह डाउनलोड गर्न पहिले यसलाई सिङ्क गरी हटाउनुहोस्।", "This device holds a different ceremony. Sync and remove this register before downloading the selected ceremony."))
-    }
   })
 }
 
@@ -634,8 +653,15 @@ setInterval(retry, 30000)
 let hiddenSince = 0
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) hiddenSince = Date.now()
-  else if ((pack || snapshot) && hiddenSince && Date.now() - hiddenSince >= 300000 && !busy) location.reload()
-  else retry()
+  else if (hiddenSince && Date.now() - hiddenSince >= 300000 && (pack || snapshot || busy || !byId("savedRegister").hidden)) {
+    // Hide immediately, but let an in-flight encrypted write settle before reload.
+    lockPending = true
+    document.documentElement.hidden = true
+    if (!busy) location.reload()
+  } else {
+    hiddenSince = 0
+    retry()
+  }
 })
 window.addEventListener("pageshow", event => { if (event.persisted) location.reload() })
 

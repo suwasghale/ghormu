@@ -25,6 +25,8 @@ for (const collector of [true,false]) test(collector ? "collector keeps offline 
   const corrected: string[] = []
   let finishedAt: string | null = null
   let interrupt = true
+  let pauseIdentity = false
+  let resumeIdentity: (() => void) | undefined
   const server = createServer(async (req, res) => {
     const url = new URL(req.url!, "http://localhost").pathname
     if (isAsset(url)) {
@@ -44,6 +46,9 @@ for (const collector of [true,false]) test(collector ? "collector keeps offline 
         return res.writeHead(503).end()
       }
       return json({id:1,label:"Desk",finished_at:finishedAt})
+    }
+    if (url === "/api/proxy/auth/me" && pauseIdentity) {
+      await new Promise<void>(resolve => { resumeIdentity = resolve })
     }
     if (url === "/api/proxy/auth/me") return json({ data: { id: owner } })
     if (url.endsWith("/families")) return json([1, 2].map(id => ({ id, code: "GH00" + id, members: id===1 ? ["Spouse"] : [], representative: "Family " + id })))
@@ -111,7 +116,17 @@ for (const collector of [true,false]) test(collector ? "collector keeps offline 
       await page.locator("[data-note='other']").fill("0.50")
       await page.getByText("Save worksheet on phone").click()
       await expect(page.getByRole("status")).toContainText("Worksheet saved")
-      await page.reload()
+      for (const query of ["community=ghale&event=2","community=tamang&event=1"]) {
+        await page.goto(origin + "/recorder/index.html?lang=en&" + query)
+        await page.locator("#pass").fill("a private offline passphrase")
+        await page.locator("#open").click()
+        await expect(page.locator("#status")).toContainText("Different register selected")
+        await expect(page.locator("#desk")).toBeHidden()
+        await expect(page.locator("#pass")).toHaveValue("")
+        await expect(page.locator("#savedRegister")).toContainText("ghale")
+      }
+      await page.locator("#savedRegister").click()
+      await expect(page).toHaveURL(/community=ghale&event=1/)
       await page.getByLabel("Device register passphrase").fill("a private offline passphrase")
       await page.getByRole("button", { name: "Unlock register" }).click()
       await expect(page.locator("li").filter({hasText:"Offline collector"})).toContainText("Saved on device")
@@ -133,8 +148,29 @@ for (const collector of [true,false]) test(collector ? "collector keeps offline 
       await expect(page.locator("#downloadHistory")).toBeHidden()
       await expect(page.locator("#remove")).toBeDisabled()
       interrupt = false
+      pauseIdentity = true
       await context.setOffline(false)
+      await expect.poll(() => !!resumeIdentity).toBe(true)
+      await page.evaluate(() => {
+        let hidden = true
+        Object.defineProperty(document, "hidden", {get: () => hidden})
+        document.dispatchEvent(new Event("visibilitychange"))
+        const now = Date.now()
+        Date.now = () => now + 301000
+        hidden = false
+        document.dispatchEvent(new Event("visibilitychange"))
+      })
+      try {
+        await expect(page.locator("#desk")).toBeHidden()
+      } finally {
+        pauseIdentity = false
+        resumeIdentity?.()
+      }
+      await expect(page.locator("#pass")).toBeVisible()
+      await page.locator("#pass").fill("a private offline passphrase")
+      await page.locator("#open").click()
       await expect(page.locator("#entries")).toContainText("Synced")
+      expect(received).toHaveLength(1)
       page.once("dialog",dialog=>dialog.accept())
       await page.locator("#finish").click()
       await expect(page.locator("#phoneStatus")).toContainText("Finish unconfirmed")
@@ -413,7 +449,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v40")
+      const cache = await caches.open("ceremony-recorder-shell-v41")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")
@@ -1808,6 +1844,7 @@ test("110-household pilot survives a simulated 72-hour outage and two phones rec
         await page.locator("#practiceOpen").click()
         const practice = page.getByRole("dialog")
         await expect(practice).toContainText("Unlocked offline.")
+        await expect(practice).toContainText("Offline files available.")
         await practice.getByLabel("Number of teams").selectOption("4")
         await expect(practice.locator("summary")).toHaveCount(4)
         await expect(practice.locator("details p")).toHaveCount(109)
@@ -1824,6 +1861,21 @@ test("110-household pilot survives a simulated 72-hour outage and two phones rec
         await practice.getByText("Exit practice").click()
         await expect(page.locator("#entries li")).toHaveCount(0)
         await expect(page.locator("#queueState")).toHaveText("Nothing queued")
+        // Simulate one evicted public asset, then restore it for the offline restart.
+        await page.evaluate(async () => {
+          const cache = await caches.open("ceremony-recorder-shell-v41")
+          const file = "/recorder/household-search.js"
+          await cache.put("/test-spare", (await cache.match(file))!)
+          await cache.delete(file)
+        })
+        await page.locator("#practiceOpen").click()
+        await expect(practice).toContainText("Offline files unconfirmed")
+        await practice.getByText("Exit practice").click()
+        await page.evaluate(async () => {
+          const cache = await caches.open("ceremony-recorder-shell-v41")
+          await cache.put("/recorder/household-search.js", (await cache.match("/test-spare"))!)
+          await cache.delete("/test-spare")
+        })
         expect(attempts).toHaveLength(0)
       }
       await page.locator("#toReceipts").click()
