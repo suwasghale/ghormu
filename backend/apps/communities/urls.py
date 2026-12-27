@@ -17,11 +17,16 @@ from . import (
     recovery,
     roles,
     sagun,
+    settlements,
     treasury,
     welfare,
 )
 
 urlpatterns = [
+    path(
+        "<slug:slug>/ceremonies/<int:event>/cash-counts/",
+        settlements.CashSettlement.as_view(),
+    ),
     path("<slug:slug>/tree/merges/", merges.HouseholdMerges.as_view()),
     path("<slug:slug>/ceremonies/<int:event>/devices/", devices.Recorders.as_view()),
     path("<slug:slug>/roles/", roles.Assignments.as_view()),

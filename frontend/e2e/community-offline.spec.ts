@@ -5,7 +5,7 @@ import path from "node:path"
 import type { AddressInfo } from "node:net"
 
 function isAsset(url: string) {
-  return /^\/recorder\/(tree\.html|tree\.js|launch\.js|verification\.js|onboarding\.js|dashboard\.js|dashboard\.css|contacts\.js|sagun\.js|attendance\.js|bs-months\.js|welfare\.html|welfare\.js|treasury\.html|treasury\.js|meetings\.html|meetings\.js|issues\.js|issues\.html|family\.html|family\.js|family\.webmanifest|device\.js|index\.html|worker\.js|recorder\.js|field\.js|readiness\.js|history\.js|annual\.js|exchange\.js|corrections\.js|exports\.js|workbook\.js|manifest\.webmanifest)$/.test(url) ||
+  return /^\/recorder\/(tree\.html|tree\.js|launch\.js|verification\.js|onboarding\.js|dashboard\.js|dashboard\.css|contacts\.js|sagun\.js|attendance\.js|bs-months\.js|welfare\.html|welfare\.js|treasury\.html|treasury\.js|meetings\.html|meetings\.js|issues\.js|issues\.html|family\.html|family\.js|family\.webmanifest|device\.js|index\.html|worker\.js|recorder\.js|cash\.js|field\.js|readiness\.js|history\.js|annual\.js|exchange\.js|corrections\.js|exports\.js|workbook\.js|manifest\.webmanifest)$/.test(url) ||
     /^\/icons\/web-app-manifest-(192x192|512x512)\.png$/.test(url)
 }
 
@@ -104,6 +104,13 @@ for (const collector of [true,false]) test(collector ? "collector keeps offline 
       await page.locator("#useName").click()
       await expect(page.locator("#name")).toHaveValue("Family 1")
       await record("1", "Offline collector")
+      await page.locator("#cashCheck > summary").first().click()
+      await page.locator("#notes summary").click()
+      await page.locator("[data-note='1000']").fill("१")
+      await page.locator("[data-note='100']").fill("2")
+      await page.locator("[data-note='other']").fill("0.50")
+      await page.getByText("Save worksheet on phone").click()
+      await expect(page.getByRole("status")).toContainText("Worksheet saved")
       await page.reload()
       await page.getByLabel("Device register passphrase").fill("a private offline passphrase")
       await page.getByRole("button", { name: "Unlock register" }).click()
@@ -117,7 +124,8 @@ for (const collector of [true,false]) test(collector ? "collector keeps offline 
       await page.locator("#recent button").click()
       await expect(page.locator("#gh-receipt")).toContainText("Provisional slip")
       await page.keyboard.press("Escape")
-      await page.locator("#cashCheck summary").click()
+      await page.locator("#cashCheck > summary").click()
+      await expect(page.locator("#counted")).toHaveValue("1200.50")
       await page.locator("#counted").fill("१२००")
       await expect(page.locator("#cashCheck")).toContainText("Short · NPR 0.50")
       expect(await page.evaluate(()=>document.body.scrollWidth<=innerWidth)).toBe(true)
@@ -175,7 +183,7 @@ for (const collector of [true,false]) test(collector ? "collector keeps offline 
     await expect(conflict).toContainText("Needs review")
     await expect(conflict).toContainText("Another person")
     await expect(page.locator("#cashCheck")).toContainText("Expected cash · NPR 1300.00")
-    await page.locator("#cashCheck summary").click()
+    await page.locator("#cashCheck > summary").click()
     await page.locator("#cashScope").selectOption("register")
     await expect(page.locator("#cashCheck")).toContainText("Expected cash · NPR 2450.00")
     await expect(page.locator("#fieldDesk")).toContainText("Review needed · 2")
@@ -386,7 +394,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v34")
+      const cache = await caches.open("ceremony-recorder-shell-v35")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")

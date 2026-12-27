@@ -17,6 +17,7 @@ it.each(["Collector", "Verifier", "Secretary", "Treasurer", "Auditor"])("limits 
     [base + "/families"]: [1, 2, 3].map(id => ({ id, code: "GH0"+id, representative: "House "+id })),
     [base + "/ceremonies"]: [{ id: 1, host: 1, date: "2026-09-02", kind: "marriage", recipient: "Host", gift_cost: null }],
     [base + "/ceremonies/1/contributions"]: [{ id: 1, family: 2, contributor: "Giver", amount: "50.00", revision: 0 }],
+    [base + "/ceremonies/1/cash-counts"]: { collectors: [{ label:"Account", collector:"a", basis:{"1":0}, expected:"50.00", balanced:true, history:[] }] },
     [base + "/ceremonies/1/audit"]: [],
   }
   const get = vi.spyOn(apiClient, "get").mockImplementation(async path => structuredClone(path.endsWith("/devices") ? [] : sources[path]))
@@ -24,6 +25,7 @@ it.each(["Collector", "Verifier", "Secretary", "Treasurer", "Auditor"])("limits 
   await screen.findByText("Role · " + name)
   if (name !== "Secretary") await screen.findByText(/Giver/)
   else expect(get.mock.calls.some(([path]) => path.endsWith("/contributions"))).toBe(false)
+  expect(get.mock.calls.some(([path]) => path.endsWith("/cash-counts"))).toBe(!["Collector", "Secretary"].includes(name))
   expect(!!screen.queryAllByText("Record contribution").length).toBe(["Collector", "Treasurer"].includes(name))
   expect(!!screen.queryAllByText("Finalize handover").length).toBe(name === "Verifier")
   expect(!!screen.queryByText("Import households")).toBe(name === "Secretary")
@@ -41,6 +43,7 @@ it("lets an owner grant and revoke a collector for the selected open ceremony", 
     [base + "/families"]: [{ id: 1, code: "GH01", representative: "Host" }],
     [base + "/ceremonies"]: [event, { ...event, id: 2, gift_cost: "10" }],
     [base + "/ceremonies/1/contributions"]: [],
+    [base + "/ceremonies/1/cash-counts"]: { collectors: [] },
     [base + "/accounts"]: { accounts: [], requests: [] },
     [path]: [],
   }
@@ -73,6 +76,7 @@ it("blocks handover until the owner reconciles an unavailable phone", async () =
     [base + "/ceremonies"]: [{id:1,host:1,date:"2026-09-02",kind:"marriage", recipient:"Host",gift_cost:null}],
     [base + "/ceremonies/1/contributions"]: [{id:1,family:2,amount:"100",contributor:"Giver", revision:0}],
     [base + "/accounts"]: { accounts: [], requests: [] },
+    [base + "/ceremonies/1/cash-counts"]: { collectors: [{ label:"Account", collector:"a", basis:{"1":0}, expected:"100.00", balanced:true, history:[] }] },
     [path]: [{id:7,label:"Desk",finished_at:null}],
   }
   vi.stubGlobal("prompt", () => "Checked paper receipts")

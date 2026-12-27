@@ -1,3 +1,4 @@
+import { countNotes, notes, rupees } from "./cash.js"
 import { paise, reference, receipt, itemText } from "./exports.js"
 import { reconcile } from "./readiness.js"
 
@@ -38,11 +39,12 @@ function money(amount) {
   return "NPR " + (value / 100n) + "." + String(value % 100n).padStart(2, "0")
 }
 
-export function fieldDesk(root, ceremony, pack, t, pick) {
+export function fieldDesk(root, ceremony, pack, t, pick, saveDraft) {
   const opened = new Set(Array.from(root.querySelectorAll("details[open]"), el => el.id))
   const counted = root.querySelector("#counted")?.value ?? ""
   const scope = root.querySelector("#cashScope")?.value ?? "phone"
   const query = root.querySelector("#lookup")?.value ?? ""
+  const working = Object.fromEntries(Array.from(root.querySelectorAll("[data-note]"), el => [el.dataset.note, el.value]))
   root.replaceChildren()
   if (!ceremony) return
   function add(parent, tag, text = "") {
@@ -142,7 +144,46 @@ export function fieldDesk(root, ceremony, pack, t, pick) {
       diff === 0n ? t("नगद मिल्यो।","Cash matches.") :
       (diff < 0n ? t("कम","Short") : t("बढी","Over")) + " · " + money(diff)
   }
-  select.onchange = () => { input.value = ""; check() }
-  input.oninput = check
+  const breakdown = add(cash, "details")
+  breakdown.id = "notes"
+  add(breakdown, "summary", t("नोट र सिक्का गन्नुहोस्", "Count notes and coins"))
+  add(breakdown, "p", t("यो फोनमा अभ्यास गणना मात्र हो। सबै फोन सिङ्क गरेपछि पोर्टलमा खाताअनुसार गन्नुहोस्।",
+    "Private worksheet on this phone. After syncing, settle each account in the portal."))
+  const grid = add(breakdown, "div")
+  grid.style.cssText = "display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem"
+  const fields = {}
+  for (const note of [...notes, "other"]) {
+    const field = add(add(grid, "label", note === "other" ? t("अन्य रु","Other NPR") : "NPR " + note), "input")
+    fields[note] = field
+    field.dataset.note = note
+    field.autocomplete = "off"
+    field.inputMode = note === "other" ? "decimal" : "numeric"
+    field.oninput = calculate
+  }
+  const summary = add(breakdown, "p")
+  const save = add(breakdown, "button", t("फोनमा गणना सुरक्षित गर्नुहोस्","Save worksheet on phone"))
+  function values() {
+    return Object.fromEntries(Object.entries(fields).map(([k, field]) => [k, field.value]))
+  }
+  function calculate() {
+    const current = values()
+    const counted = countNotes(current, current.other)
+    input.value = counted ? rupees(counted.total) : ""
+    summary.textContent = counted ? t("जम्मा","Total") + " · NPR " + input.value : t("सङ्ख्या जाँच्नुहोस्।","Check quantities.")
+    check()
+  }
+  function restore(draft) {
+    for (const [key, field] of Object.entries(fields)) field.value = draft?.[key] ?? ""
+    summary.textContent = ""
+    if (Object.values(fields).some(field => field.value)) calculate()
+  }
+  save.onclick = () => {
+    const current = values()
+    calculate()
+    if (input.value) saveDraft(select.value, current)
+  }
+  restore(Object.keys(working).length ? working : pack.cashDrafts?.[scope])
+  select.onchange = () => { input.value = ""; restore(pack.cashDrafts?.[select.value]); check() }
+  input.oninput = () => { restore({}); check() }
   check()
 }

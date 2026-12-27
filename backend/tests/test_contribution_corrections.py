@@ -10,6 +10,7 @@ from apps.communities.models import (
     ContributionCorrection,
     Family,
 )
+from tests.cash import balance_cash
 
 pytestmark = pytest.mark.django_db
 
@@ -78,6 +79,7 @@ def test_audit_and_replay_after_handover(ledger, api_client, user, other_user):
         "expected_revisions": 1,
     }
     assert api_client.post(base + "handover/", handover).status_code == 400
+    balance_cash(api_client, base)
     handover["expected_revisions"] = 2
     assert api_client.post(base + "handover/", handover).status_code == 200
     assert api_client.post(base + "contributions/", original).data["amount"] == "125.25"

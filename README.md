@@ -576,13 +576,23 @@ Use **Compare two households** to check any two codes or select **Compare with**
 
 When assigning a new permanent code, check the names shown before confirming. The server rechecks exact representative names within the branch during sync. If another phone registered a namesake, review the refreshed record and discard the pending request. Submit a new registration only if these are separate households. The spreadsheet importer retains its stricter exact-match checks. Register confirmed namesakes individually.
 
+### Settling a ceremony
+
+Apply the communities migration **0027_ceremony_cash_counts** before serving the updated portal. Refresh open portal tabs. Previously finalized ceremonies stay closed and do not acquire invented cash counts.
+
+1. On each recorder open **End-of-day cash check → Count notes and coins**. Save the worksheet on the phone if you need it after locking. It is encrypted with the register. It stays local and is removed with the device copy.
+2. Sync all phones, resolve conflicts and finish recording. An owner, treasurer or assigned verifier can save permanent counts online. Auditors can read them. Combine all cash collected by each recording account across phones and online entries, before deducting the gift. A recording account may represent several people using the same login.
+3. Enter note quantities plus any other cash, or leave quantities empty and enter the whole amount under other cash. Explain any shortage or excess. Every recount needs a reason. The original amounts, note counts, explanation, actor and timestamp remain in **Count history**. A corrected or new receipt on that account requires a fresh count.
+4. Each account must balance independently. Goods-only accounts need no cash count unless an earlier count needs reconciliation. The owner or assigned verifier still checks physical cash, goods, devices, host requests and verifier presence before finalizing. A discrepancy never changes the ledger.
+5. Print the bilingual handover sheet after closing. The host confirms through their linked household account. Refresh reconciliation and reprint to include confirmation. Keep printed copies private.
+
 ### Collecting contributions on a phone
 
 Download the ceremony online before travelling. Reopen the recorder and unlock it offline to confirm that this phone has the right register.
 
 - **Households remaining** groups the official invitation list by residence at last sync. Tap a remaining household and use its representative's name only if that person handed over the contribution. Record actual cash or goods. A manual ceremony without an invitation list has no expected count.
 - **Recent households and receipt lookup** shows the last five uncontested entries on this phone. Search all available receipts by name, code or reference. A provisional slip is valid only as a local record until upload succeeds.
-- **End-of-day cash check** compares counted cash with this phone's entries or the whole register since the ceremony began. It includes pending cash once, excludes disputed local duplicates and uses confirmed corrections. Counted cash stays on screen only. This check does not close the ceremony or change the ledger.
+- **End-of-day cash check** compares counted cash with this phone's entries or the whole register since the ceremony began. It includes pending cash once, excludes disputed local duplicates and uses confirmed corrections. Typed cash stays on screen only unless you explicitly save a denomination worksheet. This check does not close the ceremony or change the ledger.
 - Keep the encrypted register until uploads and corrections are resolved. After reconnecting, sync every phone, review the server and local details for each conflict, then refresh the register used for the final count. An offline phone cannot see other phones' new entries. Finish all phones before handover.
 
 ### Preparing for a first ceremony

@@ -9,6 +9,7 @@ from apps.communities.models import (
     Family,
     FamilyProposal,
 )
+from tests.cash import balance_cash
 
 pytestmark = pytest.mark.django_db
 base = "/api/v1/communities/"
@@ -145,6 +146,7 @@ def test_review(ledger, api_client, user, other_user, decision):
         assert row.corrections.get().actor == user and str(row.amount) == "125.50"
     else:
         assert row.amount == 100 and not row.corrections.exists()
+    balance_cash(api_client, handover.removesuffix("handover/"))
     assert (
         api_client.post(
             handover,

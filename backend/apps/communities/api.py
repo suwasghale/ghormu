@@ -589,6 +589,10 @@ class Handover(AssignedCommunityMixin, generics.GenericAPIView):
                         f"{grant.delegate.name} · {grant.household.code} "
                         f"→ {ceremony.verifier_label}"
                     )
+            from .settlements import balances
+
+            if any(not group["balanced"] for group in balances(ceremony).values()):
+                raise ValidationError("Balance every collector's cash before handover.")
             ceremony.gift_cost = cost
             ceremony.finalized_by = request.user
             ceremony.finalized_at = timezone.now()

@@ -234,7 +234,10 @@ function render() {
     select.value=String(id)
     reference()
     select.focus()
-  })
+  }, (scope, values) => run(async () => {
+    await persist({ ...pack, cashDrafts: { ...pack.cashDrafts, [scope]: values } })
+    status(t("गणना यस फोनमा सुरक्षित भयो।", "Worksheet saved on this phone."))
+  }))
   const list = byId("entries")
   list.replaceChildren()
   for (const row of pack.entries) {

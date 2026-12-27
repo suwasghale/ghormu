@@ -3,6 +3,7 @@ from uuid import uuid4
 import pytest
 
 from apps.communities.models import Community, Contribution, FamilyPerson
+from tests.cash import balance_cash
 
 
 @pytest.mark.django_db
@@ -72,6 +73,7 @@ def test_separate_admins_and_ceremony_register(api_client, user, other_user):
         ).status_code
         == 400
     )
+    balance_cash(api_client, handover.removesuffix("handover/"))
     final = {"gift_cost": 50, "expected_total": "550.50"}
     assert api_client.post(handover, final).status_code == 400
     plan = {

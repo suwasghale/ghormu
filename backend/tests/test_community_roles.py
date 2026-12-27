@@ -14,6 +14,7 @@ from apps.communities.models import (
     HouseholdContact,
     SagunNotice,
 )
+from tests.cash import balance_cash
 
 pytestmark = pytest.mark.django_db
 root = "/api/v1/communities/"
@@ -137,6 +138,7 @@ def test_verifier_only_closes_assigned_event(api_client, setup, user):
     Contribution.objects.create(
         ceremony=first, family=giver, amount=55, contributor="Name", recorded_by=user
     )
+    balance_cash(api_client, base + f"ceremonies/{first.pk}/")
     grant("verifier", first.pk)
     assert api_client.get(base + "ceremonies/").json()[0]["read_only_register"]
     data = {"expected_total": "55", "gift_cost": "10"}
@@ -280,6 +282,7 @@ def test_two_recorders_hold_handover_until_finished_or_released(
     )
     api_client.force_authenticate(user)
     assert post("finish", token=second).status_code == 404
+    balance_cash(api_client, path)
     close = {"expected_total": "55", "gift_cost": "5"}
     assert api_client.post(path + "handover/", close).status_code == 400
     assert post("release", device=row.data["id"], reason=" ").status_code == 400
@@ -317,3 +320,83 @@ def test_comparison_history_is_scoped_and_owner_only(api_client, setup, user):
     assert response.json()["contribution_events"] == {str(giver.pk): [event.pk]}
     grant("secretary")
     assert api_client.get(base + "tree/").json()["contribution_events"] is None
+
+
+def test_settlement_requires_current_counts_and_preserves_discrepancies(
+    api_client, setup, user, other_user
+):
+    grant, (event, other), giver = setup
+    row = Contribution.objects.create(
+        ceremony=event, family=giver, amount="55.25", contributor="A", recorded_by=user
+    )
+    second = Family.objects.create(
+        community=giver.community, code="GH003", representative="B"
+    )
+    Contribution.objects.create(
+        ceremony=event,
+        family=second,
+        amount=10,
+        contributor="B",
+        recorded_by=other_user,
+    )
+    path = base + f"ceremonies/{event.pk}/"
+    url = path + "cash-counts/"
+    close = {"expected_total": "65.25", "gift_cost": "5"}
+
+    def post(data):
+        return api_client.post(url, data, format="json")
+
+    assert api_client.post(path + "handover/", close).status_code == 400
+    a, b = api_client.get(url).json()["collectors"]
+    data = {
+        "request_id": str(uuid4()),
+        "collector": a["collector"],
+        "basis": a["basis"],
+        "previous": 0,
+        "denominations": {"50": 1},
+        "loose": "0.25",
+    }
+    assert post(data).status_code == 400
+    data["reason"] = "Missing five rupees"
+    assert post(dict(data, denominations={"99": 1})).status_code == 400
+    assert post(data).status_code == 200
+    result = post(data).json()["collectors"][0]
+    assert not result["balanced"] and len(result["history"]) == 1
+    assert post(dict(data, loose="5.25")).status_code == 400
+    next_count = dict(
+        data, request_id=str(uuid4()), reason="Found the missing note", loose="5.25"
+    )
+    assert post(next_count).status_code == 400
+    next_count["previous"] = result["history"][0]["id"]
+    result = post(next_count).json()["collectors"][0]
+    assert result["balanced"] and len(result["history"]) == 2
+    assert api_client.post(path + "handover/", close).status_code == 400
+    row.revision = 1
+    row.save()
+    close["expected_revisions"] = 1
+    assert (
+        post(
+            dict(
+                data,
+                request_id=str(uuid4()),
+                collector=b["collector"],
+                basis=b["basis"],
+                denominations={"10": 1},
+                loose="0",
+            )
+        ).status_code
+        == 200
+    )
+    assert api_client.post(path + "handover/", close).status_code == 400
+    recount = dict(
+        next_count, previous=result["history"][-1]["id"], request_id=str(uuid4())
+    )
+    assert post(recount).status_code == 400
+    recount["basis"] = {str(row.pk): 1}
+    assert post(recount).status_code == 200
+    assert api_client.post(path + "handover/", close).status_code == 200
+    assert post(dict(recount, request_id=str(uuid4()))).status_code == 400
+    assert api_client.get(url).json()["finalized_at"]
+    grant("verifier", other.pk)
+    assert api_client.get(url).status_code == 404
+    assert post(recount).status_code == 404

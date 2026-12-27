@@ -50,7 +50,7 @@ export function CorrectionForm({ base, entry, code, t, close }: {
       await apiClient.post(base + "/contributions/" + entry.id + "/corrections", {
         ...data, items, expected_revision: entry.revision, request_id: requestId,
       })
-      await Promise.all(["contributions", "audit"].map(key => cache.invalidateQueries({ queryKey: [base + "/" + key] })))
+      await Promise.all(["contributions", "audit", "cash-counts"].map(key => cache.invalidateQueries({ queryKey: [base + "/" + key] })))
       close()
     } catch (cause) {
       setError(cause instanceof ApiError && cause.status === 400 ?

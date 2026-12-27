@@ -23,6 +23,7 @@ it("compares only earlier exchanges between the selected household and host with
     [base + "/families"]: [1, 2, 3].map(id => ({ id, code: "GH0"+id, representative: "House "+id })),
     [base + "/ceremonies"]: [current],
     [base + "/ceremonies/3/contributions"]: [],
+    [base + "/ceremonies/3/cash-counts"]: { collectors: [] },
     [base + "/history"]: {
       ceremonies: [current, { ...current, id: 1, date: "2025-05-02", host: 2 }, { ...current, id: 2, date: "2025-09-04" }],
       contributions: [
@@ -77,10 +78,11 @@ it.each([false,true])("finalizes the reviewed amount with delegation %s", async 
   const base = "communities/ghale"
   const events = base + "/ceremonies"
   const ledger = events + "/8/contributions"
-  const data: Record<string, unknown[]> = {
+  const data: Record<string, unknown> = {
     communities: [{ slug: "ghale", name: "Ghale", nepali_name: "घले", code_prefix: "GH" }],
     [base + "/families"]: [{ id: 2, code: "GH001", representative: "Host" }],
     [events]: [event],
+    [events + "/8/cash-counts"]: { collectors: [{ label:"Account", collector:"a", basis:{"1":0}, expected:"1250.50", balanced:true, history:[] }] },
     [ledger]: [{ id: 1, family: 2, contributor: "Representative", amount: "1250.50" }],
   }
   vi.spyOn(apiClient, "get").mockImplementation(async path => structuredClone(path.endsWith("/devices") ? [] : path.endsWith("/accounts") ? { accounts: [], requests: [] } : data[path]))

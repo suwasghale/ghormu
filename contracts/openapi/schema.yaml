@@ -3522,6 +3522,67 @@ paths:
                 items:
                   $ref: '#/components/schemas/Ceremony'
           description: ''
+  /api/v1/communities/{slug}/ceremonies/{event}/cash-counts/:
+    get:
+      operationId: communities_ceremonies_cash_counts_retrieve
+      parameters:
+      - in: path
+        name: event
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SettlementReport'
+          description: ''
+    post:
+      operationId: communities_ceremonies_cash_counts_create
+      parameters:
+      - in: path
+        name: event
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CashObservationRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CashObservationRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CashObservationRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SettlementReport'
+          description: ''
   /api/v1/communities/{slug}/ceremonies/{event}/contributions/:
     get:
       operationId: communities_ceremonies_contributions_list
@@ -4738,6 +4799,102 @@ paths:
           description: ''
 components:
   schemas:
+    CashHistory:
+      type: object
+      properties:
+        id:
+          type: integer
+        actor:
+          type: string
+        recorded_at:
+          type: string
+          format: date-time
+        expected:
+          type: string
+        counted:
+          type: string
+        loose:
+          type: string
+        denominations:
+          type: object
+          additionalProperties:
+            type: integer
+        reason:
+          type: string
+      required:
+      - actor
+      - counted
+      - denominations
+      - expected
+      - id
+      - loose
+      - reason
+      - recorded_at
+    CashObservationRequest:
+      type: object
+      properties:
+        collector:
+          type: string
+          format: uuid
+        request_id:
+          type: string
+          format: uuid
+        previous:
+          type: integer
+          minimum: 0
+        basis:
+          type: object
+          additionalProperties:
+            type: integer
+            minimum: 0
+        denominations:
+          type: object
+          additionalProperties:
+            type: integer
+            maximum: 999999999
+            minimum: 0
+        loose:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,16}(?:\.\d{0,2})?$
+        reason:
+          type: string
+          default: ''
+          maxLength: 500
+      required:
+      - basis
+      - collector
+      - denominations
+      - loose
+      - previous
+      - request_id
+    CollectorBalance:
+      type: object
+      properties:
+        collector:
+          type: string
+          format: uuid
+        label:
+          type: string
+        basis:
+          type: object
+          additionalProperties:
+            type: integer
+        expected:
+          type: string
+        balanced:
+          type: boolean
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/CashHistory'
+      required:
+      - balanced
+      - basis
+      - collector
+      - expected
+      - history
+      - label
     ManagementSnapshot:
       type: object
       properties:
@@ -8438,6 +8595,28 @@ components:
       - recorded_on
       - reference
       - source_ne
+    SettlementReport:
+      type: object
+      properties:
+        collectors:
+          type: array
+          items:
+            $ref: '#/components/schemas/CollectorBalance'
+        finalized_by:
+          type: string
+          nullable: true
+        finalized_at:
+          type: string
+          format: date-time
+          nullable: true
+        acknowledged_by:
+          type: string
+          nullable: true
+      required:
+      - acknowledged_by
+      - collectors
+      - finalized_at
+      - finalized_by
     UpdateTypeEnum:
       enum:
       - progress

@@ -939,3 +939,36 @@ class HouseholdMerge(models.Model):
 
     def __str__(self):
         return f"{self.source_code} → {self.target_code}"
+
+
+class CeremonyCashCount(models.Model):
+    """Append-only cash observation against one collector's exact receipt revisions."""
+
+    def __str__(self):
+        return f"{self.ceremony_id} · {self.collector_id} · NPR {self.counted}"
+
+    ceremony = models.ForeignKey(
+        Ceremony, on_delete=models.PROTECT, related_name="cash_counts"
+    )
+    collector = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    recorded_at = models.DateTimeField(auto_now_add=True)
+    request_id = models.UUIDField()
+    basis = models.JSONField()
+    expected = models.DecimalField(max_digits=18, decimal_places=2)
+    counted = models.DecimalField(max_digits=18, decimal_places=2)
+    denominations = models.JSONField(default=dict)
+    loose = models.DecimalField(max_digits=18, decimal_places=2)
+    reason = models.CharField(max_length=500, blank=True)
+
+    class Meta:
+        ordering = ["pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["ceremony", "request_id"], name="unique_ceremony_cash_request"
+            ),
+        ]

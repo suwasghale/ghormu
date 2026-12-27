@@ -3,6 +3,7 @@ from uuid import uuid4
 import pytest
 
 from apps.communities.models import Ceremony, Community, Contribution, Family
+from tests.cash import balance_cash
 
 pytestmark = pytest.mark.django_db
 root = "/api/v1/communities/"
@@ -81,6 +82,7 @@ def test_goods_only_replay_correction_and_review(register, api_client):
     assert post(path, change).status_code == 200
     assert post(path, change).status_code == 200
     assert post("contributions", entry).data["items"] == goods[:1]
+    balance_cash(api_client, base + f"ceremonies/{event.pk}/")
     assert post("handover", {**handover, "expected_item_entries": 2}).status_code == 400
     assert (
         post(
