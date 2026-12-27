@@ -55,7 +55,7 @@ main{max-width:48rem}input,select{min-width:0;width:100%;box-sizing:border-box}l
 <form id="record"><label><span id="familySearchLabel"></span><input id="familySearch" type="search" autocomplete="off"></label><label><span id="familyLabel"></span><select id="family" required></select></label>
 <button type="button" id="useName" hidden></button><aside id="previous" hidden></aside>
 <label><span id="nameLabel"></span><input id="name" required maxlength="120"></label>
-<label><span id="amountLabel"></span><input id="amount" inputmode="decimal" type="number" min="0" max="9999999999.99" step=".01"></label><div id="goods"></div><button id="addGoods" type="button"></button><button id="save"></button></form>
+<label><span id="amountLabel"></span><input id="amount" inputmode="decimal" type="text" autocomplete="off" aria-describedby="amountHint" /><small id="amountHint"></small></label><div id="goods"></div><button id="addGoods" type="button"></button><button id="save"></button></form>
 <div id="ceremonyExports" hidden><p id="exportNote"></p><button type="button" id="excelCeremony"></button> <button type="button" id="pdfCeremony"></button><details><summary id="receiptLabel"></summary><div id="receipts"></div></details></div>
 <div id="corrections"></div>
 <h2 id="entriesTitle"></h2><ul id="entries"></ul></div>

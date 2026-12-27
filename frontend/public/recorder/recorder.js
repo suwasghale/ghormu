@@ -1,9 +1,10 @@
+import { parseCash, rupees } from "./cash.js"
 import { fieldDesk } from "./field.js"
 import { renderReadiness } from "./readiness.js"
 import { earlierExchanges, referenceLines } from "./exchange.js"
 import { derive, session } from "./device.js"
 import { appendItem, readItems, hasOutstanding, needsUpload, renderCorrections, uploadCorrections } from "./corrections.js"
-import { exportLedger, itemText, printRegister, receipt } from "./exports.js"
+import { paise, exportLedger, itemText, printRegister, receipt } from "./exports.js"
 import { archive, displayHistory } from "./history.js"
 
 const params = new URLSearchParams(location.search)
@@ -35,16 +36,17 @@ label("finish", "सिङ्क गरी दर्ता सक्नुहो
 label("passLabel", "यस फोनको दर्ता खोल्ने पासफ्रेज", "Device register passphrase")
 label("familySearchLabel", "सदस्य, शाखा वा कोड खोज्नुहोस्", "Search by member, branch or code")
 label("familyLabel", "योगदान दिने परिवार", "Contributing family")
-label("nameLabel", "रकम बुझाउने व्यक्ति", "Person handing over the money")
+label("nameLabel", "रकम वा जिन्सी बुझाउने व्यक्ति", "Person handing over the money")
 label("amountLabel", "प्राप्त रकम (रु.)", "Amount received (NPR)")
+label("amountHint", "उदाहरण ५०० वा ५००.५०। जिन्सी मात्र भए खाली छोड्नुहोस्।", "Enter 500 or 500.50. Leave blank for goods only.")
 label("save", "यस फोनमा सुरक्षित गर्नुहोस्", "Save on this device")
 label("entriesTitle", "यस फोनका प्रविष्टिहरू", "Entries on this device")
 label("sync", "अहिले सिङ्क गर्नुहोस्", "Sync now")
-label("lock", "दर्ता बन्द गर्नुहोस्", "Lock register")
+label("lock", "दर्तामा ताला लगाउनुहोस्", "Lock register")
 label("remove", "यस फोनबाट दर्ता हटाउनुहोस्", "Remove register from device")
 
 label("installLabel", "फोनमा राखेर अफलाइन कसरी चलाउने?", "How to use this register offline")
-label("installText", "इन्टरनेट हुँदा ब्राउजरबाट गृह स्क्रिनमा थप्नुहोस्। यही उपकरणमा इतिहास वा समारोह डाउनलोड गर्नुहोस्। इन्टरनेट बन्द गरेर फेरि खोली जाँच्नुहोस्। सिङ्क गर्न इन्टरनेट फर्किएपछि खाता अनलक राख्नुहोस्।", "Install or add to your home screen from the browser menu. Download history or a ceremony on this device while connected. Test reopening offline. Reconnect and unlock to sync. Do not clear site data before syncing.")
+label("installText", "इन्टरनेट हुँदा ब्राउजरबाट गृह स्क्रिनमा थप्नुहोस्। यही उपकरणमा इतिहास वा समारोह डाउनलोड गर्नुहोस्। इन्टरनेट बन्द गरेर फेरि खोली जाँच्नुहोस्। इन्टरनेट फर्किएपछि दर्ता खोलेर सिङ्क गर्नुहोस्। सिङ्क हुनुअघि ब्राउजरको डाटा नमेट्नुहोस्।", "Install or add to your home screen from the browser menu. Download history or a ceremony on this device while connected. Test reopening offline. Reconnect and unlock to sync. Do not clear site data before syncing.")
 label("install", "फोनमा राख्नुहोस्", "Install register")
 window.addEventListener("beforeinstallprompt", event => {
   event.preventDefault()
@@ -401,7 +403,13 @@ byId("record").onsubmit = event => {
       throw Error(t("परिवार र नाम जाँच गर्नुहोस्।", "Check the family and contributor name."))
     }
     const items=readItems(byId("goods"))
-    const amount=Number(byId("amount").value).toFixed(2)
+    const raw = byId("amount").value.trim()
+    const value = parseCash(raw || "0")
+    if (value === null || paise(value) > 999999999999n) {
+      byId("amount").focus()
+      throw Error(t("रकम जाँच्नुहोस्। दशमलवपछि बढीमा दुई अङ्क मात्र लेख्नुहोस्।", "Enter a valid amount up to 9999999999.99 with at most two decimal places."))
+    }
+    const amount = rupees(paise(value))
     if((!items.length && Number(amount)===0)||items.some(i=>!i.name||!i.unit)) throw Error(t("रकम वा सामग्रीको विवरण दिनुहोस्।","Enter cash or complete the item details."))
     const entry = { id: crypto.randomUUID(), family, contributor, amount,items,state:"pending" }
     await persist({ ...pack, entries: [...pack.entries, entry] })

@@ -1,0 +1,73 @@
+# Ghormu ceremony field guide · समारोह सञ्चालन निर्देशिका
+
+Use this guide for the Ghale register first. Check the community name and host code every time you unlock a phone. The same process applies to other communities with their own owners and household lists.
+
+## फोन चलाउने साथीका लागि
+
+1. **गाउँ जानुअघि** इन्टरनेट हुँदा सही समुदाय र समारोह खोल्नुहोस्। हरेक फोनलाई छुट्टै नाम दिनुहोस्। कम्तीमा १० अक्षरको पासफ्रेज राख्नुहोस्। इन्टरनेट बन्द गरेर दर्ता फेरि खोल्न मिल्छ कि जाँच्नुहोस्।
+2. **सगुन आएपछि** मात्र विवरण पक्का गर्नुहोस्। आयोजकको घर, मिति, समय र सगुन बुझ्ने व्यक्तिको नाम मिलाउनुहोस्। अभ्यासका लागि वास्तविक समारोह नबनाउनुहोस्।
+3. **योगदान लिँदा** घरको कोड वा नाम खोज्नुहोस्। एउटै घरबाट दुई जनाले पैसा ल्याए पनि पहिलेको दर्ता हेर्नुहोस्। पैसा वा जिन्सी बुझाउने व्यक्तिको नाम लेख्नुहोस्। नगदका लागि ५००.५० वा 500.50 लेख्न मिल्छ। जिन्सी मात्र भए रकम खाली छोडेर सामान, परिमाण र एकाइ लेख्नुहोस्।
+4. **यस फोनमा सुरक्षित गर्नुहोस्** थिचेपछि सूचीमा नाम र रकम मिलाउनुहोस्। सिङ्क नभएसम्म अस्थायी रसिद मात्र दिनुहोस्। फोन छोड्दा दर्तामा ताला लगाउनुहोस्। काम नसकिँदै सिङ्क गरी दर्ता सक्ने बटन नथिच्नुहोस्।
+5. **इन्टरनेट फर्किएपछि** पहिलेकै खाताबाट दर्ता खोल्नुहोस् र सिङ्क गर्नुहोस्। एउटै घरको दुईवटा विवरण देखिएमा दुवै रसिद र नगद जाँच्नुहोस्। रुजु नगरी कुनै विवरण नहटाउनुहोस्। ब्राउजरको डाटा नमेट्नुहोस्।
+6. **हस्तान्तरणअघि** हरेक फोनको सिङ्क सकिएको र कुनै विवाद बाँकी नरहेको जाँच्नुहोस्। सबै सङ्कलकको नगद र जिन्सी छुट्टाछुट्टै मिलाउनुहोस्। प्रमाणित गर्ने व्यक्ति उपस्थित भएपछि मात्र हस्तान्तरण गर्नुहोस्।
+
+## Before the first ceremony
+
+- **Owner** — Use **Family register → Launch checklist and practice ceremony**. Rehearse there. A real Sagun confirmation can schedule messages. Keep test entries out of the real register.
+- **Registrar** — Check the representative, branch, aliases, contact method and handover plan. One contributing household may contain several people. A new residence alone does not establish a separate obligation. Review optional and exempt households before confirming Sagun.
+- **Host liaison** — Confirm the host, recipient, local date and time, venue, receiving household and person who accepted Sagun. Review the Nepali date against the accompanying Gregorian date. The host is excluded. For 110 eligible households including the host, expect 109 invitations. A smaller eligible roster changes that figure.
+- **Collectors** — Use separate accounts where possible. Assign each phone an area or range of codes. Name the phones, for example “Ghormu east” and “Bramrang”. Agree who handles visitors from other areas. Bring chargers and a numbered paper receipt book.
+- **Verifier** — Confirm who will be physically present and any approved delegate. Priority is advisory. An administrator login alone does not establish family authority.
+
+## On each phone, while connected
+
+1. Open the assigned ceremony and select **Open offline recorder on this device**. Use a normal browser profile. Add the recorder to the home screen if desired. Use that same browser or installed app throughout.
+2. Choose a device passphrase of at least 10 characters. Store it safely. It cannot be reset for that copy. Download the ceremony and check that the phone has a registration number.
+3. Turn on airplane mode, close and reopen the recorder, and unlock. Compare the community, date and host to the paper sheet. Confirm that household search works. Reconnect and sync. If this fails, resolve it before taking contributions.
+4. Do not clear browser data, uninstall the app or remove the register while entries are pending. A server backup cannot recover entries that never left a phone.
+
+## At the collection table
+
+Search by household code, member or representative. Confirm the household verbally before entering cash. Use the representative shortcut only when that person actually handed over the contribution. Enter the amount offered. Earlier exchanges are voluntary reference information.
+
+For goods, enter the item, quantity and unit separately. Keep bags and kilograms distinct. Save once and check the entry list before issuing a provisional slip. A missing contribution is not a debt. Record attendance separately.
+
+| Situation | What to do |
+| --- | --- |
+| Internet disappears | Keep recording on the unlocked device. Verify each save. Other phones cannot see these entries yet. |
+| Network fails just after saving | Unlock with the original account and retry **Sync now**. Keep the existing entry so the retry uses the same submission ID. |
+| Another phone entered the same household | Compare both slips, contributor names, cash and items. Keep the confirmed record if correct. Discard the local duplicate only after review. If both gifts were real, have the owner or treasurer correct the one household entry with a reason. |
+| Phone lost, storage full or passphrase forgotten | Stop taking entries on that phone. Record the last confirmed receipt and continue on paper. Reconcile against the server before re-entering anything. Owner release ends recording access and cannot retrieve unsynced entries. |
+| Account session expired | Sign in through the portal using the original account. Return to the same saved register, unlock and sync. |
+| A household cannot be identified | Keep a numbered paper record. Ask the registrar to verify the household. Avoid creating a second household just to record payment. |
+
+## Close and hand over
+
+1. Reconnect every phone. Resolve pending entries, conflicting uploads, corrections and family requests. Each collector selects **Sync and finish recording** when done. Check the owner’s device list for unfinished phones.
+2. Refresh reconciliation. Count notes, coins and other cash before deducting expenses. A saved phone worksheet stays local. Combine all phones and online entries belonging to the same recording account for its permanent portal count.
+3. Check every collector independently. Explain differences and recounts. Never change a receipt solely to make the cash balance. New or corrected entries may require a fresh count. Check goods by quantity and unit.
+4. Confirm the present verifier or authorized delegate. Enter the collective gift expense once. Verify the net cash, finalize, and print the bilingual handover sheet. Finalization closes contributions. The host can acknowledge using their linked account. Refresh and reprint after acknowledgement.
+5. Export a fresh backup after synchronization. Keep printed records and the backup private.
+
+## Back up and recover
+
+The owner opens **Backup and recovery → Download encrypted backup** online. Use a separate passphrase of at least 12 characters. Store the .ghormu file and passphrase separately. Select the file under **Verify a backup**, enter the passphrase and choose **Verify and preview**. Check the community, date and record counts.
+
+An occupied register blocks restoration. Never empty a live register to try a backup. For a recovery drill, use an isolated compatible environment with the same community identity, required user accounts and signing configuration. A valid preview allows the owner to type the exact community slug and confirm within ten minutes. Review household access, assignments and invitations after restoration. Regrant household access as needed. Pending notifications require manual review. Keep a separate infrastructure backup for the database, accounts and configuration.
+
+## Reproduce the automated pilot
+
+From the repository root in Git Bash on Windows, with development dependencies and Playwright Chromium installed, run each command in its own subshell.
+
+```bash
+(cd backend && TEST_DATABASE=sqlite .venv/Scripts/python.exe -m pytest -q tests/test_community_pilot.py tests/test_recovery.py)
+(cd frontend && pnpm exec playwright test community-offline.spec.ts -g "110-household pilot")
+```
+
+The Django test uses a disposable test database and fictional records. Two accounts alternate API submissions. The 110 households comprise 28 main, 41 Cheli and 41 Bhanja/Bhanji households. One Bhanja hosts. The expected invitation waves are 40, 41 and 28. The 109 contributions comprise 108 cash entries of NPR 100.25 and one donation of 2.5 kg of rice. Gross cash is NPR 10,827.00. The gift costs NPR 27.00, leaving NPR 10,800.00. Verify the two collector balances, handover and restored totals.
+
+The browser test uses two isolated Chrome contexts, a local simulated API, 360-pixel screens and a 72-hour clock jump. Each phone records two households offline. One household overlaps, so three receipts should remain. One server acknowledgement is deliberately lost. The test checks safe retry and explicit review.
+
+## Before using real cash
+
+Run the practice exercise on the actual phones and installed browsers. Confirm reopening after a reboot, storage availability, Nepali keyboard input and receipt printing. On a separate staging system check simultaneous writes against the deployed PostgreSQL version and perform a full encrypted file recovery drill. These checks cover conditions that the local SQLite and browser simulations cannot reproduce.

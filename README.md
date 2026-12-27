@@ -576,6 +576,10 @@ Use **Compare two households** to check any two codes or select **Compare with**
 
 When assigning a new permanent code, check the names shown before confirming. The server rechecks exact representative names within the branch during sync. If another phone registered a namesake, review the refreshed record and discard the pending request. Submit a new registration only if these are separate households. The spreadsheet importer retains its stricter exact-match checks. Register confirmed namesakes individually.
 
+### Ceremony pilot
+
+Use the [Nepali and English ceremony field guide](docs/CEREMONY-PILOT.md) for phone setup, offline collection, duplicate review, handover and recovery. It also includes commands for repeating the fictional 110-household rehearsal.
+
 ### Household participation and exchange history
 
 Apply migration **0028_ceremony_households** before deploying the API. Refresh the encrypted family history online after upgrading. In the portal, open **View or save family contribution history offline** and select a household. Choose **Other household** for a two-way comparison. The year, ceremony type and event filters apply to both contributions and participation. Cash and goods stay separate. The latest exchange in either direction is a reference only.

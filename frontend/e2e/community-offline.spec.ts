@@ -413,7 +413,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v36")
+      const cache = await caches.open("ceremony-recorder-shell-v37")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")
@@ -1708,6 +1708,126 @@ test("owner previews a merge, finds the previous code and reverses it",async ({p
     await expect(review.locator("article")).toHaveCount(2)
     expect(actions).toEqual(["preview","approve","reverse"])
   }finally{
+    server.closeAllConnections()
+    await new Promise<void>(resolve=>server.close(()=>resolve()))
+  }
+})
+
+test("110-household pilot survives a simulated 72-hour outage and two phones reconnecting", async ({browser}) => {
+  test.setTimeout(90_000)
+  const homes = Array.from({length:110}, (_, i) => ({
+    id:i+1, code:"GH-" + String(i + 1).padStart(3, "0"), representative:"Pilot " + (i+1),
+  }))
+  const roster = homes.slice(1).map(h => h.id)
+  const event = {
+    id:1, host:1, recipient:"नमुना समारोह", date:"2026-12-27", gift_cost:null, collection_only:true,
+    readiness:{expected:roster, areas:Object.fromEntries(roster.map(id=>[id,["ghormu","bramrang","arukharka","other"][id%4]])),
+      invitations:{manual:109},present:0,absent:0,attending:0,requests:0},
+  }
+  type Entry = { id:number; family:number; submission_id:string; contributor:string; amount:string }
+  const ledger = new Map<number, Entry>()
+  const phones = new Map<string, number>()
+  const attempts:string[] = []
+  let drop = true
+  const server = createServer(async (req,res) => {
+    const url = new URL(req.url!, "http://localhost").pathname
+    if (isAsset(url)) {
+      res.setHeader("Content-Type", assetType(url))
+      return res.end(await readFile(path.join(process.cwd(), "public", url)))
+    }
+    res.setHeader("Content-Type", "application/json")
+    const json = (body:unknown) => res.end(JSON.stringify(body))
+    const account = req.headers["x-pilot-account"]
+    if (url.endsWith("/auth/me")) return json({data:{id:account}})
+    if (url.endsWith("/families")) return json(homes)
+    if (url.endsWith("/ceremonies")) return json([event])
+    if (url.endsWith("/contributions") && req.method === "GET") return json([...ledger.values()])
+    if (req.method !== "POST") return res.writeHead(404).end()
+    const chunks = []
+    for await (const chunk of req) chunks.push(chunk)
+    const body = JSON.parse(Buffer.concat(chunks).toString())
+    if (url.endsWith("/devices")) {
+      if (!phones.has(body.token)) phones.set(body.token, phones.size+1)
+      return json({id:phones.get(body.token),label:"Pilot",finished_at:null})
+    }
+    if (!url.endsWith("/contributions") || body.offline_owner !== account || !phones.has(body.recorder_token)) {
+      return res.writeHead(403).end()
+    }
+    attempts.push(body.submission_id)
+    const previous = ledger.get(body.family)
+    if (previous && previous.submission_id !== body.submission_id) return res.writeHead(400).end()
+    const row = previous ?? {...body,id:ledger.size+1}
+    ledger.set(body.family,row)
+    // Keep dropping this acknowledgement across automatic transport retries.
+    if (body.family === 2 && drop) return res.destroy()
+    return json(row)
+  })
+  await new Promise<void>(resolve=>server.listen(0,"127.0.0.1",resolve))
+  const origin = "http://127.0.0.1:" + (server.address() as AddressInfo).port
+  const contexts = await Promise.all(["A","B"].map(account=>browser.newContext({
+    viewport:{width:360,height:740},isMobile:true,hasTouch:true,extraHTTPHeaders:{"x-pilot-account":account},
+  })))
+  const pass = "fictional phone only"
+  try {
+    const pages = await Promise.all(contexts.map(async (context,i)=>{
+      const page = await context.newPage()
+      await page.goto(origin+"/recorder/index.html?community=ghale&event=1&lang="+(i?"ne":"en"))
+      await page.locator("#pass").fill(pass)
+      await page.locator("#open").click()
+      await expect(page.locator("#family option")).toHaveCount(110)
+      await expect(page.locator("#family option[value='1']")).toHaveCount(0)
+      await expect(page.locator("#save")).toBeEnabled()
+      await context.setOffline(true)
+      if (i) {
+        await expect(page.locator("#lock")).toHaveText("दर्तामा ताला लगाउनुहोस्")
+        await expect(page.locator("#save")).toHaveText("यस फोनमा सुरक्षित गर्नुहोस्")
+      }
+      for (const id of [i+2,4]) {
+        await page.locator("#family").selectOption(String(id))
+        await page.locator("#useName").click()
+        if (id === 3) {
+          await page.locator("#amount").fill("१००.२५१")
+          await page.locator("#save").click()
+          await expect(page.locator("#status")).toContainText("रकम जाँच्नुहोस्")
+          await expect(page.locator("#entries li")).toHaveCount(0)
+        }
+        await page.locator("#amount").fill(i ? "१००.२५" : "100.25")
+        await page.locator("#save").click()
+        await expect(page.locator("#entries li")).toHaveCount(id===4?2:1)
+      }
+      expect(await page.evaluate(()=>JSON.stringify(localStorage))).not.toContain("Pilot")
+      await page.clock.setFixedTime(new Date(Date.now()+72*3600_000))
+      await page.reload()
+      await expect(page.locator("#desk")).toBeHidden()
+      await page.locator("#pass").fill(pass)
+      await page.locator("#open").click()
+      await expect(page.locator("#entries li")).toHaveCount(2)
+      await expect(page.locator("#areas > summary")).toContainText("107")
+      expect(await page.evaluate(()=>document.body.scrollWidth<=innerWidth)).toBe(true)
+      return page
+    }))
+    expect(ledger.size).toBe(0)
+    await Promise.all(contexts.map(context=>context.setOffline(false)))
+    await expect(pages[0].locator("#status")).toContainText("Server unreachable")
+    await expect.poll(()=>ledger.size).toBe(3)
+    drop = false
+    await pages[0].locator("#sync").click()
+    await expect(pages[0].locator("#entries")).toContainText("Needs review")
+    await expect(pages[0].locator("#entries")).toContainText("Server record")
+    expect(phones.size).toBe(2)
+    expect(attempts.filter(key=>key===ledger.get(2)?.submission_id).length).toBeGreaterThanOrEqual(2)
+    expect(ledger.get(3)?.amount).toBe("100.25")
+    pages[0].once("dialog",d=>d.accept())
+    await pages[0].getByText("Discard reviewed local entry").click()
+    await expect(pages[0].locator("#entries li")).toHaveCount(1)
+    for(const page of pages) {
+      await page.locator("#sync").click()
+      await expect(page.locator("#areas > summary")).toContainText("106")
+      await expect(page.locator("#readiness")).toContainText(/300\.75|३००\.७५/)
+    }
+    expect([...ledger.keys()].sort()).toEqual([2,3,4])
+  } finally {
+    await Promise.all(contexts.map(context=>context.close()))
     server.closeAllConnections()
     await new Promise<void>(resolve=>server.close(()=>resolve()))
   }
