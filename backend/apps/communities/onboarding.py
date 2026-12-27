@@ -74,7 +74,7 @@ class ImportHouseholds(BranchWrite):
         tokens = {r["registration_id"] for r in rows}
         if (
             len(tokens) != len(rows)
-            or Family.objects.filter(registration_id__in=tokens).exists()
+            or Family.all_objects.filter(registration_id__in=tokens).exists()
         ):
             raise ValidationError(
                 "Registration already submitted. Refresh the register."
@@ -111,7 +111,7 @@ class ImportHouseholds(BranchWrite):
 
         # Reserve numbers in sheet order under the community lock.
         last = dict(
-            Family.objects.filter(community=community, ancestry__isnull=False)
+            Family.all_objects.filter(community=community, ancestry__isnull=False)
             .values("ancestry_id")
             .annotate(highest=Max("serial"))
             .values_list("ancestry_id", "highest")

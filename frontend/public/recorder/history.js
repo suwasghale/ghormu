@@ -193,7 +193,7 @@ export function displayHistory(snapshot, pack, t) {
     const query = find.value.trim().toLowerCase().replace(/[०-९]/g, n => String(n.charCodeAt(0) - 2406))
     const choices = roster.filter(([id, label]) => {
       const f = families.get(id)
-      return [label,f.legacy_code,f.clan,f.branch_name,...(f.members ?? [])].join(" ").toLowerCase().includes(query)
+      return [label,f.legacy_code,...(f.aliases??[]),f.clan,f.branch_name,...(f.members ?? [])].join(" ").toLowerCase().includes(query)
     })
     const selected = choices.length === 1 ? choices[0][0] : house.value || (location.hash==="#annual"?"":location.hash.slice(1))
     options(house, choices, t("परिवार छान्नुहोस्", "Select household"), selected)

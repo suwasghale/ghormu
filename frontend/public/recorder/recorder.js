@@ -207,7 +207,7 @@ function render() {
     const q = search.value.trim().toLowerCase().replace(/[०-९]/g, n => String(n.charCodeAt(0) - 2406))
     select.replaceChildren(new Option("-", ""))
     for (const f of available) {
-      const values = [f.code, f.legacy_code, f.representative, f.clan, f.branch_name, ...(f.members ?? [])]
+      const values = [f.code, f.legacy_code,...(f.aliases??[]), f.representative, f.clan, f.branch_name, ...(f.members ?? [])]
       if (values.some(v => v?.toLowerCase().includes(q))) {
         select.add(new Option(f.code + " · " + f.representative, String(f.id)))
       }

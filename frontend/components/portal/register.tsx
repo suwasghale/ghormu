@@ -17,11 +17,11 @@ import { apiClient, ApiError } from "@/lib/api/client"
 
 type Translate = (ne: string, en: string) => string
 type Community = { role?: Role; slug: string; name: string; nepali_name: string; code_prefix: string }
-type Family = { id: number; code: string; representative: string; members?: string[]; legacy_code?: string; clan?: string; branch_name?: string }
+type Family = { id: number; code: string; representative: string; members?: string[]; legacy_code?: string; aliases?: string[]; clan?: string; branch_name?: string }
 
 function matchesFamily(f: Family, search: string) {
   const q = search.trim().toLowerCase().replace(/[०-९]/g, n => String(n.charCodeAt(0) - 2406))
-  return [f.code, f.representative, f.legacy_code, f.clan, f.branch_name, ...(f.members ?? [])]
+  return [f.code, f.representative, f.legacy_code, ...(f.aliases ?? []), f.clan, f.branch_name, ...(f.members ?? [])]
     .some(value => value?.toLowerCase().includes(q))
 }
 type Ceremony = { id: number; kind: string; recipient: string; date: string; host: number; gift_cost: string | null

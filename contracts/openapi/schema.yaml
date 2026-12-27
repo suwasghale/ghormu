@@ -2751,6 +2751,59 @@ paths:
               schema:
                 $ref: '#/components/schemas/PersonRecord'
           description: ''
+  /api/v1/communities/{slug}/tree/merges/:
+    get:
+      operationId: communities_tree_merges_list
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MergeLog'
+          description: ''
+    post:
+      operationId: communities_tree_merges_create
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MergeRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/MergeRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MergeRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MergeResult'
+          description: ''
   /api/v1/communities/{slug}/tree/priorities/:
     post:
       operationId: communities_tree_priorities_create
@@ -6521,6 +6574,11 @@ components:
           type: string
           readOnly: true
           nullable: true
+        aliases:
+          type: array
+          items:
+            type: string
+          readOnly: true
         members:
           type: array
           items:
@@ -6535,6 +6593,7 @@ components:
           readOnly: true
           default: ''
       required:
+      - aliases
       - branch_name
       - clan
       - code
@@ -11955,6 +12014,147 @@ components:
       - events
       - registered
       - roles
+    MergeLog:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        source:
+          type: integer
+          readOnly: true
+        target:
+          type: integer
+          readOnly: true
+        source_code:
+          type: string
+          readOnly: true
+        target_code:
+          type: string
+          readOnly: true
+        reason:
+          type: string
+          readOnly: true
+        approved_at:
+          type: string
+          format: date-time
+          readOnly: true
+        moved_people:
+          type: integer
+          readOnly: true
+        moved_payments:
+          type: integer
+          readOnly: true
+        approved_by:
+          type: string
+          format: uuid
+          description: Unique identifier for the user.
+          readOnly: true
+        reversed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        reversed_by:
+          type: string
+          format: uuid
+          description: Unique identifier for the user.
+          readOnly: true
+          nullable: true
+        reversal_reason:
+          type: string
+          readOnly: true
+      required:
+      - approved_at
+      - approved_by
+      - id
+      - moved_payments
+      - moved_people
+      - reason
+      - reversal_reason
+      - reversed_at
+      - reversed_by
+      - source
+      - source_code
+      - target
+      - target_code
+    MergeRequestActionEnum:
+      enum:
+      - preview
+      - approve
+      - reverse
+      type: string
+      description: |-
+        * `preview` - preview
+        * `approve` - approve
+        * `reverse` - reverse
+    MergeRequestRequest:
+      type: object
+      properties:
+        action:
+          $ref: '#/components/schemas/MergeRequestActionEnum'
+        source:
+          type: integer
+          minimum: 1
+        target:
+          type: integer
+          minimum: 1
+        ticket:
+          type: string
+          minLength: 1
+          maxLength: 1024
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 300
+        confirm:
+          type: string
+          minLength: 1
+          maxLength: 32
+        record:
+          type: integer
+          minimum: 1
+      required:
+      - action
+      - source
+      - target
+    MergeResult:
+      type: object
+      properties:
+        state:
+          type: string
+        blockers:
+          type: array
+          items:
+            type: string
+        source_name:
+          type: string
+        target_name:
+          type: string
+        source_code:
+          type: string
+        target_code:
+          type: string
+        people:
+          type: array
+          items:
+            type: string
+        payments:
+          type: integer
+        share_profile:
+          type: boolean
+        ticket:
+          type: string
+      required:
+      - blockers
+      - payments
+      - people
+      - share_profile
+      - source_code
+      - source_name
+      - state
+      - target_code
+      - target_name
     TreeHousehold:
       type: object
       properties:
@@ -11974,6 +12174,11 @@ components:
           type: string
           readOnly: true
           nullable: true
+        aliases:
+          type: array
+          items:
+            type: string
+          readOnly: true
         members:
           type: array
           items:
@@ -12016,6 +12221,7 @@ components:
           readOnly: true
           nullable: true
       required:
+      - aliases
       - ancestry
       - branch_name
       - clan
@@ -12070,6 +12276,11 @@ components:
     RegisterFormRequest:
       type: object
       properties:
+        reviewed_namesakes:
+          type: array
+          items:
+            type: integer
+            minimum: 1
         owner:
           type: string
           format: uuid
@@ -12118,6 +12329,13 @@ components:
     TreeSnapshot:
       type: object
       properties:
+        contribution_events:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: integer
+          nullable: true
         manage_handover:
           type: boolean
         dashboard:
@@ -12172,6 +12390,7 @@ components:
       - changes
       - community
       - contacts
+      - contribution_events
       - dashboard
       - delegations
       - families

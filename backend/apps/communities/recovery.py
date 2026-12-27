@@ -26,6 +26,7 @@ SCOPE = {
     m.AncestralBranch: "community",
     m.HandoverPlan: "community",
     m.Family: "community",
+    m.HouseholdMerge: "community",
     m.FamilyPerson: "family__community",
     m.HandoverMember: "plan__community",
     m.Ceremony: "host__community",
@@ -79,7 +80,7 @@ class InvalidArchive(Exception):
 
 
 def scoped(model, community):
-    return model.objects.filter(**{SCOPE[model]: community})
+    return model._base_manager.filter(**{SCOPE[model]: community})
 
 
 def collect(community):
@@ -225,7 +226,8 @@ class Recovery(AssignedCommunityMixin, generics.GenericAPIView):
             ):
                 result["state"] = "occupied"
             elif any(
-                model.objects.filter(pk__in=keys[model]).exists() for model in SCOPE
+                model._base_manager.filter(pk__in=keys[model]).exists()
+                for model in SCOPE
             ):
                 result["state"] = "conflict"
             elif action == "preview":

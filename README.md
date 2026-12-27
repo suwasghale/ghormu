@@ -568,6 +568,25 @@ Each branch shows households with no flags divided by registered households. Sel
 
 **Print checklist** prints the filtered households with codes, representatives, branches, issue categories and space for handwritten notes. It omits contact values, exemption reasons and the rest of the family tree. Keep the printed names private.
 
+### Household identity and duplicate review
+
+Open **Family tree → Household verification**. Select **All households** to search beyond flagged records. Search by current or former code, representative, former representative, member, linked parent or partner. English and Nepali digits work in family codes. The name check handles spacing, punctuation and simple spelling mistakes in the same script. It does not transliterate or decide that two people are the same.
+
+Use **Compare two households** to check any two codes or select **Compare with** beside a potential match. Check the branch, people, relatives, earlier splits and contribution classifications. Owners can see which ceremony IDs have a contribution from both codes in the last synced tree. Amounts and correction notes stay out of the comparison. If history is unavailable or the copy is out of date, refresh as an owner before deciding. The initial comparison is read-only. Shared names, phones, emails or ceremonies never trigger an automatic merge.
+
+When assigning a new permanent code, check the names shown before confirming. The server rechecks exact representative names within the branch during sync. If another phone registered a namesake, review the refreshed record and discard the pending request. Submit a new registration only if these are separate households. The spreadsheet importer retains its stricter exact-match checks. Register confirmed namesakes individually.
+
+### Owner approval for household merges
+
+Apply migration 0026_household_merges before serving the updated API. Compare offline if needed. Approval and reversal require the owner account online. Sync all devices first, including older offline copies. Registered recording sessions must be finished. The server cannot detect unregistered offline changes.
+
+1. In **Family tree → Household verification → Compare two households**, select the household to keep first and the duplicate second. Verify that the records describe one contributing household. Two people with the same name may still represent separate households.
+2. Choose **Check merge online**. Check the direction, member names and payment count. The first household keeps its representative and contact details. The duplicate contact stays with the archived registration. Review the retained contact manually. The second household’s current and legacy codes remain reserved and searchable.
+3. Type the second code and give a reason. Approval expires after ten minutes or a relevant change. People keep their IDs and relationship links. Both people remain in the tree even when names match. If both households have contribution profiles, the duplicate profile changes to shared. Eligible payment records move with their original IDs, amounts and correction history.
+4. Refresh downloaded registers. Use **Household merge history** to check an interrupted approval before retrying. To undo, provide the original code and a reason. Reversal requires unchanged records, including the related ceremonies, ledger and access history. Both actions are logged. Community backups include archived households and merge records.
+
+A merge is blocked for overlapping ceremony payments, a host contributing to itself, protected lineage, different assigned branches or dependent records that cannot be reassigned safely. These include the duplicate’s invitations, accounts, hosted ceremonies, handover roles, meeting records and financial obligations. Keep those registrations separate. Never delete historical records to bypass a block.
+
 ### Household succession and separation
 
 In **Family tree → Choose representative or split household**, select the effective date in BS. Check the AD preview, names and household code before confirming. Offline changes remain in the encrypted tree until the original account reconnects. A stale household or roster needs review. Dates document when a change happened. Updates take effect on sync and leave past contributions and existing invitation lists intact.

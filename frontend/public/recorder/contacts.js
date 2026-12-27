@@ -37,7 +37,7 @@ export function contactRegister(parent,data,ui) {
       const c=pending??saved.get(f.id)
       if(activeGroup!=="all" && activeGroup!==(c?.residence??"missing")) continue
       if(activeMethod==="pending" ? !pending : activeMethod!=="all" && activeMethod!==(c?.channel??"missing")) continue
-      const values=[title(f),f.legacy_code,f.clan,f.branch_name,...(f.members??[]),c?.place,
+      const values=[title(f),f.legacy_code,...(f.aliases??[]),f.clan,f.branch_name,...(f.members??[]),c?.place,
         c?.recipient,c?.phone,c?.email,c?.backup_name,c?.backup_phone,c?.backup_email]
       if(!values.join(" ").toLowerCase().includes(q)) continue
       const row=add(list,"article")

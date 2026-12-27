@@ -12,6 +12,7 @@ from . import (
     households,
     invitations,
     meetings,
+    merges,
     onboarding,
     recovery,
     roles,
@@ -21,6 +22,7 @@ from . import (
 )
 
 urlpatterns = [
+    path("<slug:slug>/tree/merges/", merges.HouseholdMerges.as_view()),
     path("<slug:slug>/ceremonies/<int:event>/devices/", devices.Recorders.as_view()),
     path("<slug:slug>/roles/", roles.Assignments.as_view()),
     path(

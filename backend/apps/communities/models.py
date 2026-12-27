@@ -49,7 +49,19 @@ class HandoverPlan(models.Model):
         return str(self.pk)
 
 
+class ActiveFamilies(models.Manager):
+    def get_queryset(self):
+        return super().get_queryset().filter(merged_into__isnull=True)
+
+
 class Family(models.Model):
+    objects = ActiveFamilies()
+    all_objects = models.Manager()
+    merged_into = models.ForeignKey(
+        "self", null=True, on_delete=models.PROTECT, related_name="+", editable=False
+    )
+    aliases = models.JSONField(default=list, blank=True, editable=False)
+
     handover_plan = models.ForeignKey(
         HandoverPlan, null=True, editable=False, on_delete=models.PROTECT
     )
@@ -904,3 +916,26 @@ class RecordingDevice(models.Model):
 
     def __str__(self):
         return f"{self.ceremony_id} / {self.label} / {self.pk}"
+
+
+class HouseholdMerge(models.Model):
+    community = models.ForeignKey(Community, on_delete=models.PROTECT)
+    source = models.ForeignKey(Family, on_delete=models.PROTECT, related_name="+")
+    target = models.ForeignKey(Family, on_delete=models.PROTECT, related_name="+")
+    source_code = models.CharField(max_length=32)
+    target_code = models.CharField(max_length=32)
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    approved_at = models.DateTimeField(auto_now_add=True)
+    reason = models.CharField(max_length=300)
+    snapshot = models.JSONField()
+    after = models.CharField(max_length=64)
+    reversed_at = models.DateTimeField(null=True)
+    reversed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, related_name="+"
+    )
+    reversal_reason = models.CharField(max_length=300, blank=True)
+
+    def __str__(self):
+        return f"{self.source_code} → {self.target_code}"

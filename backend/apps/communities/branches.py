@@ -1,3 +1,5 @@
+import unicodedata
+
 from django.db import transaction
 from django.db.models import Max
 from django.shortcuts import get_object_or_404
@@ -23,7 +25,14 @@ class BranchForm(serializers.Serializer):
     name = serializers.CharField(max_length=80)
 
 
+def identity_name(value):
+    return " ".join(unicodedata.normalize("NFC", value).lower().split())
+
+
 class RegisterForm(serializers.Serializer):
+    reviewed_namesakes = serializers.ListField(
+        child=serializers.IntegerField(min_value=1), required=False
+    )
     owner = serializers.UUIDField()
     submission_id = serializers.UUIDField()
     ancestry = serializers.IntegerField(min_value=1)
@@ -40,7 +49,9 @@ class Registration(serializers.ModelSerializer):
 
 def allocate(branch):
     # All callers hold the community lock, including household splits.
-    last = Family.objects.filter(ancestry=branch).aggregate(n=Max("serial"))["n"] or 0
+    last = (
+        Family.all_objects.filter(ancestry=branch).aggregate(n=Max("serial"))["n"] or 0
+    )
     return numbered_home(branch, last + 1)
 
 
@@ -100,7 +111,7 @@ class RegisterHousehold(BranchWrite):
             AncestralBranch, community=community, pk=data["ancestry"]
         )
         token = data["submission_id"]
-        existing = Family.objects.filter(registration_id=token).first()
+        existing = Family.all_objects.filter(registration_id=token).first()
         if existing:
             if (
                 existing.ancestry_id != branch.pk
@@ -111,6 +122,20 @@ class RegisterHousehold(BranchWrite):
             return Response(Registration(existing).data)
         values = allocate(branch)
         if data["family"] is None:
+            # Recheck inside the same community lock as code allocation. A
+            # different phone may have registered a namesake since download.
+            target = identity_name(data["representative"])
+            namesakes = {
+                pk
+                for pk, name in Family.objects.filter(
+                    community=community, ancestry=branch
+                ).values_list("pk", "representative")
+                if identity_name(name) == target
+            }
+            if namesakes != set(data.get("reviewed_namesakes", ())):
+                raise ValidationError(
+                    "Refresh and review matching households before registering."
+                )
             family = Family.objects.create(
                 community=community,
                 registration_id=token,

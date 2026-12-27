@@ -276,3 +276,31 @@ def test_two_recorders_hold_handover_until_finished_or_released(
     assert released["released_by"] and not released["synced_at"]
     assert api_client.post(path + "handover/", close).status_code == 200
     assert post("register", token=str(uuid4()), label="Late").status_code == 400
+
+
+def test_comparison_history_is_scoped_and_owner_only(api_client, setup, user):
+    grant, (event, _), giver = setup
+    foreign = Community.objects.create(slug="other", code_prefix="OT", name="Other")
+    outsider = Family.objects.create(
+        community=foreign, code="OT01", representative="Other"
+    )
+    other = Ceremony.objects.create(
+        host=outsider, kind="other", recipient="Other", date="2026-12-01"
+    )
+    for ceremony, home in (
+        (event, giver),
+        (other, outsider),
+        (other, giver),
+        (event, outsider),
+    ):
+        Contribution.objects.create(
+            ceremony=ceremony,
+            family=home,
+            amount=45,
+            contributor="Test",
+            recorded_by=user,
+        )
+    response = api_client.get(base + "tree/")
+    assert response.json()["contribution_events"] == {str(giver.pk): [event.pk]}
+    grant("secretary")
+    assert api_client.get(base + "tree/").json()["contribution_events"] is None

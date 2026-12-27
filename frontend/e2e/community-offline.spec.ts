@@ -363,7 +363,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v30")
+      const cache = await caches.open("ceremony-recorder-shell-v32")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")
@@ -1023,6 +1023,8 @@ test("family tree follows generations and syncs an encrypted offline child", asy
     expect(people).toHaveLength(3)
     await context.setOffline(true)
     page.on("dialog",d=>d.accept())
+    await page.getByLabel("Find by name or household code").fill("Maya")
+    await expect(page.locator("#results")).toContainText("Sonam")
     await page.getByText("Choose representative or split household").click()
     await form.getByLabel("Change type").selectOption("split")
     await form.getByRole("checkbox",{name:/Dawa/}).check()
@@ -1382,6 +1384,9 @@ test("review a branch import offline and reconcile a lost response without dupli
     await expect(page.locator("#onboarding")).toContainText("Duplicate representative")
     await expect(page.locator("#onboarding")).toContainText("Check parent ref")
     await expect(page.getByText("Confirm import")).toHaveCount(0)
+    await input.fill(sheet.replace("Sonam","Mayaa"))
+    await page.getByText("Review import").click()
+    await expect(page.locator("#onboarding")).toContainText("Check similar names")
     await input.fill(sheet)
     await page.getByText("Review import").click()
     await expect(page.locator("#onboarding")).toContainText("← Maya")
@@ -1431,7 +1436,7 @@ test("offline household review filters branches and prints only a private checkl
     res.setHeader("Content-Type","application/json")
     if(url==="/api/proxy/auth/me") return res.end(JSON.stringify({data:{id:owner}}))
     if(url==="/api/proxy/communities/ghale/tree") return res.end(JSON.stringify({
-      owner,community:"ghale",as_of:new Date().toISOString(),people,changes:[],families,contacts,residences:[],
+      owner,community:"ghale",as_of:new Date().toISOString(),people,changes:[],families,contacts,residences:[],contribution_events:{"2":[9,10],"3":[9]},
       branches:[{id:4,number:1,clan:"Example",name:"East"}],
     }))
     res.writeHead(404).end()
@@ -1461,6 +1466,11 @@ test("offline household review filters branches and prints only a private checkl
     await expect(review.locator("article")).toHaveCount(1)
     await expect(review.locator("article")).toContainText("Parent relationship")
     await expect(review.locator("article")).toContainText("Contribution eligibility")
+    expect(await page.evaluate(()=>document.body.scrollWidth<=innerWidth)).toBe(true)
+    await review.getByText("Compare with GH-01-03").click()
+    await expect(review).toContainText("Both households contributed to the same ceremony · #9")
+    await expect(review).toContainText("Check both receipts")
+    await expect(review).not.toContainText("private@example")
     expect(await page.evaluate(()=>document.body.scrollWidth<=innerWidth)).toBe(true)
     await review.getByText("Review handover").click()
     await expect(page.locator("#overview").getByRole("combobox",{name:"Host household",exact:true})).toHaveValue("2")
@@ -1549,6 +1559,79 @@ test("succession preserves the household after an encrypted offline restart", as
     await page.getByText("Household history").click()
     await expect(page.locator("#actions")).toContainText("GH-01 · Pema → Dawa")
   } finally {
+    server.closeAllConnections()
+    await new Promise<void>(resolve=>server.close(()=>resolve()))
+  }
+})
+
+
+test("owner previews a merge, finds the previous code and reverses it",async ({page})=>{
+  const owner="3dc7111a-c023-4bb9-a74a-ce75d85cf5d9"
+  const actions:string[]=[]
+  const pair={source:2,target:1,source_code:"GH-01-02",target_code:"GH-01-01"}
+  let merged=false
+  const server=createServer(async(req,res)=>{
+    const url=new URL(req.url!,"http://localhost").pathname
+    if(isAsset(url)){
+      res.setHeader("Content-Type",assetType(url))
+      return res.end(await readFile(path.join(process.cwd(),"public",url)))
+    }
+    res.setHeader("Content-Type","application/json")
+    const json=(payload:unknown)=>res.end(JSON.stringify(payload))
+    if(url.endsWith("/auth/me")) return json({data:{id:owner}})
+    if(url.endsWith("/tree")) return json({
+      owner,community:"ghale",manage_handover:true,as_of:new Date().toISOString(),changes:[],contacts:[],branches:[],
+      contribution_events:{},people:[],families:[
+        {id:1,code:pair.target_code,representative:"Dawa",aliases:merged?[pair.source_code]:[]},
+        ...merged?[]:[{id:2,code:pair.source_code,representative:"Dawaa"}],
+      ]
+    })
+    if(url.endsWith("/tree/merges")){
+      if(req.method==="GET") return json([{...pair,id:4,approved_at:new Date().toISOString(),reason:"Checked",approved_by:owner}])
+      const chunks=[]
+      for await(const chunk of req) chunks.push(chunk)
+      const body=JSON.parse(Buffer.concat(chunks).toString())
+      if(body.source!==2 || body.target!==1) return res.writeHead(400).end()
+      actions.push(body.action)
+      if(body.action==="preview") return json({...pair,people:[],payments:0,ticket:"test",blockers:[]})
+      if(body.confirm!==pair.source_code || !body.reason || (body.ticket!=="test" && body.record!==4)) return res.writeHead(400).end()
+      merged=body.action==="approve"
+      return json({state:body.action})
+    }
+    res.writeHead(404).end()
+  })
+  await new Promise<void>(resolve=>server.listen(0,"127.0.0.1",resolve))
+  try{
+    const origin="http://127.0.0.1:"+(server.address() as AddressInfo).port
+    await page.setViewportSize({width:375,height:740})
+    await page.goto(origin+"/recorder/tree.html?community=ghale&lang=en#verification")
+    await page.getByText("Continue online only").click()
+    const review=page.locator("#verification")
+    await review.getByText("Compare two households").click()
+    await review.getByLabel("First household").selectOption("1")
+    await review.getByLabel("Second household").selectOption("2")
+    await review.getByText("Check merge online").click()
+    const approve=review.getByRole("button",{name:"Approve merge"})
+    await expect(approve).toBeVisible()
+    expect(actions).toEqual(["preview"])
+    page.on("dialog",d=>d.accept())
+    const fill=async()=>{
+      await review.getByLabel("Reason",{exact:true}).fill("Checked")
+      await review.getByLabel(/Type the code/).fill(pair.source_code)
+    }
+    await fill()
+    await approve.click()
+    await expect(review.locator("article")).toHaveCount(1)
+    await review.getByLabel("Code or representative").fill(pair.source_code)
+    await expect(review.locator("article")).toContainText("Merged codes")
+    await review.getByText("Household merge history").click()
+    await review.getByText("Load merge history").click()
+    await review.getByText("Reverse if records are unchanged").click()
+    await fill()
+    await review.getByRole("button",{name:"Reverse merge"}).click()
+    await expect(review.locator("article")).toHaveCount(2)
+    expect(actions).toEqual(["preview","approve","reverse"])
+  }finally{
     server.closeAllConnections()
     await new Promise<void>(resolve=>server.close(()=>resolve()))
   }

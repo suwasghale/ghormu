@@ -24,6 +24,7 @@ from .models import (
     AncestralBranch,
     Ceremony,
     Community,
+    Contribution,
     Family,
     FamilyPerson,
     HandoverMember,
@@ -134,6 +135,9 @@ class GrantRecord(serializers.ModelSerializer):
 
 
 class TreeSnapshot(serializers.Serializer):
+    contribution_events = serializers.DictField(
+        child=serializers.ListField(child=serializers.IntegerField()), allow_null=True
+    )
     manage_handover = serializers.BooleanField()
     dashboard = DashboardSnapshot()
     sagun = SagunRecord(many=True)
@@ -227,7 +231,23 @@ class FamilyTree(AssignedCommunityMixin, generics.GenericAPIView):
 
     @extend_schema(responses=TreeSnapshot)
     def get(self, request, slug):
+        # Only the owner can compare contribution histories. Keep amounts,
+        # contributors and correction notes out of the offline tree.
+        contribution_events = None
+        if self.role == "owner":
+            contribution_events = {}
+            entries = (
+                Contribution.objects.filter(
+                    family__community=self.community,
+                    ceremony__host__community=self.community,
+                )
+                .values_list("family_id", "ceremony_id")
+                .order_by("family_id", "ceremony_id")
+            )
+            for family, event in entries:
+                contribution_events.setdefault(str(family), []).append(event)
         snapshot = {
+            "contribution_events": contribution_events,
             "manage_handover": self.role == "owner",
             "dashboard": overview(self.community),
             "owner": request.user.pk,
@@ -238,10 +258,10 @@ class FamilyTree(AssignedCommunityMixin, generics.GenericAPIView):
             .prefetch_related("invitations", "records", "ceremony__contribution_set")
             .order_by("-updated_at"),
             "contacts": HouseholdContact.objects.filter(
-                family__community=self.community
+                family__community=self.community, family__merged_into=None
             ).order_by("family_id"),
             "residences": ResidenceChange.objects.filter(
-                family__community=self.community
+                family__community=self.community, family__merged_into=None
             ).order_by("-pk"),
             "open_events": with_verifiers(
                 Ceremony.objects.filter(
@@ -259,7 +279,7 @@ class FamilyTree(AssignedCommunityMixin, generics.GenericAPIView):
             .prefetch_related("people", "handover_plan__members__person"),
             "people": self.people(),
             "changes": HouseholdChange.objects.filter(
-                family__community=self.community
+                family__community=self.community, family__merged_into=None
             ).order_by("-pk"),
         }
         return Response(
@@ -408,13 +428,15 @@ def succeed(previous, successor, effective, user):
 
 
 def next_branch_code(family):
-    codes = Family.objects.filter(parent=family).values_list("code", flat=True)
+    codes = Family.all_objects.filter(parent=family).values_list("code", flat=True)
     numbers = [code.rsplit("-", 1)[-1] for code in codes]
     number = max((int(n) for n in numbers if n.isdecimal()), default=0) + 1
     code = f"{family.code}-{number}"
     if len(code) > 32:
         raise ValidationError("Branch code is too long.")
-    while Family.objects.filter(community=family.community, legacy_code=code).exists():
+    while Family.all_objects.filter(
+        community=family.community, legacy_code=code
+    ).exists():
         number += 1
         code = f"{family.code}-{number}"
         if len(code) > 32:

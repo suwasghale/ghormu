@@ -92,3 +92,39 @@ def test_branch_numbering_and_assignment(api_client, user, other_user):
         == 404
     )
     assert not Family.objects.filter(community=other).exists()
+
+
+def test_offline_name_collision_needs_fresh_review(api_client, user):
+    group = Community.objects.get(slug="ghale")
+    group.administrators.add(user)
+    api_client.force_authenticate(user)
+    branch = api_client.post(
+        tree + "branches/",
+        {"owner": str(user.pk), "clan": "Lhapen", "name": "One"},
+        format="json",
+    ).json()
+
+    def register(**fields):
+        body = {
+            "owner": str(user.pk),
+            "ancestry": branch["id"],
+            "family": None,
+            "revision": 0,
+            "submission_id": str(uuid4()),
+            "representative": "Dawa Ghale",
+            **fields,
+        }
+        return api_client.post(tree + "register/", body, format="json")
+
+    first = register().json()
+    assert register(representative=" dawa    GHALE ").status_code == 400
+    assert register(reviewed_namesakes=[first["id"] + 1]).status_code == 400
+    token = str(uuid4())
+    second = register(reviewed_namesakes=[first["id"]], submission_id=token)
+    assert second.status_code == 200 and second.json()["code"] == "GH-01-02"
+    assert (
+        register(reviewed_namesakes=[first["id"]], submission_id=token).json()
+        == second.json()
+    )
+    assert register(reviewed_namesakes=[first["id"]]).status_code == 400
+    assert Family.objects.filter(community=group).count() == 2

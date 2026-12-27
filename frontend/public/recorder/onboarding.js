@@ -1,3 +1,5 @@
+import { nameMatch } from "./verification.js"
+
 const header="ref,branch,representative,role,parent,married,separated,area,place"
 const parentRoles=new Map([
   ["bhanja",["cheli"]],["bhanji",["cheli"]],
@@ -115,6 +117,14 @@ export function onboarding(root,data,{t,add,button,field,branchLabel,dirty,saveB
     }
     add(result,"strong",t("नयाँ घर","New households")+" · "+rows.length)
     const names=new Map(rows.map(r=>[r.ref,r.representative]))
+    for(const [i,row] of rows.entries()){
+      const branch=data.branches.find(b=>b.number===row.branch)
+      const similar=[
+        ...data.families.filter(f=>f.ancestry===branch?.id && nameMatch(f.representative,row.representative)).map(f=>f.code+" · "+f.representative),
+        ...rows.slice(0,i).filter(r=>r.branch===row.branch && nameMatch(r.representative,row.representative)).map(r=>r.ref+" · "+r.representative)
+      ]
+      if(similar.length) add(result,"p",t("मिल्दो नाम जाँच्नुहोस्","Check similar names")+" · "+row.ref+" · "+row.representative+" ↔ "+similar.join(", "))
+    }
     for(const r of rows) add(result,"p",[r.ref,r.representative,branchLabel(data.branches.find(b=>b.number===r.branch)),roles[r.role],r.parent&&"← "+names.get(r.parent),r.area,r.place].filter(Boolean).join(" · "))
     button(result,t("घर दर्ता गर्नुहोस्","Confirm import"),async()=>{
       const summary=t("नयाँ घर","New households")+" · "+rows.length

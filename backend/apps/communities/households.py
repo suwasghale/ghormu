@@ -398,7 +398,11 @@ class ManageHouseholds(AssignedCommunityMixin, generics.GenericAPIView):
         form = self.get_serializer(data=request.data)
         form.is_valid(raise_exception=True)
         data = form.validated_data
-        family = get_object_or_404(Family, community=self.community, pk=data["family"])
+        family = get_object_or_404(
+            Family.objects.select_for_update(),
+            community=self.community,
+            pk=data["family"],
+        )
         member = get_object_or_404(
             get_user_model(),
             email=data["email"].lower(),

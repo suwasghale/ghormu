@@ -50,6 +50,7 @@ class AssignedCommunities(generics.ListAPIView):
 
 
 class FamilySerializer(serializers.ModelSerializer):
+    aliases = serializers.ListField(child=serializers.CharField(), read_only=True)
     members = serializers.SlugRelatedField(
         source="people", many=True, read_only=True, slug_field="name"
     )
@@ -66,6 +67,7 @@ class FamilySerializer(serializers.ModelSerializer):
             "representative",
             "parent",
             "legacy_code",
+            "aliases",
             "members",
             "branch_name",
             "clan",
@@ -87,7 +89,7 @@ class FamilySerializer(serializers.ModelSerializer):
             )
         if not re.fullmatch(pattern, code):
             raise ValidationError({"code": "Invalid family code."})
-        if Family.objects.filter(community=community, legacy_code=code).exists():
+        if Family.all_objects.filter(community=community, legacy_code=code).exists():
             raise ValidationError("This code is reserved by an existing household.")
         attrs["code"] = code
         return attrs
@@ -358,6 +360,12 @@ class CommunityRegister(AssignedCommunityMixin, generics.ListCreateAPIView):
 
 
 class RosterFamily(serializers.ModelSerializer):
+    def to_representation(self, instance):
+        result = super().to_representation(instance)
+        if instance.aliases:
+            result["aliases"] = instance.aliases
+        return result
+
     class Meta:
         model = Family
         fields = ("id", "code", "representative")
@@ -432,6 +440,8 @@ class Contributions(CommunityRegister):
             host__community=self.community,
         )
         data = serializer.validated_data
+        if not Family.objects.filter(pk=data["family"].pk, community=group).exists():
+            raise ValidationError("Refresh the family register before recording.")
         token = data.pop("recorder_token", None)
         if (
             token
