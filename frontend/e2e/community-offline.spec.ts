@@ -413,7 +413,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v39")
+      const cache = await caches.open("ceremony-recorder-shell-v40")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")
@@ -1758,7 +1758,7 @@ test("110-household pilot survives a simulated 72-hour outage and two phones rec
     const body = JSON.parse(Buffer.concat(chunks).toString())
     if (url.endsWith("/devices")) {
       if (!phones.has(body.token)) phones.set(body.token, phones.size+1)
-      return json({id:phones.get(body.token),label:"Pilot",finished_at:null})
+      return json({id:phones.get(body.token),label:"Pilot",finished_at:null,assigned_families:account==="A"?[2,4]:[3]})
     }
     if (!url.endsWith("/contributions") || body.offline_owner !== account || !phones.has(body.recorder_token)) {
       return res.writeHead(403).end()
@@ -1799,6 +1799,12 @@ test("110-household pilot survives a simulated 72-hour outage and two phones rec
         await page.reload()
         await page.locator("#pass").fill(pass)
         await page.locator("#open").click()
+        await expect(page.locator("#assignedHomes summary")).toContainText("0/2")
+        await page.locator("#assignedHomes summary").click()
+        await expect(page.locator("#assignedHomes button")).toHaveCount(2)
+        await page.locator("#assignedHomes button").first().click()
+        await expect(page.locator("#family")).toHaveValue("2")
+        await page.locator("#assignedHomes summary").click()
         await page.locator("#practiceOpen").click()
         const practice = page.getByRole("dialog")
         await expect(practice).toContainText("Unlocked offline.")

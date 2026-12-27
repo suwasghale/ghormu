@@ -7,7 +7,7 @@ import "@/public/recorder/dashboard.css"
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react"
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Settlement, useSettlement } from "./settlement"
-import { RecorderList, useRecorders } from "./recorders"
+import { Assignments, RecorderList, useRecorders } from "./recorders"
 import { RoleManager, labels, type Role } from "./roles"
 import { Backups } from "./backups"
 import { FamilyAccounts } from "./accounts"
@@ -229,6 +229,7 @@ function Ledger({ role, ceremony, events, families, t }: { role: Role; ceremony:
         {t("हिसाब ताजा गर्नुहोस्", "Refresh reconciliation")}
       </button>
     </div>
+    {role === "owner" && ceremony.gift_cost === null && <Assignments key={base} query={devices} path={base + "/devices"} ceremony={ceremony} families={families} received={rows} t={t} />}
     {role !== "auditor" && <RecorderList query={devices} path={base + "/devices"} role={role} t={t} />}
     {canRecord && ceremony.gift_cost === null && remaining.length > 0 && <WriteForm path={base + "/contributions"} title={t("योगदान दर्ता गर्नुहोस्", "Record contribution")} t={t}>
       {finance ? <GivingHousehold families={remaining} ceremony={ceremony} group={group} t={t} /> :

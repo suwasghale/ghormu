@@ -75,7 +75,8 @@ it("blocks handover until the owner reconciles an unavailable phone", async () =
   const sources: Record<string, unknown> = {
     communities: [{ slug: "ghale", name: "Ghale", role: "owner" }],
     [base + "/families"]: [{id:1, code:"GH01", representative:"Host"}, {id:2,code:"GH02",representative:"House"}],
-    [base + "/ceremonies"]: [{id:1,host:1,date:"2026-09-02",kind:"marriage", recipient:"Host",gift_cost:null}],
+    [base + "/ceremonies"]: [{id:1,host:1,date:"2026-09-02",kind:"marriage", recipient:"Host",gift_cost:null,
+      readiness:{expected:[2],invitations:{sent:1},present:0,attending:0,absent:0,requests:0}}],
     [base + "/ceremonies/1/contributions"]: [{id:1,family:2,amount:"100",contributor:"Giver", revision:0}],
     [base + "/accounts"]: { accounts: [], requests: [] },
     [base + "/ceremonies/1/cash-counts"]: { collectors: [{ label:"Account", collector:"a", basis:{"1":0}, expected:"100.00", balanced:true, history:[] }] },
@@ -91,6 +92,16 @@ it("blocks handover until the owner reconciles an unavailable phone", async () =
   render(<Portal english />)
   await screen.findByText("Awaiting finish · 1 / 1")
   expect(screen.queryByText("Finalize handover")).toBeNull()
+  const put = vi.spyOn(apiClient,"put").mockImplementation(async () => {
+    sources[path] = [{id:7,label:"Desk",finished_at:null,assigned_families:[2]}]
+    return sources[path]
+  })
+  fireEvent.click(screen.getByText("Household assignments"))
+  fireEvent.click(screen.getByText("Assign households"))
+  fireEvent.click(screen.getByText("Redistribute across open phones"))
+  fireEvent.click(screen.getByText("Save assignments"))
+  await screen.findByText("Saved. Sync each phone to receive the list.")
+  expect(put).toHaveBeenCalledWith(path,{phones:[{device:7,previous:[],families:[2]}]})
   fireEvent.click(screen.getByText("Release unavailable phone"))
   await screen.findByText("Finalize handover")
   expect(post).toHaveBeenCalledWith(path,{action:"release",device:7,reason:"Checked paper receipts"})

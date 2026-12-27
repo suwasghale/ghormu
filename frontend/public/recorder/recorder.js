@@ -310,6 +310,30 @@ function render() {
     filterFamilies()
     select.focus()
   }
+  const panel = byId("assignedHomes")
+  const assigned = new Set(pack.device?.assigned_families ?? [])
+  const remaining = available.filter(home => assigned.has(home.id))
+  panel.hidden = !assigned.size || finished || pack.closed
+  panel.replaceChildren()
+  if (!panel.hidden) {
+    const title = document.createElement("summary")
+    title.textContent = t("यो फोनका घर · सिङ्क भयो","Assigned here · synced") + " " +
+      pack.received.filter(row => assigned.has(row.family)).length + "/" + assigned.size
+    const hint = document.createElement("p")
+    hint.textContent = t("पछिल्लो सिङ्कको सूची। बाँकी घर छान्नुहोस् वा तल सबै घर खोज्नुहोस्।",
+      "Last synced list. Choose a remaining household or search all households below.")
+    panel.append(title,hint)
+    if (pack.families.filter(home => assigned.has(home.id)).length !== assigned.size) {
+      hint.textContent = t("केही घर भेटिएनन्। व्यवस्थापकसँग जाँच्नुहोस्।","Some assigned households are missing. Check with the owner.")
+    }
+    for (const home of remaining) {
+      const button = document.createElement("button")
+      button.type = "button"
+      button.textContent = home.code + " · " + home.representative
+      button.onclick = () => choose(home.id)
+      panel.append(button)
+    }
+  }
   select.onchange = () => choose(select.value)
   function filterFamilies() {
     const matches = lookup(search.value)

@@ -1,5 +1,7 @@
 "use client"
 
+import { householdSearch } from "@/public/recorder/household-search.js"
+import { splitRoster } from "@/public/recorder/rehearsal.js"
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { apiClient } from "@/lib/api/client"
@@ -9,6 +11,7 @@ type Device = {
   id: number
   label: string
   collector: string
+  assigned_families?: number[]
   synced_at: string | null
   finished_at: string | null
   released: boolean
@@ -81,4 +84,77 @@ export function RecorderList({ query, path, role, t }: {
     </div>)}
     {error && <p role="alert">{t("फेरि प्रयास गर्नुहोस्।", "Release not confirmed. Refresh and check the reason (240 characters maximum).")}</p>}
   </section>
+}
+
+
+type Home = {id:number; code:string; representative:string}
+type PlanEvent = {host:number; readiness?: {expected:number[] | null} | null}
+
+export function Assignments({query, path, ceremony, families, received, t}: {
+  query: ReturnType<typeof useRecorders>; path:string; ceremony:PlanEvent
+  families:Home[]; received:{family:number}[]; t:Translate
+}) {
+  const [draft,setDraft] = useState<{phones:Device[]; byHome:Record<number,number>} | null>(null)
+  const [busy,setBusy] = useState(false)
+  const [message,setMessage] = useState("")
+  const [search,setSearch] = useState("")
+  const phones = draft?.phones ?? query.data ?? []
+  const open = phones.filter(phone => !phone.finished_at)
+  const invited = new Set(ceremony.readiness?.expected)
+  const homes = families.filter(home => invited.has(home.id) && home.id !== ceremony.host)
+  const paid = new Set(received.map(row => row.family))
+  const byHome:Record<number,number> = draft?.byHome ?? Object.fromEntries(
+    phones.flatMap(phone => (phone.assigned_families ?? []).map(id => [id,phone.id])))
+  if (!invited.size || !phones.length || query.isError) return null
+  function divide() {
+    const teams = splitRoster(ceremony,families,open.length)
+    if (!teams) return
+    const next:Record<number,number> = {}
+    teams.forEach((team,i) => team.forEach(({home}) => { next[home.id] = open[i].id }))
+    setDraft({phones,byHome:next})
+  }
+  async function save() {
+    setBusy(true)
+    setMessage("")
+    try {
+      await apiClient.put(path,{phones:phones.map(phone => ({
+        device:phone.id, previous:phone.assigned_families ?? [],
+        families:homes.filter(home => byHome[home.id] === phone.id).map(home => home.id),
+      }))})
+      setDraft(null)
+      setMessage(t("सुरक्षित भयो। सबै फोन सिङ्क गर्नुहोस्।","Saved. Sync each phone to receive the list."))
+    } catch {
+      setMessage(t("सूची जाँचेर फेरि सम्पादन गर्नुहोस्।","Save unconfirmed. Cancel edits and check the refreshed list."))
+    } finally {
+      await query.refetch()
+      setBusy(false)
+    }
+  }
+  return <details className="space-y-3 print:hidden">
+    <summary className="cursor-pointer py-3 font-semibold">{t("घर बाँडफाँट","Household assignments")}</summary>
+    <p>{t("जुनसुकै फोनबाट सिङ्क भएका रसिद।","Synced receipts from any phone.")} {t("तोक्न बाँकी","Unassigned")} · {homes.filter(h=>!byHome[h.id]).length}</p>
+    {phones.map(phone => {
+      const list = homes.filter(h=>byHome[h.id]===phone.id)
+      return <p key={phone.id} className="wrap-anywhere">#{phone.id} {phone.label} · {phone.collector} · {list.filter(h=>paid.has(h.id)).length}/{list.length}
+        {phone.finished_at && t(" · बन्द"," · Finished")}</p>
+    })}
+    {message && <p role="status">{message}</p>}
+    {!draft ? <button type="button" className="min-h-11 underline" disabled={busy || homes.length!==invited.size || !open.length}
+      onClick={()=>{setMessage("");setSearch("");setDraft({phones,byHome})}}>{t("घर तोक्नुहोस्","Assign households")}</button> :
+    <fieldset disabled={busy} className="min-w-0 space-y-3">
+      <button type="button" disabled={open.length>homes.length} onClick={divide} className="min-h-11 underline">{t("खुला फोनमा बराबर बाँड्नुहोस्","Redistribute across open phones")}</button>
+      <input type="search" className="block min-h-11 w-full rounded border px-2" aria-label={t("घर खोज्नुहोस्","Find invited household")} placeholder={t("नाम वा कोड","Name or code")} value={search} onChange={e=>setSearch(e.target.value)} />
+      <div className="max-h-80 space-y-3 overflow-auto">
+        {householdSearch(homes)(search).map((home:Home)=><label key={home.id} className="block">{home.code} · {home.representative} {paid.has(home.id) && "✓"}
+          <select className="block min-h-11 w-full rounded border" value={byHome[home.id] ?? 0}
+            onChange={e=>setDraft({phones,byHome:{...byHome,[home.id]:Number(e.target.value)}})}>
+            <option value={0}>{t("नतोकिएको","Unassigned")}</option>
+            {phones.map(p=><option key={p.id} disabled={!!p.finished_at} value={p.id}>#{p.id} {p.label} · {p.collector}</option>)}
+          </select>
+        </label>)}
+      </div>
+      <button type="button" className="min-h-11 rounded bg-primary px-3 text-primary-foreground" onClick={save}>{t("बाँडफाँट सुरक्षित गर्नुहोस्","Save assignments")}</button>
+      <button type="button" className="min-h-11 px-3 underline" onClick={()=>setDraft(null)}>{t("रद्द","Cancel")}</button>
+    </fieldset>}
+  </details>
 }

@@ -8,6 +8,7 @@ from rest_framework.response import Response
 
 from .api import AssignedCommunityMixin
 from .models import Ceremony, Community, RecordingDevice
+from .readiness import readiness_by_event
 
 PRIVATE = {"Cache-Control": "private, no-store"}
 
@@ -15,6 +16,9 @@ PRIVATE = {"Cache-Control": "private, no-store"}
 class RecorderStatus(serializers.ModelSerializer):
     collector = serializers.CharField(source="account.email", read_only=True)
 
+    assigned_families = serializers.ListField(
+        child=serializers.IntegerField(), read_only=True
+    )
     released = serializers.SerializerMethodField()
 
     def get_released(self, instance) -> bool:
@@ -23,6 +27,7 @@ class RecorderStatus(serializers.ModelSerializer):
     def to_representation(self, instance):
         data = super().to_representation(instance)
         if self.context.get("limited"):
+            data["assigned_families"] = []
             data["collector"] = ""
             data["reason"] = ""
             data["released_by"] = None
@@ -34,6 +39,7 @@ class RecorderStatus(serializers.ModelSerializer):
             "id",
             "label",
             "collector",
+            "assigned_families",
             "registered_at",
             "synced_at",
             "finished_at",
@@ -61,6 +67,16 @@ class RecorderAction(serializers.Serializer):
         return attrs
 
 
+class PhonePlan(serializers.Serializer):
+    device = serializers.IntegerField(min_value=1)
+    previous = serializers.ListField(child=serializers.IntegerField(min_value=1))
+    families = serializers.ListField(child=serializers.IntegerField(min_value=1))
+
+
+class CollectionPlan(serializers.Serializer):
+    phones = PhonePlan(many=True, allow_empty=False)
+
+
 class Recorders(AssignedCommunityMixin, generics.GenericAPIView):
     roles = ("collector", "treasurer")
     read_roles = ("verifier",)
@@ -81,6 +97,46 @@ class Recorders(AssignedCommunityMixin, generics.GenericAPIView):
                 context={"limited": self.role in ("verifier", "treasurer")},
             ).data,
             headers=PRIVATE,
+        )
+
+    @extend_schema(request=CollectionPlan, responses=RecorderStatus(many=True))
+    @transaction.atomic
+    def put(self, request, slug, event):
+        group = get_object_or_404(
+            Community.objects.select_for_update(), pk=self.community.pk
+        )
+        if not self.authorized(group) or self.role != "owner":
+            raise NotFound()
+        ceremony = get_object_or_404(
+            Ceremony.objects.select_for_update(), pk=event, host__community=group
+        )
+        if ceremony.gift_cost is not None:
+            raise ValidationError("This ceremony is closed.")
+        form = CollectionPlan(data=request.data)
+        form.is_valid(raise_exception=True)
+        phones = form.validated_data["phones"]
+        rows = {row.pk: row for row in ceremony.recorders.select_related("account")}
+        if len(phones) != len(rows) or {p["device"] for p in phones} != set(rows):
+            raise ValidationError("Refresh the phone list.")
+        expected = readiness_by_event(group, event)(event)["expected"]
+        if not expected:
+            raise ValidationError("Confirm invitations first.")
+        available = set(expected)
+        for phone in phones:
+            row = rows[phone["device"]]
+            if row.assigned_families != phone["previous"]:
+                raise ValidationError("Assignments changed. Refresh before editing.")
+            families = phone["families"]
+            if row.finished_at and not set(families).issubset(row.assigned_families):
+                raise ValidationError("Choose an open phone.")
+            for family in families:
+                if family not in available:
+                    raise ValidationError("Assign each invited household at most once.")
+                available.remove(family)
+            row.assigned_families = sorted(families)
+        RecordingDevice.objects.bulk_update(list(rows.values()), ["assigned_families"])
+        return Response(
+            RecorderStatus(list(rows.values()), many=True).data, headers=PRIVATE
         )
 
     @extend_schema(responses=RecorderStatus)

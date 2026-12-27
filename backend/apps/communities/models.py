@@ -895,6 +895,7 @@ class CommunityAssignment(models.Model):
 
 
 class RecordingDevice(models.Model):
+    assigned_families = models.JSONField(default=list, blank=True)
     ceremony = models.ForeignKey(
         Ceremony, on_delete=models.CASCADE, related_name="recorders"
     )

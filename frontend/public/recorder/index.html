@@ -81,6 +81,7 @@ nav a{display:inline-flex;align-items:center}
 #practice label{display:block;margin:.8rem 0}
 #practice select{width:100%}
 #practiceOpen{background:transparent;color:#214f3d;text-decoration:underline}
+#assignedHomes{max-height:18rem;overflow:auto}#assignedHomes button{display:block;width:100%;margin:.35rem 0;text-align:left;overflow-wrap:anywhere}#assignedHomes summary{padding:.55rem 0}
 </style>
 <script type="module" src="./recorder.js"></script>
 </head>
@@ -97,6 +98,7 @@ nav a{display:inline-flex;align-items:center}
 <section id="desk" hidden>
 <form id="choose" hidden><label><span id="chooseLabel"></span><select id="chooseEvent" required></select></label><button id="chooseButton"></button></form><div id="ceremonyDesk"><div id="eventHead"><h2 id="eventTitle"></h2><button type="button" id="changeMode"></button></div>
 <button type="button" id="practiceOpen" hidden></button><dialog id="practice" aria-labelledby="practiceOpen"></dialog>
+<details id="assignedHomes" hidden></details>
 <div id="dayControls" hidden>
   <div id="hostLabel"></div>
   <div id="dayTools">

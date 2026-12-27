@@ -3721,6 +3721,44 @@ paths:
               schema:
                 $ref: '#/components/schemas/RecorderStatus'
           description: ''
+    put:
+      operationId: communities_ceremonies_devices_update
+      parameters:
+      - in: path
+        name: event
+        schema:
+          type: integer
+        required: true
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - communities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CollectionPlanRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CollectionPlanRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CollectionPlanRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RecorderStatus'
+          description: ''
   /api/v1/communities/{slug}/ceremonies/{event}/handover/:
     post:
       operationId: communities_ceremonies_handover_create
@@ -10064,6 +10102,35 @@ components:
           maxLength: 240
       required:
       - action
+    PhonePlanRequest:
+      type: object
+      properties:
+        device:
+          type: integer
+          minimum: 1
+        previous:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+        families:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+      required:
+      - device
+      - families
+      - previous
+    CollectionPlanRequest:
+      type: object
+      properties:
+        phones:
+          type: array
+          items:
+            $ref: '#/components/schemas/PhonePlanRequest'
+      required:
+      - phones
     RecorderStatus:
       type: object
       properties:
@@ -10075,6 +10142,11 @@ components:
           readOnly: true
         collector:
           type: string
+          readOnly: true
+        assigned_families:
+          type: array
+          items:
+            type: integer
           readOnly: true
         registered_at:
           type: string
@@ -10103,6 +10175,7 @@ components:
           type: string
           readOnly: true
       required:
+      - assigned_families
       - collector
       - finished_at
       - id

@@ -34,6 +34,13 @@ Use this guide for the Ghale register first. Check the community name and host c
 4. In the practice dialog only, add the two example amounts, deduct the gift once, and choose a listed verifier if required. A lower-priority eligible person may stand in. Exit practice to discard the exercise. The main recorder saves real contributions even in airplane mode.
 5. Reconnect and sync before starting. A successful exercise does not confirm attendance, cash balances or permission for the real handover.
 
+## Assign real households while connected
+
+1. Register each phone with a distinct label under its collector's account. The owner checks the invitation list, opens **Household assignments** in the ceremony register and selects **Assign households**.
+2. Select **Redistribute across open phones** to draft an even split, or search by household and select a phone. Redistribution replaces the draft, including manual choices. Check each phone number and the unassigned count before **Save assignments**. A finished phone cannot receive new assignments.
+3. Sync each phone and open **Assigned here**. Compare the list with the owner before leaving coverage. Assignments guide work. They do not prevent an authorized collector from recording for a different team. After reassignment, coordinate directly with any offline collector who still has the old list.
+4. Use **Refresh reconciliation** to update progress. The fraction counts assigned households with a synced receipt from any phone. Unsynced entries are invisible to the owner. Use the cash counts for actual collector balances. Assignments belong to the registered phones and need to be set up again after a backup restore.
+
 ## At the collection table
 
 Search by household code, member or representative. For example, GH-01 and GH01 find the same code. Nepali digits work too. If several households share a name, check the code before choosing. Save the current entry or select **Clear unsaved entry** before changing households.

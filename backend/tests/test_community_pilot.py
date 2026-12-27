@@ -124,6 +124,32 @@ def test_pilot_two_recorders_through_handover_and_restore(
             ).status_code
             == 200
         )
+    devices = BASE + path + "devices/"
+
+    def assign(plan):
+        return api_client.put(devices, {"phones": plan}, format="json")
+
+    assert assign([]).status_code == 404
+    api_client.force_authenticate(user)
+    registered = api_client.get(devices).json()
+    plan = [
+        {
+            "device": row["id"],
+            "previous": [],
+            "families": [person.family_id for person in people[:-1][i::2]],
+        }
+        for i, row in enumerate(registered)
+    ]
+    for invalid in (host.family_id, people[0].family_id, 999999):
+        assert assign([plan[0], {**plan[1], "families": [invalid]}]).status_code == 400
+    assert assign(plan).status_code == 200
+    assert assign(plan).status_code == 400
+    api_client.force_authenticate(other_user)
+    mine = api_client.get(devices).json()
+    assert len(mine) == 1
+    assert mine[0]["assigned_families"] == sorted(plan[1]["families"])
+    synced = post(path + "devices", action="sync", token=tokens[1]).json()
+    assert synced["assigned_families"] == mine[0]["assigned_families"]
     for i, person in enumerate(people[:-1]):
         phone = i % 2
         api_client.force_authenticate(accounts[phone])
