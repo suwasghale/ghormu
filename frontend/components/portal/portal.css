@@ -69,6 +69,11 @@
 .portal-links {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--edge)}
 .portal-links a,.portal-directory :is(a,p) {display:flex;align-items:center;gap:.75rem;min-height:55px;padding:.7rem .9rem;background:var(--background)}
 .portal-links a {color:var(--pine);font-weight:600}
+.portal-register a:first-child {grid-column:1/-1;background:var(--pine);color:white}
+.portal-register a:first-child:hover {background:#103e30}
+.portal-register a:focus-visible {outline-offset:-4px}
+.portal-register a:first-child:focus-visible {outline-color:white}
+#households .portal-add[open] > * + * {margin-top:.65rem}
 .portal-links svg,.portal-directory svg {flex-shrink:0}
 .portal-links svg:last-child,.portal-directory svg {margin-left:auto}
 .portal-directory :is(a,p)+:is(a,p) {border-top:1px solid var(--edge)}

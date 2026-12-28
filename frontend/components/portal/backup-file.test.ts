@@ -1,6 +1,10 @@
 import { expect, it } from "vitest"
 import { decryptBackup, encryptBackup } from "./backup-file"
 
+it("rejects exports that would exceed the restore limit in UTF-8 bytes", async () => {
+  await expect(encryptBackup("घ".repeat(3 * 1024 * 1024), "private passphrase")).rejects.toThrow("Invalid backup input")
+})
+
 it("opens the original archive only with the correct passphrase and intact bytes", async () => {
   const pass = "a private test passphrase"
   const data = "example-signed-community-records"

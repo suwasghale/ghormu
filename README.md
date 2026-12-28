@@ -578,7 +578,7 @@ When assigning a new permanent code, check the names shown before confirming. Th
 
 ### Ceremony pilot
 
-Use the [Nepali and English ceremony field guide](docs/CEREMONY-PILOT.md) for phone setup, offline collection, duplicate review, handover and recovery. It also includes commands for repeating the fictional 110-household rehearsal.
+Start with the [Ghale release checklist](docs/GHALE-RELEASE.md) for deployment, household registration and pilot approval. Use the [Nepali and English ceremony field guide](docs/CEREMONY-PILOT.md) for phone setup, offline collection, duplicate review, handover and recovery. It also includes commands for repeating the fictional 110-household rehearsal.
 
 ### Household participation and exchange history
 

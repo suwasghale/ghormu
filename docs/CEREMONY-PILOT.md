@@ -13,7 +13,7 @@ Use this guide for the Ghale register first. Check the community name and host c
 
 ## Before the first ceremony
 
-- **Owner** — Use **Family register → Launch checklist and practice ceremony**. Rehearse there. A real Sagun confirmation can schedule messages. Keep test entries out of the real register.
+- **Owner** - Open **Families → Family setup, import and checks → Family setup guide** and run the practice ceremony. A real Sagun confirmation can schedule messages. Keep test entries out of the real register.
 - **Registrar** — Check the representative, branch, aliases, contact method and handover plan. One contributing household may contain several people. A new residence alone does not establish a separate obligation. Review optional and exempt households before confirming Sagun.
 - **Host liaison** — Confirm the host, recipient, local date and time, venue, receiving household and person who accepted Sagun. Review the Nepali date against the accompanying Gregorian date. The host is excluded. For 110 eligible households including the host, expect 109 invitations. A smaller eligible roster changes that figure.
 - **Collectors** — Use separate accounts where possible. Assign each phone an area or range of codes. Name the phones, for example “Ghormu east” and “Bramrang”. Agree who handles visitors from other areas. Bring chargers and a numbered paper receipt book.

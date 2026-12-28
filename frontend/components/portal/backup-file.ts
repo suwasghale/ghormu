@@ -7,10 +7,12 @@ const limit = 8 * 1024 * 1024
 
 export async function encryptBackup(archive: string, passphrase: string) {
   if (passphrase.trim().length < 12 || !archive || archive.length > limit) throw Error("Invalid backup input")
+  const payload = encoder.encode(archive)
+  if (payload.byteLength > limit) throw Error("Invalid backup input")
   const salt = crypto.getRandomValues(new Uint8Array(16))
   const iv = crypto.getRandomValues(new Uint8Array(12))
   const key = await derive(passphrase, salt)
-  const data = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: header }, key, encoder.encode(archive))
+  const data = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: header }, key, payload)
   return new Blob([header, salt, iv, data], { type: "application/octet-stream" })
 }
 

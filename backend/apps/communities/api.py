@@ -396,11 +396,10 @@ class Families(CommunityRegister):
         return super().create(request, *args, **kwargs)
 
     def get_queryset(self):
-        return (
-            Family.objects.filter(community=self.community)
-            .select_related("ancestry")
-            .prefetch_related("people")
-        )
+        families = Family.objects.filter(community=self.community)
+        if self.get_serializer_class() is RosterFamily:
+            return families.only("id", "code", "representative", "aliases")
+        return families.select_related("ancestry").prefetch_related("people")
 
     def perform_create(self, serializer):
         self.save_unique(serializer, community=self.community)

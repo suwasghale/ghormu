@@ -1,6 +1,8 @@
 from uuid import uuid4
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from apps.communities.models import (
@@ -97,6 +99,26 @@ def test_role_boundaries(api_client, setup, role, allowed):
         base + "families/", {"code": "GH003", "representative": "New"}, format="json"
     ).status_code == (201 if role == "secretary" else 404)
     assert api_client.get(base + "ceremonies/").status_code == 200
+
+
+@pytest.mark.parametrize("role", ["collector", "verifier"])
+def test_roster_aliases_without_per_family_queries(api_client, setup, role):
+    grant, events, giver = setup
+    grant(role, events[0].pk)
+    with CaptureQueriesContext(connection) as small:
+        assert len(api_client.get(base + "families/").json()) == 2
+    Family.objects.create(
+        community=giver.community,
+        code="GH003",
+        representative="New",
+        aliases=["Former"],
+    )
+    with CaptureQueriesContext(connection) as large:
+        roster = api_client.get(base + "families/").json()
+    assert len(large) <= len(small)
+    row = next(r for r in roster if r["code"] == "GH003")
+    assert set(row) == {"id", "code", "representative", "aliases"}
+    assert row["aliases"] == ["Former"]
 
 
 def test_scoped_collection_and_revoke(api_client, setup, user):

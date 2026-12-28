@@ -641,23 +641,31 @@ function RegisterDesk({ community, t, list, ceremonies }: {
       {list.length>0 && <label className="portal-search"><Search size={19} aria-hidden="true"/>
         <input type="search" aria-label={t("परिवार खोज्नुहोस्","Find a family")} placeholder={t("नाम वा घरको कोड","Search by name or household code")} value={search} onChange={e=>setSearch(e.target.value)} />
       </label>}
-      {registry && (<details className="portal-add"><summary>{t("परिवार थप्नुहोस्","Add household")}</summary>
-        <WriteForm path={base + "/families"} title={t("परिवार दर्ता गर्नुहोस्", "Register family")} t={t}>
-          {list.length>0 && <FamilyField families={list} name="parent" optional label={t("छुट्टिएको भए मूल परिवार", "Parent household if separated")} />}
-          {!list.length && <p>{t("पहिलो घरको लागि यो कोड प्रयोग गर्न सक्नुहुन्छ","Suggested first household code")} · <strong>{community.code_prefix}001</strong></p>}
-          <Field name="code" label={t("स्थायी परिवार कोड", "Permanent family code")} example={community.code_prefix + "001 / " + community.code_prefix + "001-1"} />
-          <Field name="representative" label={t("प्रतिनिधिको नाम", "Representative name")} />
-        </WriteForm>
-      </details>)}
-      {registry && <div className="portal-links">
-        <Tool href={tree+"#register-home"} icon={UsersRound}>{t("सम्बन्धित घर दर्ता","Register related households")}</Tool>
-        <Tool href={tree+"#launch"} icon={ListChecks}>{t("सुरुवाती तयारी","Family setup guide")}</Tool>
-        <Tool href={tree+"#relationships"} icon={Network}>{t("पारिवारिक नाता","Family connections")}</Tool>
-        <Tool href={tree} icon={Network}>{t("वंशवृक्ष र शाखा","Family tree and branches")}</Tool>
-        <Tool href={tree+"#onboarding"} icon={UsersRound}>{t("परिवार आयात गर्नुहोस्","Import households")}</Tool>
-        <Tool href={tree+"#contacts"} icon={ContactRound}>{t("ठेगाना र सम्पर्क","Residence and contacts")}</Tool>
-        <Tool href={tree+"#verification"} icon={ListChecks}>{t("घरको अभिलेख जाँच","Household data quality")}</Tool>
-      </div>}
+      {registry && <>
+        <div className="portal-links portal-register">
+          <Tool href={tree+"#register-home"} icon={UsersRound}>{t("सम्बन्धित घर दर्ता","Register related households")}</Tool>
+          <Tool href={tree+"#relationships"} icon={Network}>{t("पारिवारिक नाता","Family connections")}</Tool>
+          <Tool href={tree+"#contacts"} icon={ContactRound}>{t("ठेगाना र सम्पर्क","Residence and contacts")}</Tool>
+        </div>
+        <details className="portal-add">
+          <summary>{t("परिवार सूचीको तयारी, आयात र जाँच","Family setup, import and checks")}</summary>
+          <div className="portal-links">
+            <Tool href={tree+"#launch"} icon={ListChecks}>{t("सुरुवाती तयारी","Family setup guide")}</Tool>
+            <Tool href={tree} icon={Network}>{t("वंशवृक्ष र शाखा","Family tree and branches")}</Tool>
+            <Tool href={tree+"#onboarding"} icon={UsersRound}>{t("परिवार आयात गर्नुहोस्","Import households")}</Tool>
+            <Tool href={tree+"#verification"} icon={ListChecks}>{t("घरको अभिलेख जाँच","Household data quality")}</Tool>
+          </div>
+          <details>
+            <summary>{t("कोड आफैँ राखेर घर थप्नुहोस्","Add household with a manual code")}</summary>
+            <WriteForm path={base + "/families"} title={t("परिवार दर्ता गर्नुहोस्", "Register family")} t={t}>
+              {list.length>0 && <FamilyField families={list} name="parent" optional label={t("छुट्टिएको भए मूल परिवार", "Parent household if separated")} />}
+              {!list.length && <p>{t("पहिलो घरको लागि यो कोड प्रयोग गर्न सक्नुहुन्छ","Suggested first household code")} · <strong>{community.code_prefix}001</strong></p>}
+              <Field name="code" label={t("स्थायी परिवार कोड", "Permanent family code")} example={community.code_prefix + "001 / " + community.code_prefix + "001-1"} />
+              <Field name="representative" label={t("प्रतिनिधिको नाम", "Representative name")} />
+            </WriteForm>
+          </details>
+        </details>
+      </>}
       {list.length>0 && <div className="portal-directory">
         {!matches.length && <p>{t("कुनै परिवार भेटिएन।","No matching households.")}</p>}
         {matches.map(f=>{
@@ -704,11 +712,24 @@ function Reports({url,t}:{url:string;t:Translate}) {
   </div>
 }
 
-function Workspace({ english }: { english: boolean }) {
+function Workspace({ english: initialEnglish }: { english: boolean }) {
+  const [english, setEnglish] = useState(initialEnglish)
   const t: Translate = (ne, en) => english ? en : ne
   const groups = useRows<Community>("communities")
   const [slug, setSlug] = useState(()=>typeof window==="undefined"?null:new URLSearchParams(window.location.search).get("community"))
   const group = groups.data?.find(g => g.slug === (slug??"ghale")) ?? (slug ? undefined : groups.data?.[0])
+  function switchLanguage() {
+    const url = new URL(window.location.href)
+    url.searchParams.set("lang", english ? "ne" : "en")
+    if (group) {
+      url.searchParams.set("community", group.slug)
+      const event = (document.getElementById("event-choice") as HTMLSelectElement | null)?.value
+      if (event) url.searchParams.set("event", event)
+      else if (group.slug !== new URLSearchParams(window.location.search).get("community")) url.searchParams.delete("event")
+    }
+    window.history.replaceState(null, "", url)
+    setEnglish(!english)
+  }
   const personal = <>
     <Tool icon={BookOpen} href={"/recorder/family.html?lang="+t("ne","en")}>{t("मेरो घरको पासबुक","My household passbook")}</Tool>
     <Tool icon={HeartHandshake} href={"/recorder/welfare.html?lang="+t("ne","en")}>{t("मेरो घरको सहायता निवेदन","My household assistance requests")}</Tool>
@@ -717,7 +738,7 @@ function Workspace({ english }: { english: boolean }) {
     <header className="print:hidden">
       <div className="flex items-center justify-between gap-3 text-sm">
         <a className="inline-flex min-h-11 items-center gap-2" href={english ? "/en/community" : "/ne/community"}><ArrowLeft size={16}/> Ghormu</a>
-        <a className="inline-flex min-h-11 items-center" href={english ? "/portal" : "/portal?lang=en"}>{t("English","नेपाली")}</a>
+        <button type="button" className="inline-flex min-h-11 items-center" onClick={switchLanguage}>{t("English","नेपाली")}</button>
       </div>
       <div className="flex items-center justify-between gap-3">
         <h1 className="font-display text-2xl font-semibold sm:text-3xl">{group ? t(group.nepali_name,group.name) : t("समुदाय","Community")} {t("पोर्टल","portal")}</h1>
