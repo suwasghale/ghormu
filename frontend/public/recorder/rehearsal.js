@@ -16,25 +16,31 @@ export function splitRoster(ceremony, families, count) {
       .map(id => ({home: homes.get(id), area: area(id)})))
 }
 
-async function checkFiles(node, t) {
+export async function offlineFilesAvailable() {
   const channel = new MessageChannel()
   let timeout
   try {
     const registration = await navigator.serviceWorker.getRegistration(location.href)
     if (!registration?.active) throw Error()
-    const ready = await new Promise(resolve => {
+    return await new Promise(resolve => {
       timeout = setTimeout(() => resolve(false), 3000)
       channel.port1.onmessage = event => resolve(event.data === true)
       registration.active.postMessage("check-offline-files", [channel.port2])
     })
-    if (!ready) throw Error()
-    node.textContent = t("अफलाइन फाइलहरू उपलब्ध छन्।","Offline files available.")
   } catch {
-    node.textContent = t("अफलाइन फाइल जाँच भएन। अनलाइन हुँदा फेरि खोल्नुहोस्। फोनको डाटा नमेट्नुहोस्।",
-      "Offline files unconfirmed. Reopen online and test again before collecting. Keep browser data intact.")
+    return false
   } finally {
     clearTimeout(timeout)
     channel.port1.close()
+  }
+}
+
+async function checkFiles(node,t) {
+  if(await offlineFilesAvailable()){
+    node.textContent = t("अफलाइन फाइलहरू उपलब्ध छन्।","Offline files available.")
+  } else {
+    node.textContent = t("अफलाइन फाइल जाँच भएन। अनलाइन हुँदा फेरि खोल्नुहोस्। फोनको डाटा नमेट्नुहोस्।",
+      "Offline files unconfirmed. Reopen online and test again before collecting. Keep browser data intact.")
   }
 }
 

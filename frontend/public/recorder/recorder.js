@@ -1,4 +1,4 @@
-import { rehearse } from "./rehearsal.js"
+import { offlineFilesAvailable, rehearse } from "./rehearsal.js"
 import { householdSearch } from "./household-search.js"
 import { display } from "./sagun.js"
 import { parseCash, rupees } from "./cash.js"
@@ -65,8 +65,94 @@ window.addEventListener("beforeinstallprompt", event => {
     await event.prompt()
   }
 })
+const checkPanel=byId("offline-check")
+label("offlineLabel","अफलाइन तयारी","Offline readiness")
+label("checkAgain","फेरि जाँच्नुहोस्","Check again")
+label("syncCheck","अहिले सिंक गर्नुहोस्","Sync register")
+checkPanel.open=location.hash==="#offline-check"
+checkPanel.ontoggle=checkReadiness
+byId("checkAgain").onclick=checkReadiness
+byId("syncCheck").onclick=()=>run(sync)
+let checkVersion=0
+
+function queueCounts(pack){
+  const rows=[...pack.entries,...(pack.corrections??[])]
+  return {
+    pending:rows.filter(r=>r.state==="pending").length,
+    review:rows.filter(r=>r.state==="review").length,
+  }
+}
+
+async function checkReadiness(){
+  const version=++checkVersion
+  if(!pack || !checkPanel.open) return
+  const root=byId("offlineReport")
+  root.textContent=t("अफलाइन फाइल जाँचिँदै…","Checking saved files…")
+  byId("syncCheck").hidden=!navigator.onLine
+  const files=await offlineFilesAvailable()
+  let saved=false,historySaved=false
+  try{
+    const stored=await readRecorder(JSON.parse(localStorage.getItem(storageKey)),key)
+    saved=JSON.stringify(stored)===JSON.stringify(pack)
+    if(saved && pack.history){
+      const copy=await archive("load",key)
+      historySaved=copy?.community===pack.community && copy.owner===pack.owner && !!copy.as_of
+    }
+  }catch{ /* Missing or unreadable storage must never pass the check. */ }
+  if(version!==checkVersion || !checkPanel.open) return
+  const {pending,review}=queueCounts(pack)
+  const ceremony=pack.ceremony
+  const date=value=>value?new Date(value).toLocaleString(english?"en-GB":"ne-NP",{
+    timeZone:"Asia/Kathmandu",dateStyle:"medium",timeStyle:"short",
+  })+" NPT":t("पुष्टि भएको छैन","Not confirmed")
+  const issues=[]
+  if(!files) issues.push(t("अफलाइन फाइल अपूरा छन्। अनलाइन खोलेर फेरि जाँच्नुहोस्।","Offline files unconfirmed. Reopen online and check again."))
+  if(!saved) issues.push(t("सुरक्षित प्रति जाँच्न सकिएन। यो पृष्ठ बन्द नगरी सिंक गर्नुहोस्।","Saved copy unconfirmed. Keep this page open and sync before leaving."))
+  if(!pack.eventId) issues.push(t("रेकर्ड गर्न समारोह छान्नुहोस्।","Choose an open ceremony to record contributions."))
+  else if(pack.closed || ceremony?.read_only_register || pack.device?.finished_at || pack.device?.released_by)
+    issues.push(t("यो फोनमा रेकर्ड बन्द छ।","Recording is closed on this phone."))
+  else if(pack.finishing) issues.push(t("रेकर्ड बन्द भएको पुष्टि गर्न सिंक गर्नुहोस्।","Sync to confirm whether recording has finished."))
+  else if(!pack.device?.id || !ceremony || !pack.families?.length)
+    issues.push(t("अनलाइन सिंक गरी फोन र परिवार सूची जाँच्नुहोस्।","Sync online to confirm phone registration and the household list."))
+  if(pack.history && !historySaved) issues.push(t("इतिहास फेरि डाउनलोड गर्नुहोस्।","Download the missing history again."))
+  if(review) issues.push(t("बाझिएका विवरण जाँच्नुहोस्।","Review conflicting receipts or corrections."))
+  if(pending) issues.push(t("इन्टरनेट आएपछि सिंक गर्नुहोस्।","Sync saved changes when connected."))
+  root.replaceChildren()
+  function add(parent,tag,text=""){
+    const node=document.createElement(tag)
+    node.textContent=text
+    parent.append(node)
+    return node
+  }
+  const heading=add(root,"h3",issues.length?t("जाँच गर्न बाँकी","Needs attention"):
+    offlineUnlock?t("अफलाइन रेकर्ड गर्न तयार","Ready for offline recording"):t("फोनमा सुरक्षित भयो","Saved on this phone"))
+  heading.toggleAttribute("data-warning",!!issues.length)
+  add(root,"p",[pack.community,ceremony?.recipient,ceremony?.date&&display(ceremony.date),pack.device?.label].filter(Boolean).join(" · "))
+  for(const issue of issues) add(root,"p",issue)
+  if(!issues.length && !offlineUnlock) add(root,"p",t("इन्टरनेट बन्द गरी पृष्ठ फेरि खोलेर पासफ्रेजले खोल्नुहोस्।","Test before travelling. Turn off Wi-Fi and mobile data, reload this page and unlock it again."))
+  const list=add(root,"dl")
+  function line(name,value){
+    const row=add(list,"div")
+    add(row,"dt",name)
+    add(row,"dd",typeof value==="number"?value.toLocaleString(english?"en-IN":"ne-NP"):value)
+  }
+  const verified=value=>value?t("ठीक छ","Verified"):t("पुष्टि भएन","Unconfirmed")
+  line(t("अफलाइन फाइल","Offline files"),verified(files))
+  line(t("इन्क्रिप्ट गरिएको प्रति","Encrypted register"),verified(saved))
+  line(t("परिवार","Households"),pack.families?.length??snapshot?.families?.length??0)
+  if(pack.eventId){
+    line(t("सिंक भएका रसिद","Synced receipts"),pack.received.length)
+    line(t("पछिल्लो सफल सिंक","Last successful sync"),date(pack.device?.synced_at))
+  }
+  line(t("सिंक गर्न बाँकी","Pending uploads"),pending)
+  line(t("जाँच्नुपर्ने","Conflicts"),review)
+  if(pack.history) line(t("परिवारको इतिहास","Family history"),historySaved?date(snapshot?.as_of):verified(false))
+  if(pack.downloadedAt) line(t("डाउनलोड समय","Downloaded"),date(pack.downloadedAt))
+}
+
 function connection() {
   showQueue()
+  void checkReadiness()
   byId("connection").textContent = navigator.onLine ? "" :
     t("अफलाइन · यस उपकरणमा सुरक्षित विवरण मात्र देखिन्छ।", "Offline · Only the saved device copy is available.")
 }
@@ -125,9 +211,7 @@ byId("toCash").onclick = () => reveal("cashCheck")
 
 function showQueue() {
   if (!pack?.eventId) return
-  const rows = [...pack.entries, ...(pack.corrections ?? [])]
-  const pending = rows.filter(row => row.state === "pending").length
-  const review = rows.filter(row => row.state === "review").length
+  const {pending,review}=queueCounts(pack)
   const number = n => english ? String(n) : String(n).replace(/\d/g, d => "०१२३४५६७८९"[d])
   byId("network").textContent = navigator.onLine ? t("अनलाइन","Online") : t("अफलाइन","Offline")
   byId("queueBar").classList.toggle("attention", !navigator.onLine || !!(pending + review))
@@ -243,6 +327,7 @@ function render() {
   if (!pack) return
   byId("gate").hidden = true
   byId("desk").hidden = false
+  void checkReadiness()
   if (pack.history && !pack.eventId) label("title", "परिवारको सहयोग इतिहास", "Family contribution history")
   byId("ceremonyDesk").hidden = !pack.eventId
   byId("downloadHistory").hidden = !!snapshot || !!pack.ceremony?.collection_only
@@ -538,9 +623,9 @@ byId("choose").onsubmit = event => {
     const received = snapshot.contributions.filter(row => row.ceremony === ceremony.id)
     const path = "communities/" + pack.community + "/ceremonies/" + eventId + "/contributions"
     await persist({ ...pack, ceremony, title: ceremony.date + " · " + ceremony.recipient, eventId, path,
-      families: snapshot.families, received, closed: false })
+      families: snapshot.families, received, closed: false, downloadedAt:snapshot.as_of })
     if (navigator.onLine) await sync(false)
-    status(t("अफलाइन लेख्न तयार छ।", "Ready for offline recording."))
+    status(t("रजिस्टर खुल्यो। अफलाइन तयारी जाँच्नुहोस्।","Register open. Check offline readiness before leaving."))
   })
 }
 
@@ -627,12 +712,12 @@ byId("unlock").onsubmit = event => {
       const ceremony = ceremonies.find(c => String(c.id) === eventId)
       if (ceremony?.read_only_register) throw Error(t("यो खाताबाट योगदान दर्ता गर्न मिल्दैन।", "This account cannot record contributions."))
       if (!ceremony || ceremony.gift_cost !== null) throw Error(t("यो समारोह बन्द छ।", "This ceremony is closed."))
-      await persist({ owner, community, ceremony, title: ceremony.date + " · " + ceremony.recipient, eventId, path, families, received, entries: [], closed: false, phone: byId("phone").value.trim() })
+      await persist({ owner, community, ceremony, title: ceremony.date + " · " + ceremony.recipient, eventId, path, families, received, entries: [], closed: false, downloadedAt:new Date().toISOString(), phone: byId("phone").value.trim() })
       await registerPhone()
       await navigator.storage?.persist?.().catch(() => {})
     }
     byId("pass").value = ""
-    status(t("अफलाइन दर्ता तयार छ।", "Ready for offline recording."))
+    status(t("रजिस्टर खुल्यो। अफलाइन तयारी जाँच्नुहोस्।","Register open. Check offline readiness before leaving."))
     if (!pack.eventId) status(t("इतिहास अनलक भयो।", "History unlocked."))
     if (pack.history && !snapshot) status(t("इतिहास फेरि डाउनलोड गर्नुहोस्।", "Download the history again."))
     if (navigator.onLine && existing) await sync()

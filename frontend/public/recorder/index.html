@@ -120,6 +120,15 @@ nav a{display:inline-flex;align-items:center}
 .day #entries button{display:block;margin-top:.5rem}
 .day #practiceOpen{padding-inline:0}
 .day #record,.day #lastEntry{scroll-margin-top:8rem}
+#offline-check{margin:.65rem 0;border-block:1px solid #c5d3cb;scroll-margin-top:7rem}
+#offline-check summary{cursor:pointer;font-weight:650;color:#195340;padding:.65rem 0}
+#offline-check h3{margin:.45rem 0;color:#195340}
+#offline-check h3[data-warning]{color:#874110}
+#offline-check dl{margin:.6rem 0;font-size:.94rem}
+#offline-check dl div{display:flex;justify-content:space-between;flex-wrap:wrap;gap:.15rem .6rem;border-bottom:1px solid #dae3dc;padding:.42rem 0}
+#offline-check dd{margin:0;font-weight:600;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#offline-check button{margin:0 .5rem .8rem 0;min-height:44px}
+@media print{#offline-check{display:none}}
 </style>
 <script type="module" src="./recorder.js"></script>
 </head>
@@ -134,6 +143,11 @@ nav a{display:inline-flex;align-items:center}
 <form id="unlock"><label><span id="passLabel"></span><input id="pass" type="password" required></label>
 <label id="phoneField"><span id="phoneLabel"></span><input id="phone" maxlength="60" autocomplete="off"></label><button id="open"></button></form></section>
 <section id="desk" hidden>
+<details id="offline-check">
+<summary id="offlineLabel"></summary>
+<div id="offlineReport" aria-live="polite"></div>
+<button type="button" id="checkAgain"></button><button type="button" id="syncCheck"></button>
+</details>
 <form id="choose" hidden><label><span id="chooseLabel"></span><select id="chooseEvent" required></select></label><button id="chooseButton"></button></form><div id="ceremonyDesk"><div id="eventHead"><h2 id="eventTitle"></h2><button type="button" id="changeMode"></button></div>
 <button type="button" id="practiceOpen" hidden></button><dialog id="practice" aria-labelledby="practiceOpen"></dialog>
 <details id="assignedHomes" hidden></details>

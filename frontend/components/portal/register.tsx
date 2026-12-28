@@ -500,8 +500,11 @@ function RegisterDesk({ community, t, list, ceremonies }: {
           {registry && !!list.length && <a className="portal-main-action" href={tree+"#sagun"}>{t("सगुन दर्ता गर्नुहोस्","Register sagun")} <ArrowRight size={20}/></a>}
           {!registry && <p>{t("समुदायका व्यवस्थापकसँग सम्पर्क गर्नुहोस्।","Check with the community owner for ceremony access.")}</p>}
         </>}
-        {registry && ceremony && <div className="portal-shortcuts">
-          <a href={tree+"#sagun"}>{t("नयाँ सगुन दर्ता","Register sagun")}</a>
+        {ceremony && (registry || (canRecord && ceremony.gift_cost===null)) && <div className="portal-shortcuts flex-wrap">
+          {registry && <a href={tree+"#sagun"}>{t("नयाँ सगुन दर्ता","Register sagun")}</a>}
+          {canRecord && ceremony.gift_cost===null && <a href={"/recorder/index.html"+query+"&event="+ceremony.id+"#offline-check"}>
+            {t("अफलाइन तयारी जाँच्नुहोस्","Check offline readiness")}
+          </a>}
           {role==="secretary" && <a href={tree+"&event="+ceremony.id+"#sagun"}>{t("निमन्त्रणा विवरण","View invitation details")}</a>}
         </div>}
       </section>

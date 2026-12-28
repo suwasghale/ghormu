@@ -80,6 +80,7 @@ it("keeps the linked community and ceremony across email review, collection and 
     const notice=await screen.findByRole("button",{name:"Sagun & email"})
     expect(screen.getByLabelText("Choose ceremony")).toHaveValue("42")
     expect(screen.getByText("Start ceremony-day recording")).toHaveAttribute("href",expect.stringContaining("community=tamang&event=42"))
+    expect(screen.getByText("Check offline readiness")).toHaveAttribute("href","/recorder/index.html?community=tamang&lang=en&event=42#offline-check")
     fireEvent.click(notice)
     const panel=within(await screen.findByRole("region",{name:"Sagun and invitations"}))
     expect(await panel.findByText("10:30 NPT · Hall")).toBeVisible()
