@@ -502,7 +502,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v51")
+      const cache = await caches.open("ceremony-recorder-shell-v52")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")
@@ -1697,6 +1697,65 @@ test("review a branch import offline and reconcile a lost response without dupli
   }
 })
 
+test("setup starts with the first branch and offers offline registration without Ghale targets",async({page,context})=>{
+  const owner="3dc7111a-c023-4bb9-a74a-ce75d85cf5d9"
+  const branches:Array<{id:number;number:number;clan:string;name:string}>=[]
+  const server=createServer(async(req,res)=>{
+    const url=new URL(req.url!,"http://localhost").pathname
+    if(isAsset(url)){
+      res.setHeader("Content-Type",assetType(url))
+      return res.end(await readFile(path.join(process.cwd(),"public",url)))
+    }
+    res.setHeader("Content-Type","application/json")
+    const json=(value:unknown)=>res.end(JSON.stringify(value))
+    if(url==="/api/proxy/auth/me") return json({data:{id:owner}})
+    if(url==="/api/proxy/communities/tamang/tree") return json({
+      owner,community:"tamang",as_of:new Date().toISOString(),branches,people:[],families:[],
+      contacts:[],residences:[],changes:[],sagun:[],open_events:[],delegations:[],contribution_events:{},
+    })
+    if(url==="/api/proxy/communities/tamang/tree/branches" && req.method==="POST"){
+      const body=[]
+      for await(const chunk of req) body.push(chunk)
+      const entry=JSON.parse(Buffer.concat(body).toString())
+      if(entry.owner!==owner) return res.writeHead(403).end()
+      branches.push({id:7,number:1,clan:entry.clan,name:entry.name})
+      return json(branches[0])
+    }
+    res.writeHead(404).end()
+  })
+  await new Promise<void>(resolve=>server.listen(0,"127.0.0.1",resolve))
+  try{
+    await page.setViewportSize({width:320,height:700})
+    await page.goto("http://127.0.0.1:"+(server.address() as AddressInfo).port+"/recorder/tree.html?community=tamang&lang=en#launch")
+    const unlock=async(label:string)=>{
+      await page.getByLabel("Device passphrase").fill("setup test device")
+      await page.getByText(label,{exact:true}).click()
+    }
+    await unlock("Enable offline tree")
+    await expect(page.getByRole("status")).toHaveText("Up to date.")
+    const guide=page.locator("#launch")
+    await expect(guide).toHaveAttribute("open")
+    await expect(guide.locator(".setup-metrics strong")).toHaveText(["0","0"])
+    await expect(guide).not.toContainText("estimate of 110")
+    await guide.getByText("Next · Add the first branch").click()
+    const branch=page.locator("#create-branch")
+    await branch.getByLabel("Clan").fill("Example")
+    await branch.getByLabel("Branch name").fill("East")
+    await branch.getByText("Save branch").click()
+    await expect(guide.getByText("Next · Register the first household")).toBeVisible()
+    await context.setOffline(true)
+    await page.reload()
+    await unlock("Unlock")
+    await guide.getByText("Next · Register the first household").click()
+    await expect(page.locator("#register-home").getByLabel("Family branch")).toHaveValue("7")
+    expect(await page.evaluate(()=>document.body.scrollWidth<=innerWidth)).toBe(true)
+    expect(branches).toHaveLength(1)
+  }finally{
+    server.closeAllConnections()
+    await new Promise<void>(resolve=>server.close(()=>resolve()))
+  }
+})
+
 test("offline household review filters branches and prints only a private checklist",async ({page,context})=>{
   const owner="3dc7111a-c023-4bb9-a74a-ce75d85cf5d9"
   const families=["Maya","Sonam","Pema","Pema"].map((representative,i)=>({
@@ -1741,7 +1800,16 @@ test("offline household review filters branches and prints only a private checkl
     await page.getByText("Unlock").click()
     const review=page.locator("#verification")
     const launch=page.locator("#launch")
-    await launch.locator("summary").click()
+    await launch.locator(":scope > summary").click()
+    await expect(launch).toContainText("4 / 110")
+    await expect(launch).toContainText("Email enabled · 2 / 3")
+    await expect(launch).not.toContainText("private@example")
+    await launch.getByRole("button",{name:"Next · Missing branch"}).click()
+    await expect(review.getByLabel("Review filter")).toHaveValue("branch")
+    await launch.getByText("Add one household").click()
+    await expect(page.locator("#register-home")).toHaveAttribute("open")
+    await launch.getByText("Review contacts").click()
+    await expect(page.locator("#contacts")).toHaveAttribute("open")
     await expect(launch).toContainText("Ghormu · 1 / 3")
     await expect(launch).toContainText("1 / 28")
     await expect(launch).toContainText("Independent households before excluding a host · 3")
@@ -2053,7 +2121,7 @@ test("110-household pilot survives a simulated 72-hour outage and two phones rec
         await expect(page.locator("#queueState")).toHaveText("Nothing queued")
         // Simulate one evicted public asset, then restore it for the offline restart.
         await page.evaluate(async () => {
-          const cache = await caches.open("ceremony-recorder-shell-v51")
+          const cache = await caches.open("ceremony-recorder-shell-v52")
           const file = "/recorder/household-search.js"
           await cache.put("/test-spare", (await cache.match(file))!)
           await cache.delete(file)
@@ -2066,7 +2134,7 @@ test("110-household pilot survives a simulated 72-hour outage and two phones rec
         await expect(check).toContainText("Offline files unconfirmed")
         await expect(check.locator("h3")).toHaveText("Needs attention")
         await page.evaluate(async () => {
-          const cache = await caches.open("ceremony-recorder-shell-v51")
+          const cache = await caches.open("ceremony-recorder-shell-v52")
           await cache.put("/recorder/household-search.js", (await cache.match("/test-spare"))!)
           await cache.delete("/test-spare")
         })

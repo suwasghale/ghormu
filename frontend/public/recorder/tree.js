@@ -826,6 +826,7 @@ function branchRegister(parent) {
   if (data.queue.length || data.pending) return
   if (navigator.onLine) {
     const branch=panel(box,t("शाखा थप्नुहोस्","Add ancestral branch"))
+    branch.closest("details").id="create-branch"
     const clan=field(branch,t("खलक","Clan"),"text",80)
     const name=field(branch,t("शाखाको नाम","Branch name"),"text",80)
     branch.oninput=()=>{dirty=true}
@@ -944,11 +945,12 @@ function render() {
   actions.replaceChildren()
   overview.replaceChildren()
   const controls=add(overview,"div","","tools")
-  button(controls,t("अद्यावधिक गर्नुहोस्","Sync now"),()=>{
+  const syncControl=button(controls,t("अद्यावधिक गर्नुहोस्","Sync now"),()=>{
     if (dirty && !confirm(t("नबचाइएको फारम छोड्ने?","Discard unsaved changes and refresh?"))) return status("")
     return sync()
   })
   button(controls,t("बन्द गर्नुहोस्","Lock"),()=>location.reload())
+  syncControl.id="setup-sync"
   const queuedCount=(data.contactQueue?.length??0)+(data.attendanceQueue?.length??0)
   if (key) button(controls,t("स्थानीय प्रति हटाउनुहोस्","Remove saved copy"),async ()=>{
     if (queuedCount || data.pending || data.queue.length || !confirm(t("उपकरणबाट हटाउने?","Remove this device copy?"))) return status("")
@@ -991,7 +993,7 @@ function render() {
       openPlan?.(home)
     }
   })
-  if(review) launch(groups.setup,data,review,{add,field,t,slug,roles})
+  if(review) launch(groups.setup,data,review,{add,field,t,slug,roles,when})
   if(data.dashboard){
     const panel=add(groups.events,"details")
     panel.id="dashboard"

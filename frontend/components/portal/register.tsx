@@ -495,7 +495,7 @@ function RegisterDesk({ community, t, list, ceremonies }: {
           <h2 className={heading}>{t("अहिले कुनै समारोह छैन","No ceremonies yet")}</h2>
           {registry && !list.length && <>
             <p>{t("सगुन दर्ता गर्न पहिले आयोजक परिवार थप्नुहोस्।","Add the host household before registering sagun.")}</p>
-            <button type="button" className="portal-main-action" onClick={()=>navigate("homes")}>{t("परिवार दर्ता सुरु गर्नुहोस्","Set up families")} <ArrowRight size={20}/></button>
+            <a className="portal-main-action" href={tree+"#launch"}>{t("परिवार दर्ता सुरु गर्नुहोस्","Set up families")} <ArrowRight size={20}/></a>
           </>}
           {registry && !!list.length && <a className="portal-main-action" href={tree+"#sagun"}>{t("सगुन दर्ता गर्नुहोस्","Register sagun")} <ArrowRight size={20}/></a>}
           {!registry && <p>{t("समुदायका व्यवस्थापकसँग सम्पर्क गर्नुहोस्।","Check with the community owner for ceremony access.")}</p>}
@@ -515,7 +515,7 @@ function RegisterDesk({ community, t, list, ceremonies }: {
       {list.length>0 && <label className="portal-search"><Search size={19} aria-hidden="true"/>
         <input type="search" aria-label={t("परिवार खोज्नुहोस्","Find a family")} placeholder={t("नाम वा घरको कोड","Search by name or household code")} value={search} onChange={e=>setSearch(e.target.value)} />
       </label>}
-      {registry && (<details className="portal-add" open={!list.length}><summary>{t("परिवार थप्नुहोस्","Add household")}</summary>
+      {registry && (<details className="portal-add"><summary>{t("परिवार थप्नुहोस्","Add household")}</summary>
         <WriteForm path={base + "/families"} title={t("परिवार दर्ता गर्नुहोस्", "Register family")} t={t}>
           {list.length>0 && <FamilyField families={list} name="parent" optional label={t("छुट्टिएको भए मूल परिवार", "Parent household if separated")} />}
           {!list.length && <p>{t("पहिलो घरको लागि यो कोड प्रयोग गर्न सक्नुहुन्छ","Suggested first household code")} · <strong>{community.code_prefix}001</strong></p>}
@@ -524,6 +524,7 @@ function RegisterDesk({ community, t, list, ceremonies }: {
         </WriteForm>
       </details>)}
       {registry && <div className="portal-links">
+        <Tool href={tree+"#launch"} icon={ListChecks}>{t("सुरुवाती तयारी","Family setup guide")}</Tool>
         <Tool href={tree} icon={Network}>{t("वंशवृक्ष र शाखा","Family tree and branches")}</Tool>
         <Tool href={tree+"#onboarding"} icon={UsersRound}>{t("परिवार आयात गर्नुहोस्","Import households")}</Tool>
         <Tool href={tree+"#contacts"} icon={ContactRound}>{t("ठेगाना र सम्पर्क","Residence and contacts")}</Tool>
@@ -546,7 +547,7 @@ function RegisterDesk({ community, t, list, ceremonies }: {
       <div className="portal-links">
         {registry && <>
           <Tool href={"/recorder/meetings.html"+query} icon={UsersRound}>{t("बैठक र निर्णय","Meetings and decisions")}</Tool>
-          <Tool href={tree+"#launch"} icon={ListChecks}>{t("तयारी र अभ्यास","Launch checklist and practice ceremony")}</Tool>
+          <Tool href={tree+"#launch"} icon={ListChecks}>{t("प्रशासकको सुरुवाती तयारी","Administrator setup guide")}</Tool>
         </>}
         {finance && <>
           <Tool href={"/recorder/treasury.html"+query} icon={Landmark}>{t("समुदायको कोष","Community treasury")}</Tool>

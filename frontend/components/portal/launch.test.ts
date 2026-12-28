@@ -1,5 +1,17 @@
 import { expect, it } from "vitest"
-import { invitationPlan, launchSummary } from "@/public/recorder/launch.js"
+import { invitationPlan, launchSummary, setupProgress } from "@/public/recorder/launch.js"
+
+it("guides setup from an empty register to practice without requiring Ghale totals", () => {
+  const data={branches:[{id:1}]}
+  expect(setupProgress({branches:[]},[]).next).toBe("branches")
+  expect(setupProgress(data,[]).next).toBe("register-home")
+  const rows=[{issues:new Set(["lineage","eligibility","contact"])},{issues:new Set(["handover"])}]
+  const progress=setupProgress(data,rows)
+  expect(progress.next).toBe("lineage")
+  expect(progress.stages.map((s:{clear:number})=>s.clear)).toEqual([2,1,1,1])
+  expect(setupProgress({...data,contactQueue:[{}],pending:{}},rows)).toMatchObject({pending:2,next:"sync"})
+  expect(setupProgress(data,[{issues:new Set()}]).next).toBe("practice")
+})
 
 it("previews one email per eligible non-host household in priority order", () => {
   const person = (family: number, role: string) => ({ family, role, participation: "independent" })

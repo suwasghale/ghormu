@@ -60,61 +60,129 @@ function action(parent, add, label, click) {
   button.onclick = click
 }
 
-export function launch(root, data, review, ui) {
-  const { add, t, slug, roles } = ui
-  const box = add(root, "details")
-  box.id = "launch"
-  box.open = location.hash === "#launch"
-  add(box, "summary", t("तयारी र अभ्यास", "Launch checklist and practice ceremony"))
-  const { rows, labels } = review
-  const { counts, groups, invited, clear } = launchSummary(rows, data.people, data.contacts)
-  const pending = data.pending || data.queue.length || data.contactQueue?.length || data.attendanceQueue?.length
-  if (pending) add(box, "p", t("सिङ्क हुन बाँकी परिवर्तन यहाँ गनिएका छैनन्।", "Sync pending changes to include them here."))
-  add(box, "h2", t("१. घर दर्ता", "1. Register households"))
-  add(box, "p", t("पहिले अनलाइन वंश थप्नुहोस्। एउटै घरका सदस्यलाई छुट्टै घर नबनाउनुहोस्।",
-    "Add branches online first. Register people who contribute together under one household."))
-  const links = add(box, "div", "", "tools")
-  for (const [id, label] of [["branches", t("वंश", "Branches")], ["onboarding", t("घर थप्नुहोस्", "Household import")]]) {
-    action(links, add, label, () => {
-      const target = document.getElementById(id)
-      target.open = true
-      target.querySelector("summary").focus()
-      target.scrollIntoView()
-    })
-  }
-  const ghale = slug === "ghale"
-  add(box, "p", t("दर्ता भएका घर", "Registered households") + " · " + rows.length +
-    (ghale ? t(" (अनुमानित ११०)", " (about 110 expected)") : ""))
-  add(box, "small", t("आयोजक हटाउनुअघि स्वतन्त्र योगदान दिने घर", "Independent households before excluding a host") + " · " + invited)
-  const list = add(box, "dl")
-  for (const [role, count] of Object.entries(counts)) {
-    add(list, "dt", roles[role])
-    add(list, "dd", count + (ghale && role === "main" ? " / 28" : ""))
-  }
-  add(box, "h2", t("२. विवरण जाँच", "2. Check the register"))
-  add(box, "p", clear + " / " + rows.length + " " + t("घरमा समस्या देखिएन", "households with no flags"))
-  const names = [t("घोर्मु", "Ghormu"), t("ब्रमराङ", "Bramrang"), t("आरुखर्क", "Arukharka"), t("अन्य", "Others"), t("ठेगाना छैन", "Unknown residence")]
-  areas.forEach((area, i) => {
-    const { clear, total } = groups[area]
-    add(box, "div", names[i] + " · " + (total ? clear + " / " + total : "—"))
+const checks=[
+  ["branch"],
+  ["representative","profile","lineage","eligibility","conflict","duplicate"],
+  ["address","contact"],
+  ["handover"]
+]
+
+export function setupProgress(data,rows){
+  const pending=Number(!!data.pending)+(data.queue?.length??0)+(data.contactQueue?.length??0)+(data.attendanceQueue?.length??0)
+  const stages=checks.map(keys=>{
+    const flagged=rows.filter(row=>keys.some(key=>row.issues.has(key))).length
+    const counts=keys.map(key=>[key,rows.filter(row=>row.issues.has(key)).length]).filter(([,n])=>n)
+    return {clear:rows.length-flagged,counts}
   })
-  const checks = add(box, "div", "", "tools")
-  for (const [key, label] of Object.entries(labels)) {
-    const count = rows.filter(row => row.issues.has(key)).length
-    if (count) action(checks, add, label + " (" + count + ")", () => review.open(key))
+  const first=stages.flatMap(stage=>stage.counts)[0]?.[0]
+  const next=pending?"sync":!data.branches.length?"branches":!rows.length?"register-home":first??"practice"
+  return {pending,stages,next}
+}
+
+export function launch(root,data,review,ui){
+  const {add,t,slug,roles,when}=ui
+  const box=add(root,"details")
+  root.querySelector("h2").after(box)
+  box.id="launch"
+  box.open=location.hash==="#launch"
+  add(box,"summary",t("प्रशासकको सुरुवाती तयारी","Administrator setup guide"))
+  const {rows,labels}=review
+  const {counts,groups,invited,clear}=launchSummary(rows,data.people,data.contacts)
+  const {pending,stages,next}=setupProgress(data,rows)
+  const ghale=slug==="ghale"
+  const top=add(box,"div","","setup-overview")
+  add(top,"small",t("पछिल्लो सिंक","Last synced")+" · "+when(data.as_of))
+  const metrics=add(top,"div","","setup-metrics")
+  function metric(label,value){
+    const cell=add(metrics,"div")
+    add(cell,"strong",String(value))
+    add(cell,"span",label)
   }
-  add(box, "h2", t("३. नमुना समारोह", "3. Practice ceremony"))
-  add(box, "p", t("यो अभ्यास मात्र हो। सूचना पठाइँदैन। पृष्ठ फेरि खोल्दा वा सिङ्क गर्दा अभ्यास मेटिन्छ।",
-    "Practice only. No messages or records leave this exercise. Refreshing or syncing the tree clears it."))
-  practice(add(box, "article"), ui)
-  add(box, "h2", t("४. पहिलो समारोहअघि", "4. Before the first ceremony"))
-  const steps = add(box, "ul")
-  for (const step of [
-    t("छुटेका घर, दोहोरो नाम र नाता स्थानीय प्रतिनिधिसँग जाँच्नुहोस्।", "Check missing households, name matches and relationships with representatives."),
-    t("सबै फोन सिङ्क गरेर इन्टरनेट बन्द हुँदा पनि खोल्न सकिन्छ भनेर जाँच्नुहोस्।", "Sync each phone and test unlocking it without internet."),
-    t("आयोजक, सगुन, मिति र सम्पर्क सूची जाँचेर मात्र सूचना पक्का गर्नुहोस्।", "Check the host, Sagun, date and contact list before confirming notices."),
-    t("सङ्कलक र हस्तान्तरण जाँच्ने व्यक्ति तोक्नुहोस्।", "Agree who will collect and who will verify handover.")
-  ]) add(steps, "li", step)
+  metric(t("मूल परिवार","Main households"),counts.main+(ghale?" / 28":""))
+  metric(t("दर्ता भएका घर","Registered households"),rows.length+(ghale?" / 110":""))
+  if(ghale) add(top,"small",t("२८ मूल घर ११० भित्रै पर्छन्। यी अनुमान हुन्।","The 28 main households are included in the estimate of 110. These counts can change."))
+  if(pending) add(top,"p",t("सिंक हुन बाँकी परिवर्तन गनिएका छैनन्।","Pending changes excluded.")+" · "+pending)
+
+  function jump(id){
+    let target=document.getElementById(id)
+    if(!target) return
+    if(target.tagName==="DETAILS") target.open=true
+    if(id==="branches" && !data.branches.length && document.getElementById("create-branch")){
+      target=document.getElementById("create-branch")
+      target.open=true
+    }
+    const focus=target.querySelector("summary")??target
+    focus.focus({preventScroll:true})
+    target.scrollIntoView({block:"start"})
+  }
+  const nextLabels={
+    sync:t("सिंक बटनमा जानुहोस्","Go to sync"),
+    branches:navigator.onLine?t("पहिलो वंश शाखा थप्नुहोस्","Add the first branch"):t("पहिलो शाखाका लागि अनलाइन जानुहोस्","Connect to add the first branch"),
+    "register-home":t("पहिलो घर दर्ता गर्नुहोस्","Register the first household"),
+    practice:t("अभ्यास गर्नुहोस्","Try the practice ceremony")
+  }
+  const suggestion=add(top,"button")
+  suggestion.type="button"
+  suggestion.textContent=t("अब","Next")+" · "+(nextLabels[next]??labels[next])
+  suggestion.disabled=next==="branches" && !navigator.onLine
+  suggestion.onclick=()=>{
+    if(!nextLabels[next]) return review.open(next)
+    const targets={sync:"setup-sync",practice:"setup-practice"}
+    jump(targets[next]??next)
+  }
+  if(rows.length) add(box,"p",clear+" / "+rows.length+" "+t("घरमा समस्या देखिएन","households with no flags"),"setup-progress")
+  const names=[t("घोर्मु","Ghormu"),t("ब्राम्राङ","Bramrang"),t("आरुखर्क","Arukharka"),t("अन्य","Others"),t("ठेगाना छैन","Unknown residence")]
+  function step(index,title,description){
+    const section=add(box,"section","","setup-step")
+    add(section,"h3",(index+1)+". "+title)
+    if(rows.length) add(section,"small",stages[index].clear+" / "+rows.length+" "+t("घरमा यो समस्या छैन","households without these flags"))
+    add(section,"p",description)
+    const tools=add(section,"div","","tools")
+    for(const [key,count] of stages[index].counts)
+      action(tools,add,labels[key]+" ("+count+")",()=>review.open(key))
+    return section
+  }
+  const first=step(0,t("शाखा र घर","Branches and households"),
+    t("पहिले अनलाइन वंश शाखा बनाउनुहोस्। सँगै योगदान गर्ने घरको एउटै कोड हुन्छ।","Create branches online first. Give one code to everyone contributing together."))
+  add(first,"p",t("शाखा","Branches")+" · "+data.branches.length)
+  const links=add(first,"div","","tools")
+  action(links,add,t("शाखा खोल्नुहोस्","Manage branches"),()=>jump("branches"))
+  if(data.branches.length){
+    action(links,add,t("एक घर थप्नुहोस्","Add one household"),()=>jump("register-home"))
+    action(links,add,t("सूचीबाट थप्नुहोस्","Household import"),()=>jump("onboarding"))
+  }
+  const kin=step(1,t("नाता र योगदान","Relationships and eligibility"),
+    t("पहिले चेली दर्ता गर्नुहोस्। विवाह गरी छुट्टै बसेका भान्जाभान्जीलाई आमासँग जोड्नुहोस्।","Register Cheli before linking their children. Bhanja and Bhanji contribute separately once married and living apart from their parents."))
+  add(kin,"small",t("आयोजक घटाउनुअघि स्वतन्त्र घर","Independent households before excluding a host")+" · "+invited)
+  const breakdown=add(kin,"details")
+  add(breakdown,"summary",t("नाता अनुसार घर","Households by role"))
+  for(const [role,count] of Object.entries(counts)) add(breakdown,"div",roles[role]+" · "+count)
+  if(rows.length) action(kin,add,t("परिवार हेर्नुहोस्","Browse household profiles"),()=>jump("profiles"))
+
+  const contact=step(2,t("ठेगाना र इमेल","Residence and email"),
+    t("इमेल रोजेका स्वतन्त्र घर मात्र गनिएका छन्। सगुन पुष्टि हुँदा आयोजक हट्छ।","Only independent households that chose email are counted here. The host is excluded at Sagun confirmation."))
+  const {skipped,total}=invitationPlan(data.people,data.contacts,null)
+  add(contact,"strong",t("इमेल रोजेका घर","Email enabled")+" · "+(total-skipped.length)+" / "+total)
+  if(skipped.length){
+    const missing=skipped.filter(row=>row.reason!=="preference").length
+    add(contact,"p",t("इमेल ठेगाना छैन","Missing email address")+" · "+missing+" · "+t("अन्य माध्यम रोजेका","Other contact method")+" · "+(skipped.length-missing))
+  }
+  if(rows.length) action(contact,add,t("सम्पर्क जाँच्नुहोस्","Review contacts"),()=>jump("contacts"))
+  const area=add(contact,"details")
+  add(area,"summary",t("क्षेत्र अनुसार समस्या नभएका घर","Households without flags by area"))
+  areas.forEach((key,i)=>add(area,"div",names[i]+" · "+groups[key].clear+" / "+groups[key].total))
+  step(3,t("हस्तान्तरण","Handover"),
+    t("हरेक आयोजकको लागि योग्य व्यक्तिको प्राथमिकता जाँच्नुहोस्। पहिलो व्यक्ति नभए अर्को योग्य व्यक्तिले गर्न सक्छ।","Check the verifier list for each host. Priority guides the choice. Another listed verifier can hand over if needed."))
+  const demo=add(box,"section","","setup-step")
+  demo.id="setup-practice"
+  demo.tabIndex=-1
+  add(demo,"h3",t("५. समारोह अभ्यास","5. Practice ceremony"))
+  add(demo,"p",t("अभ्यासको विवरण सुरक्षित हुँदैन। इमेल जाँदैन।","Use the demo households below. Nothing is saved or emailed. Refreshing or syncing clears the exercise."))
+  practice(add(demo,"article"),ui)
+  const finish=add(box,"section","","setup-step")
+  add(finish,"h3",t("६. पहिलो समारोहअघि","6. Before the first ceremony"))
+  add(finish,"p",t("सगुन प्राप्त भएपछि मात्र पुष्टि गर्नुहोस्। प्रत्येक फोनमा समारोह डाउनलोड गरी इन्टरनेट बिना खोल्न जाँच्नुहोस्।","Confirm only after receiving Sagun. Download the ceremony on each recording phone and test unlocking it offline."))
+  if(data.sagun && rows.length) action(finish,add,t("सगुनको विवरण खोल्नुहोस्","Open Sagun register"),()=>jump("sagun"))
 }
 
 // Deliberately receives no registry, persistence or API handles.
