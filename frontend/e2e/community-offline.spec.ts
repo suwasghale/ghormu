@@ -489,7 +489,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v49")
+      const cache = await caches.open("ceremony-recorder-shell-v50")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")
@@ -1548,11 +1548,16 @@ test("sagun draft survives offline restart and confirmation opens one ceremony",
 
     for(const state of ["queued","sent"]){
       followup.state=state
-      await page.reload()
+      const target=new URL(page.url())
+      target.searchParams.set("event","42")
+      if(page.url()===target.href) await page.reload()
+      else await page.goto(target.href)
       await page.getByLabel("Device passphrase").fill("sagun test device")
       await page.getByText("Unlock").click()
       await expect(page.getByRole("status")).toHaveText("Up to date.")
-      await box.getByText(/Official · GH001/).click()
+      await expect(box.getByText("Open ceremony in portal")).toBeVisible()
+      await expect(box.getByText("Open ceremony in portal")).toHaveAttribute("href","/portal?lang=en&community=ghale&event=42")
+      await expect(page.locator("#back")).toHaveAttribute("href","/portal?lang=en&community=ghale&event=42")
       await box.getByLabel("Email status").selectOption(state)
       await expect(box.getByText(state==="sent"?/Accepted 1 · Pending 0/:/Accepted 0 · Pending 1/)).toBeVisible()
       await expect(box.getByText("Mark contacted")).toHaveCount(0)
@@ -2035,7 +2040,7 @@ test("110-household pilot survives a simulated 72-hour outage and two phones rec
         await expect(page.locator("#queueState")).toHaveText("Nothing queued")
         // Simulate one evicted public asset, then restore it for the offline restart.
         await page.evaluate(async () => {
-          const cache = await caches.open("ceremony-recorder-shell-v49")
+          const cache = await caches.open("ceremony-recorder-shell-v50")
           const file = "/recorder/household-search.js"
           await cache.put("/test-spare", (await cache.match(file))!)
           await cache.delete(file)
@@ -2044,7 +2049,7 @@ test("110-household pilot survives a simulated 72-hour outage and two phones rec
         await expect(practice).toContainText("Offline files unconfirmed")
         await practice.getByText("Exit practice").click()
         await page.evaluate(async () => {
-          const cache = await caches.open("ceremony-recorder-shell-v49")
+          const cache = await caches.open("ceremony-recorder-shell-v50")
           await cache.put("/recorder/household-search.js", (await cache.match("/test-spare"))!)
           await cache.delete("/test-spare")
         })

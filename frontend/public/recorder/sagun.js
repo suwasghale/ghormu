@@ -196,12 +196,24 @@ export function sagunRegister(parent, data, {t,add,field,choice,submit,status,di
     edit()
   } else add(box,"p",t("पहिले परिवार दर्ता वा सिङ्क गर्नुहोस्।","Register a household and sync pending changes first."))
 
+  const requested=location.hash==="#sagun" && new URLSearchParams(location.search).get("event")
+  if(requested && !data.sagun.some(n=>n.ceremony && String(n.ceremony)===requested)){
+    const missing=add(box,"p",t("यो समारोहको सूचना भेटिएन। अनलाइन सिंक गरी जाँच्नुहोस्।","This ceremony’s notice is unavailable. Sync online to check again."))
+    box.querySelector("summary").after(missing)
+  }
   for(const n of data.sagun) {
     if(n.id===localDraft?.id) continue
     const row=add(box,"details")
     add(row,"summary",[n.ceremony?t("आधिकारिक","Official"):t("मस्यौदा","Draft"),families.get(n.host),n.recipient,display(n.date)].filter(Boolean).join(" · "))
     add(row,"p",[kinds[n.kind],n.starts_at?.slice(0,5),n.venue].filter(Boolean).join(" · "))
     if(!n.ceremony) continue
+    const url="/portal?"+new URLSearchParams({lang:t("ne","en"),community:data.community,event:n.ceremony})
+    if(String(n.ceremony)===requested){
+      box.querySelector("summary").after(row)
+      row.open=true
+    }
+    const link=add(row,"a",t("पोर्टलमा समारोह खोल्नुहोस्","Open ceremony in portal"))
+    link.href=url
     add(row,"p",[n.item,n.receiver_label,display(n.received_on)].join(" · "))
     if (!n.invitations?.length) {
       add(row,"small",t("निमन्त्रणा तालिका छैन।","No invitation schedule."))

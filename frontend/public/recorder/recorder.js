@@ -31,6 +31,11 @@ byId("myFamily").href = "./family.html?lang=" + t("ne", "en")
 label("myFamily", "मेरो परिवार", "My household")
 label("back", "पोर्टल", "Portal")
 byId("back").href = "/portal?lang=" + (english ? "en" : "ne")
+if(validGroup){
+  const back=new URLSearchParams({lang:english?"en":"ne",community:requested})
+  if(/^\d+$/.test(params.get("event"))) back.set("event",params.get("event"))
+  byId("back").href="/portal?"+back
+}
 const alternate = new URL(location.href)
 alternate.searchParams.set("lang", english ? "ne" : "en")
 byId("language").href = alternate.href

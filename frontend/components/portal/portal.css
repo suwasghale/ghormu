@@ -34,6 +34,13 @@
 .portal-main-action:hover {background:#113e30}
 .portal-shortcuts {display:flex;justify-content:space-between;gap:.75rem;font-weight:600;font-size:.95rem}
 .portal-shortcuts a {align-content:center;min-height:44px;text-decoration:underline;text-underline-offset:4px}
+.ceremony-notice {display:grid;gap:.65rem;min-width:0}
+.ceremony-notice h3 {font-weight:650;color:var(--pine);font-size:1.15rem}
+.ceremony-notice dl {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem;border-block:1px solid var(--edge);padding:.85rem 0}
+.ceremony-notice dl div {display:flex;flex-direction:column;justify-content:space-between}
+.ceremony-notice dt {font-size:.88rem;color:#43594e}
+.ceremony-notice dd {font-size:1.4rem;font-weight:650;font-variant-numeric:tabular-nums}
+.ceremony-notice .portal-shortcuts button {text-decoration:underline;min-height:44px}
 .portal-ledger {margin-top:1.25rem}
 .portal-totals {display:grid;grid-template-columns:1fr 1fr;gap:.65rem}
 .portal-totals div+div {border-left:1px solid var(--edge);padding-left:1rem}

@@ -26,6 +26,11 @@ document.documentElement.lang = en ? "en" : "ne"
 el("heading").textContent = slug+" · "+t("वंशवृक्ष","Family tree")
 el("back").textContent = t("पोर्टल","Portal")
 el("back").href = "/portal?lang=" + document.documentElement.lang
+if(slug && /^[\w-]+$/.test(slug)){
+  const back=new URLSearchParams({lang:document.documentElement.lang,community:slug})
+  if(/^\d+$/.test(params.get("event"))) back.set("event",params.get("event"))
+  el("back").href="/portal?"+back
+}
 params.set("lang", en ? "ne" : "en")
 el("lang").href = "?" + params + location.hash
 el("lang").textContent = t("English","नेपाली")

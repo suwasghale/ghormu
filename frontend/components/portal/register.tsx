@@ -150,16 +150,53 @@ function pendingRegister(): string | null {
   }
 }
 
-function CommunityOverview({ base, english, select, accounts }: { base: string; english: boolean; select: (id: string) => void; accounts: () => void }) {
+type NoticeEvent = { id:number; has_notice:boolean; starts_at:string|null; venue:string; invitations:Record<string,number> }
+
+function useOverview(base:string) {
   const path = base + "/dashboard"
+  return useQuery({
+    queryKey: [path], retry: false,
+    queryFn: async () => (await apiClient.get<{ events: NoticeEvent[] }>(path, { cache: "no-store" })) ?? null,
+  })
+}
+
+function CeremonyNotice({base,id,t,next}:{base:string;id:number;t:Translate;next:()=>void}) {
+  const overview=useOverview(base)
+  const event=overview.isError ? undefined : overview.data?.events?.find(e=>e.id===id)
+  const states=event?.invitations ?? {}
+  const pending=(states.queued??0)+(states.sending??0)
+  const review=(states.manual??0)+(states.unknown??0)+(states.failed??0)
+  const url="/recorder/tree.html?community="+encodeURIComponent(base.split("/")[1])+"&lang="+t("ne","en")+"&event="+id+"#sagun"
+  return <section className="ceremony-notice print:hidden" aria-label={t("सगुन र निमन्त्रणा","Sagun and invitations")}>
+    {event?.has_notice ? <>
+      <h3>{t("सगुन पुष्टि भयो","Sagun confirmed")}</h3>
+      <p>{[event.starts_at && event.starts_at.slice(0,5)+" NPT",event.venue].filter(Boolean).join(" · ")}</p>
+      {Object.keys(states).length ? <>
+        <dl>
+          <div><dt>{t("इमेल स्वीकृत","Email accepted")}</dt><dd>{states.sent??0}</dd></div>
+          <div><dt>{t("पठाउन बाँकी","Pending")}</dt><dd>{pending}</dd></div>
+          <div><dt>{t("जाँच्नुपर्ने","Needs review")}</dt><dd>{review}</dd></div>
+        </dl>
+        <p>{t("सम्पर्क भयो","Contacted")} · {states.done??0} · {t("बन्द","Closed")} · {states.closed??0}</p>
+        <small>{t("इमेल सेवाले स्वीकार गरेको हो। पढेको पुष्टि भएको छैन।","Email acceptance does not confirm delivery or reading.")}</small>
+      </> : <p>{t("निमन्त्रणा तालिका छैन।","No invitation schedule.")}</p>}
+    </> : <p>{overview.isPending ? t("विवरण लिँदै…","Loading notice…") : event
+      ? t("यो समारोहमा सगुनको विवरण जोडिएको छैन।","No Sagun notice is linked to this ceremony.")
+      : t("निमन्त्रणा विवरण उपलब्ध छैन।","Invitation status unavailable.")}</p>}
+    <div className="portal-shortcuts">
+      {event?.has_notice!==false && <a href={url}>{t("निमन्त्रणा विवरण","View invitation details")}</a>}
+      <button type="button" disabled={overview.isFetching} onClick={()=>void overview.refetch()}>{t("अद्यावधिक","Refresh status")}</button>
+    </div>
+    <button type="button" className="portal-main-action" onClick={next}>{t("रसिद हेर्नुहोस्","View receipts")} <ArrowRight size={18}/></button>
+  </section>
+}
+
+function CommunityOverview({ base, english, select, accounts }: { base: string; english: boolean; select: (id: string) => void; accounts: () => void }) {
   const tree = "/recorder/tree.html?community=" + encodeURIComponent(base.split("/")[1]) + "&lang=" + (english ? "en" : "ne")
   const root = useRef<HTMLDivElement>(null)
   const pending = useSyncExternalStore(watchRecorder, pendingRegister, () => null)
   const cache = useQueryClient()
-  const { data, isError, isFetching } = useQuery({
-    queryKey: [path], retry: false,
-    queryFn: async () => (await apiClient.get<{ events: unknown[] }>(path, { cache: "no-store" })) ?? null,
-  })
+  const { data, isError, isFetching } = useOverview(base)
   useEffect(() => {
     if (!root.current || !Array.isArray(data?.events) || isError) return
     renderDashboard(root.current, data, (ne: string, en: string) => english ? en : ne, {
@@ -189,7 +226,8 @@ function CommunityOverview({ base, english, select, accounts }: { base: string; 
 function Ledger({ role, ceremony, events, families, t }: { role: Role; ceremony: Ceremony; events: string; families: Family[]; t: Translate }) {
   const finance = role === "owner" || role === "treasurer"
   const canRecord = finance || role === "collector"
-  const [review,setReview] = useState(ceremony.gift_cost !== null || role === "verifier")
+  const [stage,setStage] = useState(ceremony.gift_cost !== null || role === "verifier" ? "handover" : "receipts")
+  const review=stage==="handover"
   const [filter,setFilter] = useState("")
   const base = events + "/" + ceremony.id
   const settlement = useSettlement(base, role !== "collector")
@@ -234,11 +272,13 @@ function Ledger({ role, ceremony, events, families, t }: { role: Role; ceremony:
       {!!invited?.length && <progress value={count} max={invited.length} aria-label={t("सहभागिता","Participation")} />}
     </div>
     {pending && <p className="font-semibold print:hidden">{t("यो फोनमा सिङ्क बाँकी छ।","This phone has unsynced changes.")}</p>}
-    <div className="portal-switch print:hidden">
-      <button type="button" aria-pressed={!review} onClick={()=>setReview(false)}>{t("रसिद","Receipts")} ({rows.length})</button>
-      <button type="button" aria-pressed={review} onClick={()=>setReview(true)}>{role==="collector" ? t("फोन र सिङ्क","Phones and sync") : t("हिसाब र हस्तान्तरण","Handover")}</button>
+    <div className="portal-switch print:hidden" role="group" aria-label={t("समारोहका चरण","Ceremony steps")}>
+      {role==="owner" && <button type="button" aria-pressed={stage==="notice"} onClick={()=>setStage("notice")}>{t("सगुन र इमेल","Sagun & email")}</button>}
+      <button type="button" aria-pressed={stage==="receipts"} onClick={()=>setStage("receipts")}>{t("रसिद","Receipts")} ({rows.length})</button>
+      <button type="button" aria-pressed={review} onClick={()=>setStage("handover")}>{role==="collector" ? t("फोन र सिङ्क","Phones and sync") : t("हिसाब र हस्तान्तरण","Handover")}</button>
     </div>
-    <div className={review ? "hidden print:block" : "space-y-4"}>
+    {stage==="notice" && role==="owner" && <CeremonyNotice base={"communities/"+group} id={ceremony.id} t={t} next={()=>setStage("receipts")}/>}
+    <div className={stage==="receipts" ? "space-y-4" : "hidden print:block"}>
     {canRecord && ceremony.gift_cost === null && remaining.length > 0 && <details className="portal-add print:hidden"><summary>{t("अनलाइन सहयोग थप्नुहोस्","Add contribution online")}</summary><WriteForm path={base + "/contributions"} title={t("योगदान दर्ता गर्नुहोस्", "Record contribution")} t={t}>
       {finance ? <GivingHousehold families={remaining} ceremony={ceremony} group={group} t={t} /> :
         <FamilyField families={remaining} name="family" label={t("योगदान दिने परिवार", "Contributing family")} />}
@@ -283,6 +323,10 @@ function Ledger({ role, ceremony, events, families, t }: { role: Role; ceremony:
     </div>}
     <p className="hidden print:block">{t("गोप्य · सिङ्क भएका विवरण मात्र", "Confidential · Synced entries only")}</p>
     </div>
+    {stage==="receipts" && role!=="collector" && rows.length>0 && <button type="button" className="portal-main-action print:hidden"
+      onClick={()=>{setStage("handover");document.getElementById("event-ledger")?.scrollIntoView?.()}}>
+      {ceremony.gift_cost===null?t("नगद मिलान र हस्तान्तरण जाँच्नुहोस्","Review settlement and handover"):t("अन्तिम विवरण हेर्नुहोस्","View final settlement")} <ArrowRight size={18}/>
+    </button>}
     <div className={review ? "space-y-4" : "hidden print:block"}>
     <div className="space-y-2 border-y border-current/20 py-3 text-sm print:hidden">
       {canClose && <section aria-label={t("हस्तान्तरण जाँच","Handover checklist")} className="space-y-2 rounded-lg bg-current/5 p-3">
@@ -368,7 +412,7 @@ function Ledger({ role, ceremony, events, families, t }: { role: Role; ceremony:
       <GiftPreview total={collected} t={t} />
     </WriteForm>}
     </div>
-    {!review && (finance || role === "auditor") && <AuditLog base={base} t={t} />}
+    {stage==="receipts" && (finance || role === "auditor") && <AuditLog base={base} t={t} />}
   </section>
 }
 
@@ -386,10 +430,14 @@ function RegisterDesk({ community, t, list, ceremonies }: {
 }) {
   const base = "communities/" + community.slug
   const events = base + "/ceremonies"
-  const [selected, setSelected] = useState(() => String(ceremonies.find(e => e.gift_cost === null)?.id ?? ceremonies[0]?.id ?? ""))
+  const [selected, setSelected] = useState(() => {
+    const params=new URLSearchParams(typeof window==="undefined"?"":window.location.search)
+    if(params.has("event") && params.get("community")===community.slug) return params.get("event") ?? ""
+    return String(ceremonies.find(e => e.gift_cost === null)?.id ?? ceremonies[0]?.id ?? "")
+  })
   const [search, setSearch] = useState("")
   const historyUrl = `/recorder/index.html?community=${encodeURIComponent(community.slug)}&history=1&lang=${t('ne','en')}`
-  const ceremony = ceremonies.find(e => String(e.id) === selected) ?? ceremonies.find(e => e.gift_cost === null) ?? ceremonies[0]
+  const ceremony = ceremonies.find(e => String(e.id) === selected)
   const role = community.role ?? "owner"
   const owner = role === "owner"
   const registry = owner || role === "secretary"
@@ -429,16 +477,17 @@ function RegisterDesk({ community, t, list, ceremonies }: {
     </nav>}
     <div hidden={view!=="events"}>
       <section id="ceremony-register" className="ceremony-focus print:hidden">
-        {ceremony ? <>
+        {ceremonies.length ? <>
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <label htmlFor="event-choice">{t("समारोह छान्नुहोस्","Choose ceremony")}</label>
-            <span className="portal-state">{ceremony.gift_cost === null ? t("खुला","Open register") : t("हस्तान्तरण भयो","Handed over")}</span>
+            {ceremony && <span className="portal-state">{ceremony.gift_cost === null ? t("खुला","Open register") : t("हस्तान्तरण भयो","Handed over")}</span>}
           </div>
-          <select id="event-choice" value={ceremony.id} onChange={e=>setSelected(e.target.value)}>
+          <select id="event-choice" value={ceremony?.id ?? ""} onChange={e=>setSelected(e.target.value)}>
+            {!ceremony && <option value="" disabled>{t("समारोह उपलब्ध छैन। अर्को छान्नुहोस्।","Ceremony unavailable. Choose another.")}</option>}
             {ceremonies.map(c => <option key={c.id} value={c.id}>{c.recipient} · {kindNames(t)[c.kind]}{ceremonies.length>1 && " · " + (c.day ?? c.date)}</option>)}
           </select>
-          <p className="text-sm">{t("आयोजक","Host")} · {[host?.code,host?.representative ?? ceremony.recipient,ceremony.day ?? ceremony.date].filter(Boolean).join(" · ")}</p>
-          {ceremony.gift_cost === null && canRecord && <a className="portal-main-action"
+          {ceremony && <p className="text-sm">{t("आयोजक","Host")} · {[host?.code,host?.representative ?? ceremony.recipient,ceremony.day ?? ceremony.date].filter(Boolean).join(" · ")}</p>}
+          {ceremony?.gift_cost === null && canRecord && <a className="portal-main-action"
             href={`/recorder/index.html?community=${encodeURIComponent(community.slug)}&event=${ceremony.id}&lang=${t('ne','en')}&mode=day`}>
             {t("कार्यक्रममा सहयोग टिप्नुहोस्","Start ceremony-day recording")} <ArrowRight size={20} aria-hidden="true"/>
           </a>}
@@ -452,8 +501,8 @@ function RegisterDesk({ community, t, list, ceremonies }: {
           {!registry && <p>{t("समुदायका व्यवस्थापकसँग सम्पर्क गर्नुहोस्।","Check with the community owner for ceremony access.")}</p>}
         </>}
         {registry && ceremony && <div className="portal-shortcuts">
-          <a href={tree+"#sagun"}>{t("सगुन र सूचना","Sagun and notices")}</a>
-          <a href={tree+"&event="+ceremony.id+"#attendance"}>{t("उपस्थिति","Attendance")}</a>
+          <a href={tree+"#sagun"}>{t("नयाँ सगुन दर्ता","Register sagun")}</a>
+          {role==="secretary" && <a href={tree+"&event="+ceremony.id+"#sagun"}>{t("निमन्त्रणा विवरण","View invitation details")}</a>}
         </div>}
       </section>
       {ceremony && role !== "secretary" && <Ledger role={role} key={ceremony.id} ceremony={ceremony} events={events} families={list} t={t} />}
@@ -526,8 +575,8 @@ function Reports({url,t}:{url:string;t:Translate}) {
 function Workspace({ english }: { english: boolean }) {
   const t: Translate = (ne, en) => english ? en : ne
   const groups = useRows<Community>("communities")
-  const [slug, setSlug] = useState("ghale")
-  const group = groups.data?.find(g => g.slug === slug) ?? groups.data?.[0]
+  const [slug, setSlug] = useState(()=>typeof window==="undefined"?null:new URLSearchParams(window.location.search).get("community"))
+  const group = groups.data?.find(g => g.slug === (slug??"ghale")) ?? (slug ? undefined : groups.data?.[0])
   const personal = <>
     <Tool icon={BookOpen} href={"/recorder/family.html?lang="+t("ne","en")}>{t("मेरो घरको पासबुक","My household passbook")}</Tool>
     <Tool icon={HeartHandshake} href={"/recorder/welfare.html?lang="+t("ne","en")}>{t("मेरो घरको सहायता निवेदन","My household assistance requests")}</Tool>
@@ -545,7 +594,10 @@ function Workspace({ english }: { english: boolean }) {
       {!group && groups.data && <div className="portal-links">{personal}</div>}
     </header>
     {group && <p className="hidden print:block">Ghormu {group.name} Group</p>}
-    {!groups.data || groups.isError ? <LoadState failed={groups.isError} t={t} /> : group ? <>
+    {!groups.data || groups.isError ? <LoadState failed={groups.isError} t={t} /> : slug && !group ? <section>
+      <p>{t("यो समुदाय उपलब्ध छैन।","This community is unavailable.")}</p>
+      <a href={english?"/portal?lang=en":"/portal"} className="inline-block py-3 underline">{t("पोर्टलमा फर्कनुहोस्","Return to portal")}</a>
+    </section> : group ? <>
       {groups.data.length > 1 && <select aria-label={t("समुदाय", "Community")} className={input + " print:hidden"} value={group.slug} onChange={e => setSlug(e.target.value)}>
         {groups.data.map(g => <option key={g.slug} value={g.slug}>{t(g.nepali_name, g.name)}</option>)}</select>}
       <Register key={group.slug + "/" + group.role} community={group} t={t} />

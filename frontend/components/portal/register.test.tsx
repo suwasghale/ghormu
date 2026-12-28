@@ -58,6 +58,57 @@ it("compares only earlier exchanges between the selected household and host with
   }
 })
 
+it("keeps the linked community and ceremony across email review, collection and settlement", async () => {
+  const base="communities/tamang"
+  const event={id:42,host:1,kind:"marriage",recipient:"Second",date:"2027-01-16",gift_cost:null}
+  const sources:Record<string,unknown>={
+    communities:[{slug:"ghale",name:"Ghale"},{slug:"tamang",name:"Tamang",role:"owner"}],
+    [base+"/accounts"]:{accounts:[],requests:[]},
+    [base+"/families"]:[{id:1,code:"TM01",representative:"Parent"},{id:2,code:"TM02",representative:"Child"}],
+    [base+"/ceremonies"]:[{...event,id:1,recipient:"First"},event],
+    [base+"/ceremonies/42/contributions"]:[{id:4,family:2,revision:1,amount:"50.00",contributor:"Child"}],
+    [base+"/ceremonies/42/cash-counts"]:{collectors:[]},
+    [base+"/dashboard"]:{as_of:"2027-01-14T12:00:00Z",active:2,registered:2,roles:{},areas:{},drafts:[],
+      events:[{...event,has_notice:true,host:"Parent",starts_at:"10:30:00",venue:"Hall",
+        invitations:{sent:7,manual:1,failed:2,unknown:1,queued:3,sending:2},contributed:1,corrections:0}]},
+  }
+  const prior=window.location.href
+  window.history.replaceState(null,"","/portal?community=tamang&event=42&lang=en")
+  vi.spyOn(apiClient,"get").mockImplementation(async path=>structuredClone(path.endsWith("/devices")?[]:sources[path]))
+  try {
+    render(<Portal english/>)
+    const notice=await screen.findByRole("button",{name:"Sagun & email"})
+    expect(screen.getByLabelText("Choose ceremony")).toHaveValue("42")
+    expect(screen.getByText("Start ceremony-day recording")).toHaveAttribute("href",expect.stringContaining("community=tamang&event=42"))
+    fireEvent.click(notice)
+    const panel=within(await screen.findByRole("region",{name:"Sagun and invitations"}))
+    expect(await panel.findByText("10:30 NPT · Hall")).toBeVisible()
+    expect(panel.getByText("Pending").parentElement).toHaveTextContent("5")
+    expect(panel.getByText("Needs review").parentElement).toHaveTextContent("4")
+    expect(panel.getByText("View invitation details")).toHaveAttribute("href","/recorder/tree.html?community=tamang&lang=en&event=42#sagun")
+    fireEvent.click(panel.getByText("View receipts"))
+    fireEvent.click(screen.getByText("Review settlement and handover"))
+    expect(screen.getByRole("region",{name:"Handover checklist"})).toBeVisible()
+  } finally {
+    window.history.replaceState(null,"",prior)
+    vi.restoreAllMocks()
+  }
+})
+
+it("does not substitute another community when a saved ceremony link loses access",async()=>{
+  const prior=window.location.href
+  window.history.replaceState(null,"","/portal?community=tamang&event=42")
+  const get=vi.spyOn(apiClient,"get").mockResolvedValue([{slug:"ghale",name:"Ghale"}])
+  try {
+    render(<Portal english/>)
+    expect(await screen.findByText("This community is unavailable.")).toBeVisible()
+    expect(get.mock.calls.map(([path])=>path)).toEqual(["communities"])
+  } finally {
+    window.history.replaceState(null,"",prior)
+    vi.restoreAllMocks()
+  }
+})
+
 it("prints a Nepali settlement with exact goods totals separate from cash", () => {
   const print = vi.spyOn(window, "print").mockImplementation(() => {})
   const rice = (quantity: string, unit: string) => ({ name: "चामल", quantity, unit })
