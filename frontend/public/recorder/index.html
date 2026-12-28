@@ -104,6 +104,9 @@ nav a{display:inline-flex;align-items:center}
 .day #amountHint{font-size:.85rem}
 .day #repeatCash:not([hidden]){display:block;justify-self:start;background:#edf4ef;color:#195340;border:1px solid #a8c0b4;font-variant-numeric:tabular-nums}
 .day #useName{background:#edf4ef;border:1px solid #a8c0b4;margin:0}
+#commonCash:not([hidden]){display:flex;gap:.45rem;flex-wrap:wrap}
+#commonCash small{width:100%}
+#commonCash button{min-height:44px;background:#edf4ef;color:#195340;border:1px solid #a8c0b4}
 #saveBar{display:grid;min-width:0}
 .day #saveBar{background:#fcfdfb;padding:.4rem 0 max(.35rem,env(safe-area-inset-bottom));gap:.3rem}
 .day #save{min-height:54px;border-radius:.6rem}
@@ -163,7 +166,7 @@ nav a{display:inline-flex;align-items:center}
 <form id="record"><label><span id="familySearchLabel"></span><input id="familySearch" type="search" autocomplete="off"></label><div id="suggestions" hidden></div><label><span id="familyLabel"></span><select id="family" required></select></label>
 <div id="entryFields"><button type="button" id="useName" hidden></button><aside id="previous" hidden></aside>
 <label><span id="nameLabel"></span><input id="name" required maxlength="120"></label>
-<label><span id="amountLabel"></span><input id="amount" inputmode="decimal" type="text" autocomplete="off" aria-describedby="amountHint" /><small id="amountHint"></small></label><button type="button" hidden id="repeatCash"></button><div id="goods"></div><button id="addGoods" type="button"></button><div id="saveBar"><div id="checkEntry" hidden aria-live="polite"></div><button id="save"></button></div><button type="button" id="resetDraft"></button></div></form>
+<label><span id="amountLabel"></span><input id="amount" inputmode="decimal" type="text" autocomplete="off" aria-describedby="amountHint" /><small id="amountHint"></small></label><button type="button" hidden id="repeatCash"></button><div id="commonCash" hidden></div><div id="goods"></div><button id="addGoods" type="button"></button><div id="saveBar"><div id="checkEntry" hidden aria-live="polite"></div><button id="save"></button></div><button type="button" id="resetDraft"></button></div></form>
 <div id="ceremonyExports" hidden><p id="exportNote"></p><button type="button" id="excelCeremony"></button> <button type="button" id="pdfCeremony"></button><details><summary id="receiptLabel"></summary><div id="receipts"></div></details></div>
 <div id="corrections"></div>
 <h2 id="entriesTitle"></h2><ul id="entries"></ul></div>

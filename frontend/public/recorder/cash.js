@@ -25,3 +25,25 @@ export function rupees(value) {
   const absolute = value < 0n ? -value : value
   return (value < 0n ? "-" : "") + String(absolute / 100n) + "." + String(absolute % 100n).padStart(2, "0")
 }
+
+// Only repeated amounts from distinct, undisputed households in this ceremony.
+export function commonAmounts(receipts, local = [], corrections = []) {
+  const excluded = new Set(corrections.map(row => row.family))
+  const byFamily = new Map(receipts.map(row => [row.family, row.amount]))
+  for (const row of local) {
+    if (row.state === "review") excluded.add(row.family)
+    if (row.state === "pending" && !byFamily.has(row.family)) byFamily.set(row.family, row.amount)
+  }
+  const counts = new Map()
+  for (const [family, amount] of byFamily) {
+    const parsed = parseCash(String(amount))
+    if (excluded.has(family) || !parsed) continue
+    const value = paise(parsed)
+    if (value <= 0n || value > 999999999999n) continue
+    const key = rupees(value)
+    counts.set(key, (counts.get(key) ?? 0) + 1)
+  }
+  return [...counts].filter(([, count]) => count >= 2)
+    .sort((a,b) => b[1] - a[1] || Number(a[0]) - Number(b[0]))
+    .map(([amount]) => amount)
+}

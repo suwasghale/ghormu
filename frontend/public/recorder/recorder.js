@@ -1,7 +1,7 @@
 import { offlineFilesAvailable, rehearse } from "./rehearsal.js"
 import { householdHint, householdSearch } from "./household-search.js"
 import { display } from "./sagun.js"
-import { parseCash, rupees } from "./cash.js"
+import { commonAmounts, parseCash, rupees } from "./cash.js"
 import { fieldDesk } from "./field.js"
 import { renderReadiness } from "./readiness.js"
 import { earlierExchanges, referenceLines } from "./exchange.js"
@@ -243,6 +243,31 @@ function updateDraft() {
   const last = latestReceipt()
   repeat.hidden = !family || !!amount || !last || !Number(last.amount) || !!pack.corrections?.some(change=>change.family===last.family)
   if (!repeat.hidden) repeat.textContent = t("अघिल्लो रकम राख्नुहोस्","Use last amount") + " · " + cashLabel(last.amount)
+  const shortcuts = byId("commonCash")
+  shortcuts.hidden = true
+  if (family && !amount) {
+    const amounts = commonAmounts(pack.received, pack.entries, pack.corrections ?? [])
+      .filter(value => !dayMode || repeat.hidden || Number(value) !== Number(last.amount)).slice(0,3)
+    shortcuts.replaceChildren()
+    shortcuts.hidden = !amounts.length
+    const caption = document.createElement("small")
+    caption.textContent = t("यस समारोहमा प्रचलित रकम (ऐच्छिक)", "Common amounts at this ceremony (optional)")
+    shortcuts.append(caption)
+    for (const value of amounts) {
+      const button = document.createElement("button")
+      button.type = "button"
+      button.textContent = cashLabel(value)
+      button.onclick = () => {
+        const field = byId("amount")
+        if (field.value.trim()) return
+        field.value = value
+        updateDraft()
+        field.focus()
+        field.select()
+      }
+      shortcuts.append(button)
+    }
+  }
   const preview = byId("checkEntry")
   preview.hidden = !family || (!amount && !goods)
   if (preview.hidden) return
@@ -732,7 +757,10 @@ byId("record").onsubmit = event => {
   run(async () => {
     if (pack.closed || pack.finishing || pack.device?.finished_at) return
     const family = Number(byId("family").value), contributor = byId("name").value.trim()
-    if (!contributor || family === pack.ceremony?.host || !pack.families.some(f => f.id === family) || pack.entries.some(e => e.family === family) || pack.received.some(e => e.family === family)) {
+    if (pack.entries.some(e => e.family === family) || pack.received.some(e => e.family === family)) {
+      throw Error(t("यो घरको योगदान दर्ता भइसकेको छ। रसिद जाँच्नुहोस्।","Already recorded for this household. Check its receipt."))
+    }
+    if (!contributor || family === pack.ceremony?.host || !pack.families.some(f => f.id === family)) {
       throw Error(t("परिवार र नाम जाँच गर्नुहोस्।", "Check the family and contributor name."))
     }
     const items=readItems(byId("goods"))

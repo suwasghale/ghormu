@@ -5,6 +5,7 @@ import { renderReadiness } from "@/public/recorder/readiness.js"
 import Portal from "./register"
 import { apiClient } from "@/lib/api/client"
 import { printRegister } from "@/public/recorder/exports.js"
+import { commonAmounts } from "@/public/recorder/cash.js"
 import { inYear } from "@/public/recorder/exchange.js"
 
 it("switches BS years on Baisakh 1 while keeping the AD year selectable", () => {
@@ -20,9 +21,9 @@ it("compares only earlier exchanges between the selected household and host with
   const sources: Record<string, unknown> = {
     communities: [{ slug: "ghale", name: "Ghale" }],
     [base + "/accounts"]: { accounts: [], requests: [] },
-    [base + "/families"]: [1, 2, 3].map(id => ({ id, code: "GH0"+id, representative: "House "+id })),
+    [base + "/families"]: [1, 2, 3, 4, 5].map(id => ({ id, code: "GH0"+id, representative: "House "+id })),
     [base + "/ceremonies"]: [current],
-    [base + "/ceremonies/3/contributions"]: [],
+    [base + "/ceremonies/3/contributions"]: [4,5].map(id=>({id, family:id, contributor:"Person "+id, amount:"250.50",revision:1})),
     [base + "/ceremonies/3/cash-counts"]: { collectors: [] },
     [base + "/history"]: {
       ceremonies: [current, { ...current, id: 1, date: "2025-05-02", host: 2 }, { ...current, id: 2, date: "2025-09-04" }],
@@ -38,14 +39,21 @@ it("compares only earlier exchanges between the selected household and host with
   try {
     render(<Portal english />)
     fireEvent.click(await screen.findByText("Add contribution online"))
+    fireEvent.change(screen.getByLabelText("Find contributing household"), { target: { value: "GH04" } })
+    expect(screen.getByText("Already recorded. Check the receipt.")).toBeVisible()
     fireEvent.change(screen.getByLabelText("Find contributing household"), { target: { value: "Maya Ghormu" } })
     expect(within(screen.getByLabelText("Contributing family")).queryByText(/House 3/)).toBeNull()
-    fireEvent.change(await screen.findByLabelText("Contributing family"), { target: { value: "2" } })
+    fireEvent.click(screen.getByRole("button",{name:/GH02.*Maya/}))
+    expect(screen.getByLabelText("Contributing family")).toHaveValue("2")
+    fireEvent.click(screen.getByRole("button",{name:/Use representative/}))
+    expect(screen.getByLabelText("Contributor name")).toHaveValue("House 2")
     expect(await screen.findByText(/Last received/)).toHaveTextContent("100.50")
     expect(screen.getByText(/Last given/)).toHaveTextContent("Rice × 2 kg")
     expect(screen.queryByText(/999.00|777.00/)).toBeNull()
     const cash = screen.getByLabelText("Cash received (NPR)")
     expect(cash).toHaveValue(null)
+    fireEvent.click(screen.getByRole("button",{name:"NPR 250.50"}))
+    expect(cash).toHaveValue(250.5)
     fireEvent.change(cash, { target:{value:"500"} })
     fireEvent.click(screen.getByRole("button",{name:"Families"}))
     expect(cash).not.toBeVisible()
@@ -322,4 +330,11 @@ it("keeps off-list gifts, conflicts and a retried upload out of the invited coun
   expect(root).toHaveTextContent("Provisional total · NPR 100.00 · Rice × 2.5 kg")
   expect(root).toHaveTextContent("Conflicts 1")
   expect(root).toHaveTextContent("Pending family requests · 1")
+})
+
+it("counts distinct households and excludes disputed, corrected and item-only receipts", () => {
+  const rows = ["500","500.00","200","300","0","0"].map((amount,family)=>({family,amount}))
+  const pending = [{family:6,amount:"200",state:"pending"},{family:3,amount:"300",state:"pending"}]
+  expect(commonAmounts(rows,pending)).toEqual(["200.00","500.00"])
+  expect(commonAmounts(rows,[...pending,{family:0,amount:"500",state:"review"}],[{family:2}])).toEqual([])
 })

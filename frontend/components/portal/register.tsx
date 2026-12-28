@@ -9,7 +9,7 @@ import "@/public/recorder/dashboard.css"
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react"
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query"
 import { GiftPreview, reviewHandover } from "./handover"
-import { rupees } from "@/public/recorder/cash.js"
+import { commonAmounts, rupees } from "@/public/recorder/cash.js"
 import { Settlement, useSettlement } from "./settlement"
 import { Assignments, RecorderList, useRecorders } from "./recorders"
 import { RoleManager, labels, type Role } from "./roles"
@@ -105,11 +105,23 @@ function FamilyField({ families, name, label, optional, onSelect }: { families: 
   </select></label>
 }
 
-function GivingHousehold({ families, ceremony, group, finance, t }: { finance: boolean; families: Family[]; ceremony: Ceremony; group: string; t: Translate }) {
+function GivingHousehold({ families, recorded, rows, ceremony, group, finance, t }: { recorded: Family[]; rows: Entry[]; finance: boolean; families: Family[]; ceremony: Ceremony; group: string; t: Translate }) {
   const [selected, select] = useState(0)
   const [query, setQuery] = useState("")
   const matches: Family[] = householdSearch(families, ceremony.readiness)(query)
-  const family = matches.find(f => f.id === selected)
+  const family = families.find(f => f.id === selected)
+  const existing: Family[] = query.trim() ? householdSearch(recorded, ceremony.readiness)(query) : []
+  const describe = (f: Family) => [f.code, f.representative, householdHint(f, ceremony.readiness, query, t)].filter(Boolean).join(" · ")
+  const [amount, setAmount] = useState("")
+  const amounts = family && !amount ? commonAmounts(rows).slice(0,3) : []
+  const contributor = useRef<HTMLInputElement>(null)
+  const [giver, setGiver] = useState("")
+  function choose(id: number) {
+    if (id !== selected && giver === family?.representative) setGiver("")
+    select(id)
+    setQuery("")
+    contributor.current?.focus()
+  }
   const path = "communities/" + group + "/history"
   const history = useQuery({
     queryKey: [path], enabled: finance && !!family, retry: false,
@@ -118,13 +130,21 @@ function GivingHousehold({ families, ceremony, group, finance, t }: { finance: b
   return <>
     <label>{t("योगदान दिने परिवार खोज्नुहोस्","Find contributing household")}
       <input className={input} type="search" value={query} placeholder={t("नाम, क्षेत्र, शाखा वा कोड","Name, area, branch or code")}
-        onChange={e => { setQuery(e.target.value); select(0) }} />
+        onChange={e => { setQuery(e.target.value); if (giver === family?.representative) setGiver(""); select(0) }} />
     </label>
+    {query.trim() && <div className="grid gap-1">
+      {matches.slice(0,4).map(f => <button key={f.id} type="button" onClick={() => choose(f.id)}
+        className="min-h-11 rounded border border-primary/40 px-3 text-left text-primary">{describe(f)}</button>)}
+      {!!existing.length && <div role="status" className="border-l-2 border-amber-600 pl-3 text-sm">
+        <strong>{t("दर्ता भइसकेको छ। रसिद जाँच्नुहोस्।","Already recorded. Check the receipt.")}</strong>
+        {existing.slice(0,3).map(f => <p key={f.id}>{describe(f)}</p>)}
+      </div>}
+    </div>}
     <label>{t("योगदान दिने परिवार","Contributing family")}
-      <select name="family" className={input} required value={family?.id ?? ""} onChange={e => select(Number(e.target.value))}>
+      <select name="family" className={input} required value={family?.id ?? ""} onChange={e => choose(Number(e.target.value))}>
         <option value="">{matches.length ? t("परिवार छान्नुहोस्","Choose a household") : t("परिवार भेटिएन","No matching household")}</option>
         {matches.map(f => <option key={f.id} value={f.id}>
-          {[f.code, f.representative, householdHint(f, ceremony.readiness, query, t)].filter(Boolean).join(" · ")}
+          {describe(f)}
         </option>)}
       </select>
     </label>
@@ -134,6 +154,22 @@ function GivingHousehold({ families, ceremony, group, finance, t }: { finance: b
         selected, ceremony.host, ceremony.date)).map(line => <p key={line}>{line}</p>) :
         <p>{history.isError ? t("विवरण उपलब्ध छैन।","History unavailable.") : t("लोड हुँदैछ","Loading history…")}</p>}
     </aside>}
+    <label>{t("योगदान बुझाउने व्यक्ति","Contributor name")}
+      <input ref={contributor} value={giver} onChange={e => setGiver(e.target.value)} className={input} name="contributor" required maxLength={120} />
+    </label>
+    {family && !giver && <button type="button" className="min-h-11 justify-self-start underline" onClick={() => {
+      setGiver(family.representative)
+    }}>{t("प्रतिनिधिको नाम राख्नुहोस्","Use representative")} · {family.representative}</button>}
+    <label>{t("रकम (रु.)", "Cash received (NPR)")}
+      <input className={input} type="number" inputMode="decimal" name="amount" min="0" max="9999999999.99" step="0.01"
+        placeholder="0.00" value={amount} onChange={e => setAmount(e.target.value)} />
+    </label>
+    {!!amounts.length && <div>
+      <p className="text-sm">{t("यस समारोहमा प्रचलित रकम (ऐच्छिक)", "Common amounts at this ceremony (optional)")}</p>
+      <div className="flex flex-wrap gap-2">{amounts.map(value =>
+        <button type="button" key={value} onClick={() => setAmount(value)}
+          className="min-h-11 rounded border border-primary/40 px-3 tabular-nums">NPR {value}</button>)}</div>
+    </div>}
   </>
 }
 
@@ -293,9 +329,8 @@ function Ledger({ role, ceremony, events, families, t }: { role: Role; ceremony:
     {stage==="notice" && role==="owner" && <CeremonyNotice base={"communities/"+group} id={ceremony.id} t={t} next={()=>setStage("receipts")}/>}
     <div className={stage==="receipts" ? "space-y-4" : "hidden print:block"}>
     {canRecord && ceremony.gift_cost === null && remaining.length > 0 && <details className="portal-add print:hidden"><summary>{t("अनलाइन सहयोग थप्नुहोस्","Add contribution online")}</summary><WriteForm path={base + "/contributions"} title={t("योगदान दर्ता गर्नुहोस्", "Record contribution")} t={t}>
-      <GivingHousehold finance={finance} families={remaining} ceremony={ceremony} group={group} t={t} />
-      <Field label={t("योगदान बुझाउने व्यक्ति", "Contributor name")} name="contributor" />
-      <label>{t("नगद (रु.)", "Cash received (NPR)")}<input className={input} type="number" name="amount" min="0" max="9999999999.99" step="0.01" placeholder="0.00" /></label>
+      <GivingHousehold families={remaining} recorded={families.filter(f => recorded.has(f.id))} rows={rows}
+        ceremony={ceremony} group={group} finance={finance} t={t} />
       <ItemFields t={t} />
     </WriteForm></details>}
     {rows.length > 0 && <label className="portal-search print:hidden"><Search size={18}/>
