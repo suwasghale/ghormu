@@ -26,7 +26,7 @@ el("heading").textContent = slug+" · "+t("वंशवृक्ष","Family tre
 el("back").textContent = t("पोर्टल","Portal")
 el("back").href = "/portal?lang=" + document.documentElement.lang
 params.set("lang", en ? "ne" : "en")
-el("lang").href = "?" + params
+el("lang").href = "?" + params + location.hash
 el("lang").textContent = t("English","नेपाली")
 
 function add(parent, tag, text = "", cls = "") {
@@ -66,9 +66,12 @@ const house = id => data.families.find(f=>f.id===id)
 const everyone = () => [...data.people,...data.queue]
 const info = p => [house(p.family)?.code,p.birth_year,p.revision===0 ? waiting : ""].filter(Boolean).join(" · ")
 const label = p => p.name + (p.deceased_on ? t(" (दिवंगत)", " (deceased)") : "")+" · "+info(p)
+const compactCode = value => value.toLowerCase().replace(/[०-९]/g,n=>String(n.charCodeAt(0)-2406)).replace(/[\s–—-]/g,"")
 const matches = (p,q) => {
   const f=house(p.family)
   const term=q.trim().toLowerCase().replace(/[०-९]/g,n=>String(n.charCodeAt(0)-2406))
+  const code = compactCode(term)
+  if (code && [f?.code,f?.legacy_code,...(f?.aliases??[])].some(value=>value && compactCode(value).includes(code))) return true
   return [label(p),f?.clan,f?.branch_name,f?.legacy_code,...(f?.aliases??[])].join(" ").toLowerCase().includes(term)
 }
 const titles = { parents:t("आमाबुबा","Parents"), partners:t("जीवनसाथी","Partners"), children:t("छोराछोरी","Children") }
@@ -233,8 +236,14 @@ function generations(nodes,person,direction) {
   }
   return levels
 }
-function pick(p) {
+const trail = []
+function pick(p, back = false) {
   if (dirty && !confirm(t("नबचाइएको फारम छोड्ने?","Leave the unsaved form?"))) return
+  if (back) trail.pop()
+  else if (selected && selected!==p.id) {
+    trail.push(selected)
+    if (trail.length>20) trail.shift()
+  }
   selected=p.id
   render()
   el("focus")?.focus()
@@ -855,14 +864,68 @@ function branchLabel(b) {
   return String(b.number).padStart(2,"0")+" · "+b.clan+" / "+b.name
 }
 
+let updateLocation
+let openingTarget = location.hash.slice(1)
+function treeSections(overview) {
+  const nav=add(overview,"nav")
+  nav.id="tree-nav"
+  nav.setAttribute("aria-label",t("वंशवृक्षका खण्ड","Family tree sections"))
+  const groups={}
+  for(const [id,name] of [
+    ["people",t("सदस्य","People")],
+    ["homes",t("परिवार","Families")],
+    ["events",t("समारोह","Events")],
+    ["setup",t("तयारी","Setup")],
+  ]) {
+    const group=add(overview,"section","","tree-group")
+    group.id="tree-"+id
+    groups[id]=group
+    const heading=add(group,"h2",name)
+    heading.tabIndex=-1
+    const tab=add(nav,"button",name)
+    tab.type="button"
+    tab.setAttribute("aria-controls",group.id)
+    tab.onclick=()=>{heading.focus({preventScroll:true});group.scrollIntoView()}
+  }
+  return groups
+}
+
+function finishSections(groups) {
+  const nav=el("tree-nav")
+  const sections=Object.values(groups)
+  const tabs=Array.from(nav.children)
+  for(const [i,section] of sections.entries()) {
+    if(section.children.length===1) section.hidden=tabs[i].hidden=true
+  }
+  function highlight() {
+    const visible=sections.filter(section=>!section.hidden)
+    const bottom=window.scrollY>0 && window.scrollY+innerHeight>=document.documentElement.scrollHeight-2
+    const current=bottom ? visible.at(-1) : visible.filter(section=>section.getBoundingClientRect().top<=100).at(-1) ?? visible[0]
+    tabs.forEach((tab,i)=>{
+      if(sections[i]===current) tab.setAttribute("aria-current","location")
+      else tab.removeAttribute("aria-current")
+    })
+  }
+  if(updateLocation) window.removeEventListener("scroll",updateLocation)
+  updateLocation=highlight
+  window.addEventListener("scroll",updateLocation,{passive:true})
+  highlight()
+  const target=openingTarget && el(openingTarget)
+  if (target && target.tagName==="DETAILS" && nav.parentElement.contains(target)) {
+    target.open=true
+    requestAnimationFrame(()=>{if(target.isConnected) target.scrollIntoView()})
+  }
+}
+
 function render() {
   dirty=false
   el("gate").hidden=true
   el("desk").hidden=false
   const overview=el("overview")
+  const report=el("report"), actions=el("actions")
+  report.replaceChildren()
+  actions.replaceChildren()
   overview.replaceChildren()
-  el("report").replaceChildren()
-  el("actions").replaceChildren()
   const controls=add(overview,"div","","tools")
   button(controls,t("अद्यावधिक गर्नुहोस्","Sync now"),()=>{
     if (dirty && !confirm(t("नबचाइएको फारम छोड्ने?","Discard unsaved changes and refresh?"))) return status("")
@@ -876,7 +939,11 @@ function render() {
     location.reload()
   }).disabled=!!queuedCount || !!data.queue.length || !!data.pending
   add(overview,"small",t("अन्तिम अद्यावधिक","Last refresh")+" · "+when(data.as_of)+" · "+waiting+" "+(queuedCount+data.queue.length+Number(!!data.pending)))
-  const review=verification(overview,data,{
+  const groups=treeSections(overview)
+  const finder=add(groups.people,"div")
+  finder.id="finder"
+  groups.people.append(report,actions)
+  const review=verification(groups.setup,data,{
     add,field,choice,t,states,branchLabel,pick,when,
     merges:(request,show)=>run(async()=>{
       if(!navigator.onLine || data.pending || data.queue.length || queuedCount || dirty)
@@ -899,9 +966,9 @@ function render() {
       openPlan?.(home)
     }
   })
-  if(review) launch(overview,data,review,{add,field,t,slug,roles})
+  if(review) launch(groups.setup,data,review,{add,field,t,slug,roles})
   if(data.dashboard){
-    const panel=add(overview,"details")
+    const panel=add(groups.events,"details")
     panel.id="dashboard"
     panel.open=location.hash==="#dashboard"
     add(panel,"summary",t("समुदायको सारांश","Community overview"))
@@ -927,9 +994,11 @@ function render() {
       notices:()=>jump("sagun"),attendance:event=>jump("attendance",event)
     })
   }
+  const queue=add(overview,"div")
+  el("tree-nav").before(queue)
   if (data.pending) {
-    add(overview,"p",[data.pending.summary,data.pending.request.reason].filter(Boolean).join(" · "))
-    button(overview,t("स्थानीय अनुरोध हटाउनुहोस्","Discard pending household change"),async()=>{
+    add(queue,"p",[data.pending.summary,data.pending.request.reason].filter(Boolean).join(" · "))
+    button(queue,t("स्थानीय अनुरोध हटाउनुहोस्","Discard pending household change"),async()=>{
       if (!confirm(t("स्थानीय अनुरोध मात्र हट्छ। लागू भइसकेको परिवर्तन उल्टिँदैन।","Remove this local request? This cannot undo a change already received."))) return status("")
       await save({...data,pending:null})
       render()
@@ -937,7 +1006,7 @@ function render() {
     })
   }
   for (const p of data.queue) {
-    const item=add(overview,"div","","tools")
+    const item=add(queue,"div","","tools")
     add(item,"span",label(p))
     const used=data.queue.some(q=>q.parents.includes(p.id) || q.partners.includes(p.id))
     button(item,t("स्थानीय दर्ता हटाउनुहोस्","Discard queued person"),async ()=>{
@@ -948,7 +1017,7 @@ function render() {
     }).disabled=used
     if (used) add(item,"small",t("पहिले सम्बन्धित दर्ता पठाउनुहोस्।","Another queued person depends on this record."))
   }
-  if(data.sagun) attendance(overview,data,{
+  if(data.sagun) attendance(groups.events,data,{
     t,add,button,field,choice,submit,status,dirty:()=>{dirty=true},
     change:async(edit,discard=false)=>{
       const queue=(data.attendanceQueue??[]).filter(q=>recordKey(q)!==recordKey(edit))
@@ -964,7 +1033,7 @@ function render() {
   })
   const localDraft=data.pending?.sagun && !data.pending.attempted && !data.pending.request.confirm
     ? data.pending.request : null
-  if(data.sagun) sagunRegister(overview,data,{
+  if(data.sagun) sagunRegister(groups.events,data,{
     localDraft,button,when,
     contacted:!data.pending && !data.queue.length && (key || navigator.onLine) ? async (id,summary)=>{
       if(dirty || !confirm(summary)) return status(dirty?t("पहिले फारम सेभ गर्नुहोस्।","Save the open form first."):"")
@@ -982,7 +1051,7 @@ function render() {
       else status(waiting)
     }
   })
-  const openContact=contactRegister(overview,data,{
+  const openContact=contactRegister(groups.homes,data,{
     t,when,add,button,choice,field,submit,status,waiting,
     dirty:()=>{dirty=true},
     canLeave:()=>{
@@ -1013,7 +1082,7 @@ function render() {
       else status(waiting)
     }
   })
-  onboarding(overview,data,{
+  onboarding(groups.setup,data,{
     t,add,button,field,branchLabel,roles,dirty:()=>{dirty=true},
     saveBatch:async pending=>{
       if(!key && !navigator.onLine) return status(t("पहिले अफलाइन सुविधा खोल्नुहोस्।","Enable offline storage before disconnecting."))
@@ -1023,17 +1092,23 @@ function render() {
       else status(waiting)
     }
   })
-  branchRegister(overview)
-  const openPlan=data.manage_handover===false ? null : priorityRegister(overview)
-  if(data.manage_handover!==false) delegationRegister(overview)
-  if(data.people.some(p=>p.role)) kinRegister(overview)
-  if (!data.families.length) return add(overview,"p",t("पहिले पोर्टलमा घर दर्ता गर्नुहोस्।","Register a household in the portal first."))
+  branchRegister(groups.homes)
+  const openPlan=data.manage_handover===false ? null : priorityRegister(groups.events)
+  if(data.manage_handover!==false) delegationRegister(groups.events)
+  if(data.people.some(p=>p.role)) kinRegister(groups.homes)
+  renderPeople(finder)
+  finishSections(groups)
+}
+function renderPeople(finder) {
+  if (!data.families.length) return add(finder,"p",t("पहिले पोर्टलमा घर दर्ता गर्नुहोस्।","Register a household in the portal first."))
   const people=everyone()
   if (people.length) {
-    const search=field(overview,t("नाम वा घरको कोड खोज्नुहोस्","Find by name or household code"),"search",120,false)
-    const list=add(overview,"div","","list")
+    const search=field(finder,t("नाम वा घरको कोड खोज्नुहोस्","Find by name or household code"),"search",120,false)
+    search.placeholder=t("नाम वा घरको कोड","Name or code")
+    const list=add(finder,"div","","list")
     const index=householdIndex({...data,people})
     list.id="results"
+    search.setAttribute("aria-controls",list.id)
     search.oninput=()=>{
       list.replaceChildren()
       if (!search.value.trim()) return
@@ -1045,18 +1120,24 @@ function render() {
       }
       if(!results.length) add(list,"p",t("भेटिएन।","No matching people."))
     }
-    const picker=field(overview,t("व्यक्ति छान्नुहोस्","Select a person"),"select")
+    const picker=field(finder,t("व्यक्ति छान्नुहोस्","Select a person"),"select")
     for (const p of people) picker.add(new Option(label(p),p.id))
     const person=people.find(p=>p.id===selected) ?? people[0]
     selected=person.id
     picker.value=selected
     picker.onchange=()=>{pick(people.find(p=>p.id===picker.value));picker.value=selected}
+    const previous=people.find(p=>p.id===trail.at(-1))
+    if(previous) {
+      const back=add(finder,"button","← "+t("फर्कनुहोस्","Back to")+" "+previous.name)
+      back.id="tree-back"
+      back.onclick=()=>pick(previous,true)
+    }
     showTree(person)
     kinship(person)
     household(person)
     if (data.pending) return
     if (!data.queue.length && navigator.onLine) editor(person)
-  } else add(el("report"),"p",t("पहिलो व्यक्तिको नाम थप्नुहोस्।","Add the first person to start the tree."))
+  } else { finder.hidden=true; add(el("report"),"p",t("पहिलो व्यक्तिको नाम थप्नुहोस्।","Add the first person to start the tree.")) }
   add(el("actions"),"small",t("बच्चाको विवरणमा आमाबुबा छान्नुहोस्। पुरानो विवरण सच्याउन इन्टरनेट चाहिन्छ।","Choose parents on the child’s record. Editing saved records requires a connection and an empty queue."))
   editor()
 }
@@ -1067,6 +1148,7 @@ async function start() {
     data = await snapshot(await identity())
     render()
     status("")
+    openingTarget=""
   })
   try {
     if (!navigator.locks) throw Error()
@@ -1106,7 +1188,7 @@ async function start() {
     }
     render()
     status("")
-    if (navigator.onLine) await sync()
+    try { if (navigator.onLine) await sync() } finally { openingTarget="" }
   })
   await new Promise(resolve => window.addEventListener("pagehide",resolve,{once:true}))
 }
