@@ -5,7 +5,7 @@ import path from "node:path"
 import type { AddressInfo } from "node:net"
 
 function isAsset(url: string) {
-  return /^\/recorder\/(tree\.html|tree\.js|profiles\.js|launch\.js|verification\.js|onboarding\.js|dashboard\.js|dashboard\.css|contacts\.js|sagun\.js|attendance\.js|bs-months\.js|welfare\.html|welfare\.js|treasury\.html|treasury\.js|meetings\.html|meetings\.js|issues\.js|issues\.html|family\.html|family\.js|family\.webmanifest|device\.js|index\.html|worker\.js|recorder\.js|household-search\.js|cash\.js|field\.js|rehearsal\.js|readiness\.js|participation\.js|history\.js|annual\.js|exchange\.js|corrections\.js|exports\.js|workbook\.js|manifest\.webmanifest)$/.test(url) ||
+  return /^\/recorder\/(tree\.html|tree\.js|profiles\.js|relationships\.js|launch\.js|verification\.js|onboarding\.js|dashboard\.js|dashboard\.css|contacts\.js|sagun\.js|attendance\.js|bs-months\.js|welfare\.html|welfare\.js|treasury\.html|treasury\.js|meetings\.html|meetings\.js|issues\.js|issues\.html|family\.html|family\.js|family\.webmanifest|device\.js|index\.html|worker\.js|recorder\.js|household-search\.js|cash\.js|field\.js|rehearsal\.js|readiness\.js|participation\.js|history\.js|annual\.js|exchange\.js|corrections\.js|exports\.js|workbook\.js|manifest\.webmanifest)$/.test(url) ||
     /^\/icons\/web-app-manifest-(192x192|512x512)\.png$/.test(url)
 }
 
@@ -523,7 +523,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v59")
+      const cache = await caches.open("ceremony-recorder-shell-v60")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")
@@ -1195,6 +1195,21 @@ test("family tree follows generations and syncs an encrypted offline child", asy
     const navigation = page.getByRole("navigation",{name:"Family tree sections"})
     await navigation.getByText("Families").click()
     await expect(page.locator("#tree-homes h2").first()).toBeInViewport()
+    const explorer=page.locator("#relationships")
+    await explorer.locator(":scope > summary").click()
+    await explorer.getByLabel("Choose by name or household code").fill("GH००१-१")
+    await explorer.getByRole("button",{name:/Sonam/}).click()
+    await expect(explorer).toContainText("Sonam ↑ Maya")
+    await explorer.getByRole("button",{name:"Cheli",exact:true}).click()
+    await expect(explorer.locator("article")).toHaveCount(1)
+    await explorer.getByRole("button",{name:/Maya · Cheli/}).click()
+    await expect(explorer).toContainText("Maya ↓ Sonam")
+    await explorer.getByRole("button",{name:"Back to · Sonam"}).click()
+    await expect(explorer.locator("h3")).toContainText("Sonam")
+    await explorer.getByText("Handover responsibilities").click()
+    await expect(explorer.getByText("No priority list available.")).toBeVisible()
+    expect(await page.evaluate(()=>document.body.scrollWidth<=innerWidth)).toBe(true)
+    await explorer.locator(":scope > summary").click()
     const profiles=page.locator("#profiles")
     await profiles.locator("summary").click()
     await profiles.getByRole("button",{name:/GH001-1 · Branch/}).click()
@@ -1310,7 +1325,7 @@ test("family tree follows generations and syncs an encrypted offline child", asy
     await page.getByText("Share this list with other hosts").click()
     await page.getByRole("checkbox",{name:/GH001-1-1/}).check()
     await page.getByLabel("Find a verifier").fill("Maya")
-    await page.getByRole("button",{name:/Maya/}).first().click()
+    await page.locator("#handover-plan").getByRole("button",{name:/Maya/}).click()
     await page.getByText("Save handover priority").click()
     await expect(page.locator("#overview")).toContainText("Pending sync 1")
     await page.reload()
@@ -2225,7 +2240,7 @@ test("110-household pilot survives a simulated 72-hour outage and two phones rec
         await expect(page.locator("#queueState")).toHaveText("Nothing queued")
         // Simulate one evicted public asset, then restore it for the offline restart.
         await page.evaluate(async () => {
-          const cache = await caches.open("ceremony-recorder-shell-v59")
+          const cache = await caches.open("ceremony-recorder-shell-v60")
           const file = "/recorder/household-search.js"
           await cache.put("/test-spare", (await cache.match(file))!)
           await cache.delete(file)
@@ -2238,7 +2253,7 @@ test("110-household pilot survives a simulated 72-hour outage and two phones rec
         await expect(check).toContainText("Offline files unconfirmed")
         await expect(check.locator("h3")).toHaveText("Needs attention")
         await page.evaluate(async () => {
-          const cache = await caches.open("ceremony-recorder-shell-v59")
+          const cache = await caches.open("ceremony-recorder-shell-v60")
           await cache.put("/recorder/household-search.js", (await cache.match("/test-spare"))!)
           await cache.delete("/test-spare")
         })

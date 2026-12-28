@@ -1,4 +1,5 @@
 import { launch } from "./launch.js"
+import { relationshipExplorer } from "./relationships.js"
 import { householdProfiles } from "./profiles.js"
 import { verification, nameMatch, householdIndex } from "./verification.js"
 import { onboarding } from "./onboarding.js"
@@ -973,6 +974,7 @@ function render() {
       openPlan?.(f)
     }
   })
+  const explore=relationshipExplorer(groups.homes,data,{t,add,field,graph,roles,states,profile:openProfile})
   const finder=add(groups.people,"div")
   finder.id="finder"
   groups.people.append(report,actions)
@@ -1139,10 +1141,10 @@ function render() {
   }
   if(data.manage_handover!==false) delegationRegister(groups.events)
   if(data.people.some(p=>p.role)) kinRegister(groups.homes)
-  renderPeople(finder)
+  renderPeople(finder,explore)
   finishSections(groups)
 }
-function renderPeople(finder) {
+function renderPeople(finder,explore) {
   if (!data.families.length) return add(finder,"p",t("पहिले पोर्टलमा घर दर्ता गर्नुहोस्।","Register a household in the portal first."))
   const people=everyone()
   if (people.length) {
@@ -1176,6 +1178,11 @@ function renderPeople(finder) {
       back.onclick=()=>pick(previous,true)
     }
     showTree(person)
+    if(explore){
+      const links=add(finder,"button",t("नाता हेर्नुहोस्","Explore connections")+" · "+person.name)
+      links.type="button"
+      links.onclick=()=>explore(person.id)
+    }
     if(openProfile && house(person.family)){
       const view=add(finder,"button",t("घरको विवरण","Household profile")+" · "+house(person.family).code)
       view.type="button"

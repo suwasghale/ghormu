@@ -652,6 +652,7 @@ function RegisterDesk({ community, t, list, ceremonies }: {
       {registry && <div className="portal-links">
         <Tool href={tree+"#register-home"} icon={UsersRound}>{t("सम्बन्धित घर दर्ता","Register related households")}</Tool>
         <Tool href={tree+"#launch"} icon={ListChecks}>{t("सुरुवाती तयारी","Family setup guide")}</Tool>
+        <Tool href={tree+"#relationships"} icon={Network}>{t("पारिवारिक नाता","Family connections")}</Tool>
         <Tool href={tree} icon={Network}>{t("वंशवृक्ष र शाखा","Family tree and branches")}</Tool>
         <Tool href={tree+"#onboarding"} icon={UsersRound}>{t("परिवार आयात गर्नुहोस्","Import households")}</Tool>
         <Tool href={tree+"#contacts"} icon={ContactRound}>{t("ठेगाना र सम्पर्क","Residence and contacts")}</Tool>
