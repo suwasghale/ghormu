@@ -373,6 +373,21 @@ test("family history survives offline restart and reconciles local entries once"
     await page.getByLabel("Filter participation").selectOption("host")
     await expect(activity.locator("article")).toHaveCount(1)
     await page.evaluate(()=>{window.print=()=>{}})
+    await report.getByRole("button",{name:"Print handover"}).click()
+    await page.emulateMedia({media:"print"})
+    const copy = page.locator("#ceremonyPrint")
+    await expect(copy).toBeVisible()
+    for (const text of ["GH001-1","NPR 500.50","NPR 20.25","NPR 480.25","2.5 kg","Representative signature","Recipient signature","Pending"]) {
+      await expect(copy).toContainText(text)
+    }
+    await expect(copy).not.toContainText("Prior giver")
+    await expect(page.locator("main")).toBeHidden()
+    if (!testInfo.project.use.browserName || testInfo.project.use.browserName === "chromium") {
+      await page.pdf({path:testInfo.outputPath("handover.pdf"),format:"A4"})
+    }
+    await page.evaluate(()=>window.dispatchEvent(new Event("afterprint")))
+    await page.emulateMedia({media:"screen"})
+    await expect(copy).toHaveCount(0)
     await page.locator("#printStatement").click()
     await expect(page.locator("#exchangePrint")).toContainText("Ceremony participation")
     await expect(page.locator("#exchangePrint")).not.toContainText(/Earlier head|Former name|Present/)
@@ -506,7 +521,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v55")
+      const cache = await caches.open("ceremony-recorder-shell-v56")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")
@@ -2126,7 +2141,7 @@ test("110-household pilot survives a simulated 72-hour outage and two phones rec
         await expect(page.locator("#queueState")).toHaveText("Nothing queued")
         // Simulate one evicted public asset, then restore it for the offline restart.
         await page.evaluate(async () => {
-          const cache = await caches.open("ceremony-recorder-shell-v55")
+          const cache = await caches.open("ceremony-recorder-shell-v56")
           const file = "/recorder/household-search.js"
           await cache.put("/test-spare", (await cache.match(file))!)
           await cache.delete(file)
@@ -2139,7 +2154,7 @@ test("110-household pilot survives a simulated 72-hour outage and two phones rec
         await expect(check).toContainText("Offline files unconfirmed")
         await expect(check.locator("h3")).toHaveText("Needs attention")
         await page.evaluate(async () => {
-          const cache = await caches.open("ceremony-recorder-shell-v55")
+          const cache = await caches.open("ceremony-recorder-shell-v56")
           await cache.put("/recorder/household-search.js", (await cache.match("/test-spare"))!)
           await cache.delete("/test-spare")
         })

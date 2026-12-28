@@ -3,7 +3,7 @@ import { renderAnnual } from "./annual.js"
 import { hasOutstanding } from "./corrections.js"
 import { eventChoices, referenceLines, inYear, printStatement, yearOptions } from "./exchange.js"
 import { display } from "./sagun.js"
-import { exportLedger, itemText, itemTotals, paise, receipt } from "./exports.js"
+import { exportLedger, itemText, itemTotals, paise, printHandover, receipt } from "./exports.js"
 
 // The encrypted archive lives outside the recorder's small, frequently written queue.
 export async function archive(operation, key, snapshot, slot = "history", salt) {
@@ -166,6 +166,10 @@ export function displayHistory(snapshot, pack, t) {
         if (all.length) add(item, "p", t("जम्मा सङ्कलन", "Collected") + " · " + money(total))
         if (c.gift_cost === null) add(item, "p", t("हस्तान्तरण बाँकी", "Handover open"))
         else {
+          if (all.length && (active !== c.id || !hasOutstanding(pack))) {
+            const copy = add(item, "button", t("हस्तान्तरण पत्र छाप्नुहोस्", "Print handover"))
+            copy.onclick = () => printHandover(t, snapshot.community, c, all, snapshot.families)
+          }
           const cost = paise(c.gift_cost)
           add(item, "p", [t("उपहार खर्च", "Gift cost"), money(cost), t("खुद हस्तान्तरण", "Net handover"), money(total - cost)].join(" · "))
         }

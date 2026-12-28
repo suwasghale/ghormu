@@ -8,7 +8,7 @@ import { renderDashboard } from "@/public/recorder/dashboard.js"
 import "@/public/recorder/dashboard.css"
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react"
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query"
-import { GiftPreview, reviewHandover } from "./handover"
+import { GiftPreview, reviewHandover, sameRegister } from "./handover"
 import { collectionOverview, fieldReport, syncTime } from "@/public/recorder/field.js"
 import { commonAmounts, rupees } from "@/public/recorder/cash.js"
 import { Settlement, useSettlement } from "./settlement"
@@ -19,7 +19,7 @@ import { FamilyAccounts } from "./accounts"
 import { AuditLog, CorrectionForm } from "./audit"
 import { ItemFields, type Item } from "./items"
 import { earlierExchanges, referenceLines } from "@/public/recorder/exchange.js"
-import { paise, exportLedger, receipt, itemTotals, itemText, printRegister } from "@/public/recorder/exports.js"
+import { paise, exportLedger, receipt, itemTotals, itemText, printHandover, printRegister } from "@/public/recorder/exports.js"
 import { apiClient, ApiError } from "@/lib/api/client"
 
 type Translate = (ne: string, en: string) => string
@@ -480,7 +480,10 @@ function Ledger({ role, ceremony, events, families, t }: { role: Role; ceremony:
       <p className="hidden pt-8 print:block">{t("प्राप्तकर्ताको हस्ताक्षर", "Recipient signature")} __________________</p>
       <p>{ceremony.acknowledged_at ? t("बुझिलिने व्यक्ति", "Receipt confirmed by") + " · " + ceremony.received_by_name + " · " + new Date(ceremony.acknowledged_at).toLocaleString(t("ne-NP","en-GB"),{ timeZone:"Asia/Kathmandu" }) + " NPT" : t("आयोजकको पुष्टि बाँकी", "Awaiting host acknowledgement")}</p>
       <button className={action + " print:hidden"} onClick={() => printRegister((ne: string) => ne, group, ceremony, rows, families)}>नेपाली हस्तान्तरण प्रतिवेदन</button>
-      <button className={action + " print:hidden"} onClick={() => window.print()}>{t("विवरण छाप्नुहोस्", "Print handover")}</button>
+      {role !== "collector" && <button type="button" className={action + " print:hidden"}
+        disabled={pending || isFetching || settlement.isFetching || settlement.isError || !settlement.data ||
+          !rows.length || !sameRegister(rows, settlement.data.collectors)}
+        onClick={() => printHandover(t, group, ceremony, rows, families)}>{t("हस्तान्तरण पत्र छाप्नुहोस्", "Print handover")}</button>}
     </> : canClose && !blockers.length && <WriteForm key={rows.map(r => r.id + "-" + r.revision).join(",")} path={base + "/handover"} refresh={events} t={t} title={t("हस्तान्तरण पूरा गर्नुहोस्", "Finalize handover")}
       confirm={t("सबै फोनबाट अफलाइन योगदान सिङ्क भएको जाँच गर्नुभयो? हस्तान्तरणपछि थप दर्ता गर्न मिल्दैन।", "Have all family requests been reviewed and recording devices synced? Finalizing closes this register to further contributions.")}>
       <fieldset id="final-review" className="grid gap-3">

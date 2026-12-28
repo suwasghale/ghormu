@@ -4,7 +4,7 @@ import { expect, it, vi } from "vitest"
 import { renderReadiness } from "@/public/recorder/readiness.js"
 import Portal from "./register"
 import { apiClient } from "@/lib/api/client"
-import { printRegister } from "@/public/recorder/exports.js"
+import { printHandover, printRegister } from "@/public/recorder/exports.js"
 import { commonAmounts } from "@/public/recorder/cash.js"
 import { inYear } from "@/public/recorder/exchange.js"
 
@@ -199,7 +199,16 @@ it.each([false,true])("finalizes the reviewed amount with delegation %s", async 
     expect(screen.getByText("Cash does not match the register.")).toBeInTheDocument()
     fireEvent.change(count, { target: { value: "1250.50" } })
     fireEvent.click(screen.getByRole("button", { name: "Finalize handover" }))
-    expect(await screen.findByRole("button", { name: "Print handover" })).toBeInTheDocument()
+    const print = vi.spyOn(window, "print").mockImplementation(() => {})
+    const copy = await screen.findByRole("button", { name: "Print handover" })
+    expect(copy).toBeEnabled()
+    fireEvent.click(copy)
+    const sheet = document.getElementById("ceremonyPrint")
+    expect(sheet).toHaveTextContent(event.verifier_label)
+    expect(sheet).toHaveTextContent("NPR 1,150.50")
+    expect(sheet).not.toHaveTextContent("Account")
+    expect(print).toHaveBeenCalledOnce()
+    window.dispatchEvent(new Event("afterprint"))
     expect(post).toHaveBeenCalledWith(events + "/8/handover", { expected_total: "1250.50", gift_cost: "100.00", verifier:"10", present:"true", ...(delegated?{grant:"test-grant"}:{}) })
     expect(screen.getByText(/Verified by/)).toHaveTextContent(delegated?"Helper · GH004 → Second":"Second · GH003")
     expect(screen.getByText("Ask the host to confirm receipt.")).toBeInTheDocument()
@@ -346,4 +355,26 @@ it("counts distinct households and excludes disputed, corrected and item-only re
   const pending = [{family:6,amount:"200",state:"pending"},{family:3,amount:"300",state:"pending"}]
   expect(commonAmounts(rows,pending)).toEqual(["200.00","500.00"])
   expect(commonAmounts(rows,[...pending,{family:0,amount:"500",state:"review"}],[{family:2}])).toEqual([])
+})
+
+it("prints a private Nepali copy only after closure and keeps goods separate from cash", () => {
+  const print = vi.spyOn(window, "print").mockImplementation(() => {})
+  const ne = (text:string) => text
+  const rows = [{family:2,contributor:"Private giver",amount:"0.00",items:[{name:"Rice",quantity:"10.000",unit:"kg"}]}]
+  const event = {id:7,host:1,recipient:"Host",day:"१ माघ २०८३",kind:"marriage",gift_cost:null}
+  try {
+    printHandover(ne,"tamang",event,rows,[])
+    expect(print).not.toHaveBeenCalled()
+    printHandover(ne,"tamang",{...event,gift_cost:"0.00",received_by_name:"Receiver",
+      acknowledged_at:"2026-12-10T00:00:00Z"},rows,[])
+    const sheet = document.getElementById("ceremonyPrint")
+    for (const text of ["tamang","१ माघ २०८३","रु. ०.००","10 kg","Receiver","NPT","बुझाउने प्रतिनिधिको हस्ताक्षर"]) {
+      expect(sheet).toHaveTextContent(text)
+    }
+    expect(sheet).not.toHaveTextContent("Private giver")
+    expect(print).toHaveBeenCalledOnce()
+  } finally {
+    window.dispatchEvent(new Event("afterprint"))
+    print.mockRestore()
+  }
 })

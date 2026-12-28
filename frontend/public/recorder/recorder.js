@@ -7,7 +7,7 @@ import { renderReadiness } from "./readiness.js"
 import { earlierExchanges, referenceLines } from "./exchange.js"
 import { bytes, derive, readRecorder, recorderStorage as storageKey, session } from "./device.js"
 import { appendItem, readItems, hasOutstanding, needsUpload, renderCorrections, uploadCorrections } from "./corrections.js"
-import { paise, exportLedger, itemText, printRegister, receipt } from "./exports.js"
+import { paise, exportLedger, itemText, printHandover, printRegister, receipt } from "./exports.js"
 import { archive, displayHistory } from "./history.js"
 
 let offlineUnlock = false
@@ -406,6 +406,10 @@ function render() {
     label("receiptLabel", "रसिदहरू", "Confirmed receipts")
     label("excelCeremony", "समारोहको एक्सेल डाउनलोड गर्नुहोस्", "Download ceremony Excel")
     label("pdfCeremony", "दर्ता छाप्नुहोस् वा PDF राख्नुहोस्", "Print register or save PDF")
+    const copy = byId("handoverCopy")
+    copy.hidden = !pack.finalSnapshot || ceremony.gift_cost == null || ceremony.collection_only || hasOutstanding(pack)
+    copy.textContent = t("हस्तान्तरण पत्र छाप्नुहोस्","Print handover")
+    copy.onclick = () => printHandover(t, pack.community, ceremony, pack.received, pack.families)
     byId("pdfCeremony").onclick = () => printRegister(t, pack.community, ceremony, pack.received, pack.families)
     byId("excelCeremony").onclick = () => exportLedger(t, pack.community, pack.families, [{ ceremony, rows: pack.received }])
     for (const row of pack.received) {
@@ -800,10 +804,11 @@ async function sync(refreshArchive = true) {
   label("sync","सिङ्क हुँदैछ…","Syncing…")
   if (await identity() !== pack.owner) throw Error(t("तयार गर्ने खाताबाट प्रवेश गर्नुहोस्।", "Sign in with the account that downloaded this register."))
   if (!pack.eventId) return downloadHistory()
-  const received = await api(pack.path)
   const events = await api("communities/" + pack.community + "/ceremonies")
   const ceremony = events.find(e => String(e.id) === pack.eventId)
-  await persist({ ...pack, ceremony, received, closed: !ceremony || ceremony.read_only_register || ceremony.gift_cost !== null })
+  // Fetch receipts after checking closure so a new final statement cannot omit a late receipt.
+  const received = await api(pack.path)
+  await persist({ ...pack, ceremony, received, finalSnapshot: ceremony?.gift_cost != null, closed: !ceremony || ceremony.read_only_register || ceremony.gift_cost !== null })
   if (ceremony?.read_only_register) throw Error(t("यो खाताबाट योगदान दर्ता गर्न मिल्दैन।", "This account cannot record contributions. Unsynced entries remain on this device."))
   if (pack.closed || pack.device?.finished_at) return
   await registerPhone()

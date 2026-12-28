@@ -90,6 +90,77 @@ export function receipt(t, group, ceremony, row, families) {
   dialog.showModal()
 }
 
+// The host copy deliberately omits receipt lines and recorder accounts.
+export function printHandover(t, group, ceremony, rows, families) {
+  if (ceremony.gift_cost == null || !rows.length || ceremony.collection_only) return
+  const total = rows.reduce((sum,row) => sum + paise(row.amount), 0n)
+  const cost = paise(ceremony.gift_cost)
+  if (cost < 0n || cost > total) return
+  const host = families.find(f => f.id === ceremony.host)
+  const locale = t("ne-NP","en-GB")
+  const stamp = value => new Date(value).toLocaleString(locale, {
+    timeZone:"Asia/Kathmandu", dateStyle:"medium", timeStyle:"short",
+  }) + " NPT"
+  const money = value => t("रु. ","NPR ") + (value / 100n).toLocaleString(t("ne-NP","en-IN")) +
+    "." + (value % 100n).toLocaleString(locale, {minimumIntegerDigits:2})
+  const sheet = document.createElement("section")
+  sheet.id = "ceremonyPrint"
+  const add = (tag, text, parent = sheet) => {
+    const node = document.createElement(tag)
+    node.textContent = text
+    parent.append(node)
+    return node
+  }
+  add("style", `
+    #ceremonyPrint{display:none}
+    @media print {
+      @page{margin:16mm}
+      body.print-register > :not(#ceremonyPrint){display:none!important}
+      body.print-register #ceremonyPrint{display:block;color:#111;background:white;font:11pt/1.5 system-ui;overflow-wrap:anywhere;padding:0;border:0}
+      #ceremonyPrint h1{font-size:19pt;margin:4mm 0}
+      #ceremonyPrint header{border-bottom:2px solid;padding-bottom:3mm}
+      #ceremonyPrint dl{margin:5mm 0}
+      #ceremonyPrint dl div{display:flex;justify-content:space-between;gap:6mm;padding:2mm 0;border-bottom:1px solid #aaa;break-inside:avoid}
+      #ceremonyPrint dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+      #ceremonyPrint .net{font-size:14pt;font-weight:bold;border-bottom:2px solid}
+      #ceremonyPrint footer{display:grid;grid-template-columns:1fr 1fr;gap:10mm;break-inside:avoid;padding-top:18mm}
+      #ceremonyPrint footer div{border-top:1px solid;padding-top:2mm}
+      #ceremonyPrint footer span{display:block;margin-top:6mm}
+    }`)
+  const head = add("header", group + " · #" + ceremony.id + " · " + t("गोप्य","Confidential"))
+  add("h1", t("समारोह हस्तान्तरण पत्र","Ceremony handover statement"), head)
+  add("div", [kind(t,ceremony),ceremony.recipient,ceremony.day || ceremony.date].join(" · "),head)
+  add("div", t("आयोजक परिवार","Host household") + " · " +
+    (host ? host.code + " · " + host.representative : "#" + ceremony.host),head)
+  const list = add("dl","")
+  const line = (label,value) => {
+    const row = add("div","",list)
+    add("dt",label,row)
+    add("dd",value,row)
+    return row
+  }
+  line(t("योगदान दिने घर","Contributing households"),new Set(rows.map(r=>r.family)).size.toLocaleString(locale))
+  line(t("सङ्कलित नगद","Cash collected"),money(total))
+  line(t("कटौती गरिएको उपहार खर्च","Gift cost deducted"),money(cost))
+  line(t("हस्तान्तरण रकम","Net cash handed over"),money(total-cost)).className = "net"
+  const goods = itemTotals(rows)
+  for (const item of goods) line(t("जिन्सी","Goods") + " · " + item.name,
+    item.quantity.replace(/\.?0+$/, "") + " " + item.unit)
+  if (!goods.length) line(t("जिन्सी","Goods"),t("दर्ता छैन","None recorded"))
+  line(t("प्रमाणित गर्ने","Verified by"),ceremony.verifier_label || t("दर्ता छैन","Not recorded"))
+  if (ceremony.finalized_at) line(t("अन्तिम दर्ता","Finalized"),stamp(ceremony.finalized_at))
+  line(t("आयोजकको पुष्टि","Host acknowledgement"),ceremony.acknowledged_at ?
+    [ceremony.received_by_name,stamp(ceremony.acknowledged_at)].filter(Boolean).join(" · ") :
+    t("पुष्टि बाँकी","Pending"))
+  const footer = add("footer","")
+  for (const title of [t("बुझाउने प्रतिनिधिको हस्ताक्षर","Representative signature"),t("बुझिलिने व्यक्तिको हस्ताक्षर","Recipient signature")]) {
+    const side = add("div",title,footer)
+    add("span",t("नाम","Name") + " __________________",side)
+    add("span",t("मिति","Date") + " __________________",side)
+  }
+  printSheet(sheet)
+}
+
 // A separate print surface keeps the entry form, conflicts and unrelated
 // household histories out of the ceremony PDF, including on long registers.
 export function printRegister(t, group, ceremony, rows, families) {
@@ -128,14 +199,21 @@ export function printRegister(t, group, ceremony, rows, families) {
     if(ceremony.acknowledged_at) add("p",t("बुझिलिने व्यक्ति","Receipt confirmed by")+" · "+ceremony.received_by_name+" · "+new Date(ceremony.acknowledged_at).toLocaleString(t("ne-NP","en-GB"),{timeZone:"Asia/Kathmandu"})+" NPT")
     add("p", t("प्राप्तकर्ताको हस्ताक्षर", "Recipient signature") + " ______________")
   }
+  printSheet(sheet)
+}
+
+function printSheet(sheet) {
   document.getElementById("ceremonyPrint")?.remove()
   document.body.append(sheet)
   document.body.classList.add("print-register")
-  window.addEventListener("afterprint", () => {
+  function cleanup() {
+    window.removeEventListener("afterprint", cleanup)
+    if (!sheet.isConnected) return
     document.body.classList.remove("print-register")
     sheet.remove()
-  }, { once: true })
-  window.print()
+  }
+  window.addEventListener("afterprint", cleanup)
+  try { window.print() } catch (error) { cleanup(); throw error }
 }
 
 export function save(sheets, filename) {
