@@ -45,6 +45,32 @@ def batch(api_client, user):
     }
 
 
+def test_register_descendant_of_existing_cheli(api_client, batch):
+    assert api_client.post(url, batch, format="json").status_code == 200
+    mother = FamilyPerson.objects.get(role="cheli")
+    child = dict(row("D", "bhanja"), existing_parent=str(mother.pk))
+    batch["rows"] = [child]
+    branch = AncestralBranch.objects.create(
+        community=mother.family.community, number=2, clan="Example", name="West"
+    )
+    for change in [
+        {"branch": branch.number},
+        {"existing_parent": str(uuid4())},
+        {"role": "son"},
+        {"role": "main"},
+        {"parent": "D"},
+        {"separated": False},
+        {"married": False},
+    ]:
+        invalid = {**batch, "rows": [child | change]}
+        assert api_client.post(url, invalid, format="json").status_code == 400
+        assert Family.objects.count() == 3
+    assert api_client.post(url, batch, format="json").status_code == 200
+    person = FamilyPerson.objects.get(role="bhanja")
+    assert person.parents.get() == person.lineage_parent == mother
+    assert person.family.code == "GH-01-04"
+
+
 def test_batch_links_representatives_and_rejects_replays(api_client, batch):
     result = api_client.post(url, batch, format="json")
     assert result.status_code == 200, result.content

@@ -33,6 +33,7 @@ class ImportRow(serializers.Serializer):
     representative = serializers.CharField(max_length=120)
     role = serializers.ChoiceField(choices=["main", "cheli", *PARENTS])
     parent = serializers.CharField(allow_blank=True, max_length=32)
+    existing_parent = serializers.UUIDField(required=False)
     married = serializers.BooleanField()
     separated = serializers.BooleanField()
     area = serializers.ChoiceField(choices=["ghormu", "bramrang", "arukharka", "other"])
@@ -41,12 +42,17 @@ class ImportRow(serializers.Serializer):
     def validate(self, attrs):
         if attrs["area"] == "other" and not attrs["place"]:
             raise ValidationError("Specify the village or town.")
+        parent = attrs.get("existing_parent")
         if attrs["role"] in PARENTS:
-            if not (attrs["married"] and attrs["separated"] and attrs["parent"]):
+            if (
+                not attrs["married"]
+                or not attrs["separated"]
+                or bool(attrs["parent"]) == bool(parent)
+            ):
                 raise ValidationError(
                     "A descendant needs a parent, marriage and a separate home."
                 )
-        elif attrs["parent"]:
+        elif attrs["parent"] or parent:
             raise ValidationError("Unexpected parent reference.")
         return attrs
 
@@ -97,7 +103,22 @@ class ImportHouseholds(BranchWrite):
                 )
             names.add(key)
             refs[row["ref"]] = row
+        parent_ids = {r["existing_parent"] for r in rows if "existing_parent" in r}
+        existing = (
+            FamilyPerson.objects.select_for_update()
+            .select_related("family")
+            .filter(family__in=Family.objects.filter(community=community))
+            .in_bulk(parent_ids)
+        )
         for row in rows:
+            if "existing_parent" in row:
+                person = existing.get(row["existing_parent"])
+                if (
+                    not person
+                    or person.family.ancestry_id != branches[row["branch"]].pk
+                    or person.role not in PARENTS[row["role"]]
+                ):
+                    raise ValidationError("Check the registered parent and branch.")
             if row["parent"]:
                 parent = refs.get(row["parent"])
                 if (
@@ -159,9 +180,13 @@ class ImportHouseholds(BranchWrite):
             locations.append(ResidenceChange(**address, recorded_by=request.user))
         links = []
         for row in rows:
-            if row["parent"]:
+            if row["parent"] or "existing_parent" in row:
                 child = people[row["ref"]]
-                child.lineage_parent = people[row["parent"]]
+                child.lineage_parent = (
+                    people[row["parent"]]
+                    if row["parent"]
+                    else existing[row["existing_parent"]]
+                )
                 links.append(
                     FamilyPerson.parents.through(
                         from_familyperson=child, to_familyperson=child.lineage_parent

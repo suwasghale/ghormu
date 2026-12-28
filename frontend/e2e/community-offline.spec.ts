@@ -449,7 +449,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v47")
+      const cache = await caches.open("ceremony-recorder-shell-v48")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")
@@ -1518,6 +1518,7 @@ test("sagun draft survives offline restart and confirmation opens one ceremony",
 
 test("review a branch import offline and reconcile a lost response without duplicate households",async ({page,context})=>{
   const owner="3dc7111a-c023-4bb9-a74a-ce75d85cf5d9"
+  const mother="a5210a27-f806-4b40-9456-af01007fb534"
   const families:unknown[]=[]
   let writes=0
   const server=createServer(async(req,res)=>{
@@ -1530,7 +1531,8 @@ test("review a branch import offline and reconcile a lost response without dupli
     const json=(value:unknown)=>res.end(JSON.stringify(value))
     if(url==="/api/proxy/auth/me") return json({data:{id:owner}})
     if(url==="/api/proxy/communities/ghale/tree") return json({
-      owner,community:"ghale",as_of:new Date().toISOString(),people:[],changes:[],families,
+      owner,community:"ghale",as_of:new Date().toISOString(),changes:[],families,
+      people:families.length?[{id:mother,family:1,name:"Maya",role:"cheli",participation:"independent",parents:[],partners:[],children:[]}]:[],
       branches:[{id:4,number:1,clan:"Example",name:"East"}],
     })
     if(url==="/api/proxy/communities/ghale/tree/import"){
@@ -1538,7 +1540,14 @@ test("review a branch import offline and reconcile a lost response without dupli
       const chunks=[]
       for await(const chunk of req) chunks.push(chunk)
       const body=JSON.parse(Buffer.concat(chunks).toString())
-      if(body.owner!==owner||body.rows.length!==2||body.rows[1].parent!=="A") return res.writeHead(400).end()
+      if(body.owner!==owner) return res.writeHead(400).end()
+      if(body.rows.length===1){
+        const [row]=body.rows
+        if(row.existing_parent!==mother||row.role!=="bhanji"||!row.married||!row.separated||row.branch!==1) return res.writeHead(400).end()
+        families.push({...row,id:3,ancestry:4,code:"GH-01-03",members:[row.representative]})
+        return json(families.slice(-1))
+      }
+      if(body.rows.length!==2||body.rows[1].parent!=="A") return res.writeHead(400).end()
       for(const row of body.rows) families.push({...row,id:families.length+1,ancestry:4,code:"GH-01-0"+(families.length+1),members:[row.representative]})
       return res.writeHead(503).end()
     }
@@ -1586,6 +1595,37 @@ test("review a branch import offline and reconcile a lost response without dupli
     await expect(status).toHaveText("Up to date.")
     await expect(page.locator("#onboarding")).toContainText("B · GH-01-02 · Sonam")
     expect(writes).toBe(1)
+    await context.setOffline(true)
+    await page.setViewportSize({width:320,height:700})
+    const guide=page.locator("#register-home")
+    await guide.locator("summary").click()
+    await guide.getByLabel("Household representative").fill("Maya")
+    await guide.getByLabel("Family role").selectOption("bhanji")
+    await guide.getByText("Continue").click()
+    await expect(guide).toContainText("Check similar names")
+    await guide.getByLabel("Household representative").fill("Nuru")
+    await guide.getByText("Continue").click()
+    await guide.getByLabel("Registered parent").selectOption(mother)
+    await guide.getByLabel("Married",{exact:true}).check()
+    await expect(guide.getByText("Continue")).toBeDisabled()
+    await guide.getByLabel("Lives separately from parents").check()
+    await guide.getByLabel("Residence area").selectOption("arukharka")
+    await guide.getByText("Continue").click()
+    await expect(guide.locator("strong")).toContainText("Maya")
+    await guide.getByText("Back",{exact:true}).click()
+    await expect(guide.getByLabel("Registered parent")).toHaveValue(mother)
+    await guide.getByText("Continue").click()
+    expect(await page.evaluate(()=>document.body.scrollWidth<=innerWidth)).toBe(true)
+    await guide.getByText("Confirm household").click()
+    await expect(status).toHaveText("Pending sync")
+    await page.reload()
+    await unlock("Unlock")
+    await expect(guide).toContainText("Nuru")
+    expect(writes).toBe(1)
+    await context.setOffline(false)
+    await expect(status).toHaveText("GH-01-03 · Nuru")
+    await expect(guide).toContainText("Registered · GH-01-03 · Nuru")
+    expect(writes).toBe(2)
   }finally{
     server.closeAllConnections()
     await new Promise<void>(resolve=>server.close(()=>resolve()))
@@ -1948,7 +1988,7 @@ test("110-household pilot survives a simulated 72-hour outage and two phones rec
         await expect(page.locator("#queueState")).toHaveText("Nothing queued")
         // Simulate one evicted public asset, then restore it for the offline restart.
         await page.evaluate(async () => {
-          const cache = await caches.open("ceremony-recorder-shell-v47")
+          const cache = await caches.open("ceremony-recorder-shell-v48")
           const file = "/recorder/household-search.js"
           await cache.put("/test-spare", (await cache.match(file))!)
           await cache.delete(file)
@@ -1957,7 +1997,7 @@ test("110-household pilot survives a simulated 72-hour outage and two phones rec
         await expect(practice).toContainText("Offline files unconfirmed")
         await practice.getByText("Exit practice").click()
         await page.evaluate(async () => {
-          const cache = await caches.open("ceremony-recorder-shell-v47")
+          const cache = await caches.open("ceremony-recorder-shell-v48")
           await cache.put("/recorder/household-search.js", (await cache.match("/test-spare"))!)
           await cache.delete("/test-spare")
         })

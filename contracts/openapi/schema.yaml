@@ -11328,6 +11328,9 @@ components:
         parent:
           type: string
           maxLength: 32
+        existing_parent:
+          type: string
+          format: uuid
         married:
           type: boolean
         separated:

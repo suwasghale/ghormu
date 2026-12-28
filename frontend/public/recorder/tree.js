@@ -142,6 +142,7 @@ async function refresh() {
   render()
 }
 async function sync() {
+  const guided=data.pending?.guided
   const batch=data.pending?.batch && data.pending.request.rows
   const token=data.pending?.registration && data.pending.request.submission_id
   await refresh()
@@ -196,6 +197,16 @@ async function sync() {
   }
   if(data.attendanceQueue?.length) return status(t("उपस्थितिका बाँकी परिवर्तन जाँच्नुहोस्।","Review pending attendance changes."))
   if(data.contactQueue?.length) return status(t("सिङ्क बाँकी सम्पर्क जाँच्नुहोस्।","Review pending contacts. Check for changes or invalid details."))
+  if(guided && !data.pending && el("register-home")){
+    const home=data.families.find(f=>f.registration_id===batch[0].registration_id)
+    if(home){
+      const box=el("register-home")
+      box.open=true
+      const receipt=add(box,"p",t("दर्ता भयो","Registered")+" · "+home.code+" · "+home.representative)
+      box.querySelector("summary").after(receipt)
+      return status(home.code+" · "+home.representative)
+    }
+  }
   if(batch && !data.pending && el("onboarding")){
     const receipt=add(el("onboarding"),"details")
     receipt.open=true
@@ -1083,6 +1094,7 @@ function render() {
     }
   })
   onboarding(groups.setup,data,{
+    homes:groups.homes,choice,run,
     t,add,button,field,branchLabel,roles,dirty:()=>{dirty=true},
     saveBatch:async pending=>{
       if(!key && !navigator.onLine) return status(t("पहिले अफलाइन सुविधा खोल्नुहोस्।","Enable offline storage before disconnecting."))
