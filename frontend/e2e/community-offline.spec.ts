@@ -449,7 +449,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v45")
+      const cache = await caches.open("ceremony-recorder-shell-v46")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")
@@ -1384,6 +1384,7 @@ test("sagun draft survives offline restart and confirmation opens one ceremony",
   await new Promise<void>(resolve=>server.listen(0,"127.0.0.1",resolve))
   try {
     await page.setViewportSize({width:360,height:740})
+    await page.clock.setFixedTime(new Date("2027-01-12T04:00:00Z"))
     await page.goto("http://127.0.0.1:"+(server.address() as AddressInfo).port+"/recorder/tree.html?community=ghale&lang=en#sagun")
     await page.getByLabel("Device passphrase").fill("sagun test device")
     await page.getByText("Enable offline tree").click()
@@ -1423,6 +1424,9 @@ test("sagun draft survives offline restart and confirmation opens one ceremony",
     const preview=box.locator("article").filter({hasText:"Email invitation preview"})
     await expect(preview).toContainText("2027-01-16")
     await expect(preview).toContainText("10:30 NPT")
+    await expect(box.getByText("Estimated email recipients · 0 / 1")).toBeVisible()
+    await box.getByText("Without email · 1").click()
+    await expect(box.getByText("GH002 · House B · No contact saved")).toBeVisible()
     await expect(preview).toContainText("Home")
     const receipt=box.getByRole("group",{name:/Date received/})
     await receipt.getByLabel("Year").selectOption("2079")
@@ -1929,7 +1933,7 @@ test("110-household pilot survives a simulated 72-hour outage and two phones rec
         await expect(page.locator("#queueState")).toHaveText("Nothing queued")
         // Simulate one evicted public asset, then restore it for the offline restart.
         await page.evaluate(async () => {
-          const cache = await caches.open("ceremony-recorder-shell-v45")
+          const cache = await caches.open("ceremony-recorder-shell-v46")
           const file = "/recorder/household-search.js"
           await cache.put("/test-spare", (await cache.match(file))!)
           await cache.delete(file)
@@ -1938,7 +1942,7 @@ test("110-household pilot survives a simulated 72-hour outage and two phones rec
         await expect(practice).toContainText("Offline files unconfirmed")
         await practice.getByText("Exit practice").click()
         await page.evaluate(async () => {
-          const cache = await caches.open("ceremony-recorder-shell-v45")
+          const cache = await caches.open("ceremony-recorder-shell-v46")
           await cache.put("/recorder/household-search.js", (await cache.match("/test-spare"))!)
           await cache.delete("/test-spare")
         })

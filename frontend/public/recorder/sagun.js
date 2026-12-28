@@ -1,4 +1,5 @@
 import { lengths } from "./bs-months.js"
+import { invitationPlan } from "./launch.js"
 
 export const months = "वैशाख जेठ असार साउन भदौ असोज कात्तिक मंसिर पुस माघ फागुन चैत".split(" ")
 const digits = n => String(n).replace(/\d/g, d => "०१२३४५६७८९"[d])
@@ -58,6 +59,7 @@ export function sagunRegister(parent, data, {t,add,field,choice,submit,status,di
   box.open = location.hash === "#sagun"
   add(box,"summary",t("समारोहको सूचना र सगुन","Ceremony notices and sagun"))
   const families = new Map(data.families.map(f=>[f.id,f.code+" · "+f.representative]))
+  const groups=[t("भान्जाभान्जी र छोराहरू","Bhanja, Bhanji and sons"),t("चेली","Cheli"),t("मूल परिवार","Main households")]
   const kinds = {marriage:t("विवाह","Marriage"), chhewar:t("छेवर","Chhewar"), gufa_basne:t("गुफा बस्ने","Gufa Basne"), other:t("अन्य","Other")}
   const today = new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Kathmandu"}).format(new Date())
 
@@ -106,9 +108,40 @@ export function sagunRegister(parent, data, {t,add,field,choice,submit,status,di
       const item=field(receipt,t("सगुनको विवरण","Sagun item"),"text",80)
       item.value=t("रक्सी","Raksi")
       const preview=add(receipt,"article")
+      const audience=add(receipt,"div")
+      let plannedHost, estimate=""
+      function recipients(){
+        const id=Number(host.value)
+        audience.hidden=!id || started() || !data.contacts
+        if(audience.hidden || plannedHost===id) return
+        plannedHost=id
+        audience.replaceChildren()
+        const {batches,skipped,total}=invitationPlan(data.people,data.contacts,id)
+        estimate=t("इमेल पाउने अनुमानित परिवार","Estimated email recipients")+" · "+(total-skipped.length)+" / "+total
+        add(audience,"strong",estimate)
+        add(audience,"small",t("पछिल्लो सिंक अनुसार। अन्तिम सूची सिंक हुँदा तय हुन्छ।","Based on synced contacts. The server checks eligibility again at confirmation."))
+        if(data.contactQueue?.length) add(audience,"p",t("सम्पर्कमा भएका परिवर्तन पहिले सिंक गर्नुहोस्।","Sync pending contact changes first. They are excluded here."))
+        if(skipped.length){
+          const review=add(audience,"details")
+          add(review,"summary",t("इमेल नजाने परिवार","Without email")+" · "+skipped.length)
+          const reasons={
+            missing:t("सम्पर्क विवरण छैन","No contact saved"),
+            address:t("इमेल ठेगाना छैन","Missing email address"),
+            preference:t("इमेल रोजिएको छैन","Email not selected")
+          }
+          for(const {family,reason} of skipped) add(review,"p",families.get(family)+" · "+reasons[reason])
+        }
+        batches.forEach((ids,index)=>{
+          if(!ids.length) return
+          const batch=add(audience,"details")
+          add(batch,"summary",(index+1)+". "+groups[index]+" · "+ids.length)
+          for(const family of ids) add(batch,"p",families.get(family))
+        })
+      }
       const started=()=>time.value && Date.parse(date.value()+"T"+time.value+"+05:45")<=Date.now()
       function previewEmail(){
         if(!official.checked) return
+        recipients()
         preview.replaceChildren()
         add(preview,"strong",t("इमेल निमन्त्रणाको विवरण","Email invitation preview"))
         add(preview,"p",[families.get(Number(host.value)),recipient.value.trim(),kinds[kind.value]].filter(Boolean).join(" · "))
@@ -141,7 +174,7 @@ export function sagunRegister(parent, data, {t,add,field,choice,submit,status,di
             return status(t("सगुनको मिति, विवरण र स्थान जाँच्नुहोस्।","Check receipt date, sagun item and venue."))
           Object.assign(request,{received_by:person.id,receiving_family:person.family,received_on:received.value(),item:item.value.trim()})
           summary+="\n"+request.item+" · "+receiver.selectedOptions[0].text+" · "+display(request.received_on)
-          if(!confirm(summary+"\n"+(started()
+          if(!confirm(summary+"\n"+(!started() && estimate ? estimate+"\n" : "")+(started()
             ? t("कार्यक्रम सुरु भइसक्यो। इमेल नपठाई अभिलेख पक्का गर्ने?","The ceremony has started. Lock this record without sending invitations?")
             : t("सिङ्क भएपछि आधिकारिक बनाएर इमेल निमन्त्रणा पठाउने? यो विवरण फेरि सम्पादन गर्न मिल्दैन।","Make official and schedule invitation emails on sync? This record will be locked.")))) return status("")
         } else summary=t("मस्यौदा","Draft")+" · "+summary
@@ -204,7 +237,6 @@ export function sagunRegister(parent, data, {t,add,field,choice,submit,status,di
     const total=add(row,"small")
     total.setAttribute("aria-live","polite")
     const results=add(row,"div")
-    const groups=[t("भान्जाभान्जी र छोराहरू","Bhanja, Bhanji and sons"),t("चेली","Cheli"),t("मूल परिवार","Main households")]
     const contacts=new Map(data.contacts?.map(c=>[c.family,c]))
     const normalize=value=>value.toLowerCase().replace(/[०-९]/g,d=>String(d.charCodeAt(0)-0x966)).replace(/[\s-]/g,"")
     function renderInvitations(){

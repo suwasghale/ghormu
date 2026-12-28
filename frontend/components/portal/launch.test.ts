@@ -1,5 +1,26 @@
 import { expect, it } from "vitest"
-import { launchSummary } from "@/public/recorder/launch.js"
+import { invitationPlan, launchSummary } from "@/public/recorder/launch.js"
+
+it("previews one email per eligible non-host household in priority order", () => {
+  const person = (family: number, role: string) => ({ family, role, participation: "independent" })
+  const people = [
+    person(1, "main"), person(2, "main"), person(2, "bhanji"),
+    { ...person(3, "son"), continued_role: "cheli" }, person(4, "main"),
+    person(5, "son"), person(6, "bhanja"), person(7, "main"),
+    { ...person(8, "main"), participation: "shared" },
+    { ...person(9, "main"), deceased_on: "2024-01-01" },
+  ]
+  const contacts = [1, 2, 3, 4, 5, 6, 8, 9].map(family => ({
+    family, channel: family === 5 ? "phone" : "email", email: family === 6 ? "" : "example@example.org",
+  }))
+  expect(invitationPlan(people, contacts, 1)).toEqual({
+    total: 6, batches: [[2], [3], [4]],
+    skipped: [
+      { family: 5, reason: "preference" }, { family: 6, reason: "address" }, { family: 7, reason: "missing" },
+    ],
+  })
+  expect(invitationPlan(people, contacts, 2).batches).toEqual([[], [3], [1, 4]])
+})
 
 it("counts each invited home once using the earliest wave and the inherited role", () => {
   const rows = [1, 2, 3, 4, 5].map(id => ({

@@ -2,7 +2,7 @@
 const waves = { bhanja: 1, bhanji: 1, son: 1, cheli: 2, main: 3 }
 const areas = ["ghormu", "bramrang", "arukharka", "other", "missing"]
 
-export function launchSummary(rows, people, contacts) {
+function activeRoles(people) {
   const active = new Map()
   for (const person of people) {
     if (person.deceased_on || person.participation !== "independent") continue
@@ -11,6 +11,28 @@ export function launchSummary(rows, people, contacts) {
     const previous = active.get(person.family)
     if (!previous || waves[role] < waves[previous]) active.set(person.family, role)
   }
+  return active
+}
+
+export function invitationPlan(people, contacts, host) {
+  const active = activeRoles(people)
+  active.delete(host)
+  const preferences = new Map(contacts.map(c => [c.family, c]))
+  const batches = [[], [], []]
+  const skipped = []
+  for (const [family, role] of active) {
+    const contact = preferences.get(family)
+    if (contact?.channel === "email" && contact.email?.trim()) {
+      batches[waves[role] - 1].push(family)
+    } else {
+      skipped.push({ family, reason: !contact ? "missing" : contact.channel === "email" ? "address" : "preference" })
+    }
+  }
+  return { batches, skipped, total: active.size }
+}
+
+export function launchSummary(rows, people, contacts) {
+  const active = activeRoles(people)
   const counts = { main: 0, cheli: 0, bhanja: 0, bhanji: 0, son: 0 }
   const places = new Map(contacts.map(c => [c.family, c.residence]))
   const groups = Object.fromEntries(areas.map(area => [area, { clear: 0, total: 0 }]))
