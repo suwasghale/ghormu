@@ -71,7 +71,7 @@ export function reviewSheet(text,data,t) {
   return {rows:rows.map(item=>item.row),errors}
 }
 
-function guidedHousehold(data,{homes,t,add,field,choice,run,branchLabel,roles,dirty,saveBatch}){
+function guidedHousehold(data,{homes,t,add,field,choice,run,branchLabel,roles,dirty,saveBatch,openPlan,openContact}){
   const box=add(homes,"details")
   box.id="register-home"
   add(box,"summary",t("नयाँ घर दर्ता गर्नुहोस्","Register a household"))
@@ -84,6 +84,31 @@ function guidedHousehold(data,{homes,t,add,field,choice,run,branchLabel,roles,di
   if(!data.branches.length)
     return add(box,"p",t("पहिले अनलाइन वंश शाखा थप्नुहोस्।","Create an ancestral branch online first."))
 
+  function action(node,label,click){
+    const button=add(node,"button",label)
+    button.type="button"
+    button.onclick=click
+    return button
+  }
+  const byToken=new Map(data.families.map(f=>[f.registration_id,f]))
+  const recent=(data.guidedHomes??[]).map(token=>byToken.get(token)).filter(Boolean)
+  if(recent.length){
+    const results=add(box,"details")
+    results.id="guided-results"
+    add(results,"summary",t("भर्खर दर्ता भएका घर","Recently registered")+" · "+recent.length)
+    add(results,"small",t("प्रत्येक आयोजकको जिम्मेवारी छुट्टै जाँच्नुहोस्। एउटै सूची लागू भए मात्र साझा गर्नुहोस्।",
+      "Review priority for each host. Share a list only if the same people are responsible."))
+    for(const f of recent){
+      const item=add(results,"article")
+      add(item,"strong",f.code+" · "+f.representative)
+      const tools=add(item,"div","","tools")
+      if(data.manage_handover!==false && Array.isArray(f.verifier_order))
+        action(tools,f.verifier_order.length?t("प्राथमिकता हेर्नुहोस्","Review priority"):t("जिम्मेवारी तोक्नुहोस्","Set handover priority"),()=>openPlan(f))
+      if(data.contacts) action(tools,t("सम्पर्क हेर्नुहोस्","Review contact"),()=>openContact(f))
+    }
+  }
+  const drafts=[]
+  let editing=-1, parentChoice="", serial=0
   const form=add(box,"form")
   form.autocomplete="off"
   form.oninput=dirty
@@ -99,11 +124,21 @@ function guidedHousehold(data,{homes,t,add,field,choice,run,branchLabel,roles,di
   branch.add(new Option("—",""),0)
   branch.value=data.branches.length===1?data.branches[0].id:""
   const role=choice(home,t("पारिवारिक नाता","Family role"),{"":"—",...Object.fromEntries(Object.entries(roles).filter(([k])=>k!=="unset"))},"")
+  const hint=add(home,"small",t("पुष्टि गर्नुअघि अर्को घर थप्न सकिन्छ। पुष्टि नभएको विवरण पृष्ठ बन्द गर्दा हराउँछ।",
+    "You can add related households before confirming. Unconfirmed details are lost if you close this page."))
   const warning=add(home,"p")
   warning.setAttribute("aria-live","polite")
+  function similar(group,value,exclude){
+    const matches=data.families.filter(f=>(!f.ancestry||f.ancestry===group?.id) &&
+      [f.representative,...(f.members??[])].some(n=>nameMatch(n,value)))
+    for(const draft of drafts){
+      if(draft!==exclude && draft.branch===group?.number && nameMatch(draft.representative,value))
+        matches.push({code:t("नयाँ","New"),representative:draft.representative})
+    }
+    return matches
+  }
   function duplicates(){
-    const matches=data.families.filter(f=>(!f.ancestry||f.ancestry===Number(branch.value)) &&
-      [f.representative,...(f.members??[])].some(n=>nameMatch(n,name.value)))
+    const matches=similar(data.branches.find(b=>b.id===Number(branch.value)),name.value,drafts[editing])
     warning.textContent=matches.length?t("मिल्दो नाम जाँच्नुहोस्","Check similar names")+" · "+matches.map(f=>f.code+" "+f.representative).join(", "):""
     name.setCustomValidity(!name.value.trim() || matches.some(f=>normalize(f.representative)===normalize(name.value))
       ? t("नाम र पुरानो दर्ता जाँच्नुहोस्।","Check the name and existing register."):"")
@@ -118,7 +153,6 @@ function guidedHousehold(data,{homes,t,add,field,choice,run,branchLabel,roles,di
   eligibility.setAttribute("aria-live","polite")
   const area=choice(relations,t("बसोबास क्षेत्र","Residence area"),{"":"—",ghormu:t("घोर्मु","Ghormu"),bramrang:t("ब्राम्राङ","Bramrang"),arukharka:t("आरुखर्क","Arukharka"),other:t("अन्य","Other")},"")
   const place=field(relations,t("गाउँ वा सहर","Village or town"),"text",100,false)
-  const textOf=select=>select.selectedOptions[0]?.textContent
   function check(){
     const linked=parentRoles.has(role.value)
     const qualifies=!linked || (married.checked && separate.checked)
@@ -132,7 +166,7 @@ function guidedHousehold(data,{homes,t,add,field,choice,run,branchLabel,roles,di
   relations.oninput=check
   function parents(){
     const allowed=parentRoles.get(role.value)
-    const previous=parent.value
+    const previous=parentChoice || parent.value
     parent.replaceChildren(new Option("—",""))
     parent.disabled=parent.parentElement.hidden=!allowed
     parentHint.textContent=""
@@ -142,6 +176,12 @@ function guidedHousehold(data,{homes,t,add,field,choice,run,branchLabel,roles,di
       const family=homesById.get(p.family)
       if(family && allowed.includes(p.role)) parent.add(new Option(p.name+" · "+family.code+" · "+roles[p.role],p.id))
     }
+    const number=data.branches.find(b=>b.id===Number(branch.value))?.number
+    for(const draft of drafts){
+      if(draft!==drafts[editing] && draft.branch===number && allowed.includes(draft.role))
+        parent.add(new Option(draft.representative+" · "+roles[draft.role]+" · "+t("नयाँ","New"),draft.ref))
+    }
+    parentChoice=""
     parent.value=previous
     if(parent.selectedIndex<0) parent.selectedIndex=0
     if(parent.length===1) parentHint.textContent=t("पहिले यही शाखामा दर्ता गर्नुहोस्","Register a parent in this branch first")+" · "+allowed.map(k=>roles[k]).join(" / ")
@@ -150,39 +190,116 @@ function guidedHousehold(data,{homes,t,add,field,choice,run,branchLabel,roles,di
   back.type="button"
   const next=add(form,"button")
   next.type="submit"
-  let step=0, row, summary
+  const cancel=action(form,t("सूचीमा फर्कनुहोस्","Return to list"),()=>{
+    if(confirm(t("यस घरको नबचाएको परिवर्तन हटाउने?","Discard unsaved changes to this household?"))) show(2)
+  })
+  let step=0
+  function start(draft,linked){
+    editing=draft?drafts.indexOf(draft):-1
+    name.value=draft?.representative??""
+    role.value=draft?.role??(linked?.role==="main"?"cheli":"")
+    const number=draft?.branch??linked?.branch
+    if(number) branch.value=String(data.branches.find(b=>b.number===number).id)
+    const locked=draft && drafts.some(row=>row.parent===draft.ref)
+    branch.disabled=!!locked || !!linked
+    role.disabled=!!locked
+    for(const option of role.options){
+      option.disabled=!!(linked && option.value && (linked.role==="main" ? option.value!=="cheli" :
+        !parentRoles.get(option.value)?.includes(linked.role)))
+    }
+    hint.textContent=locked?t("जोडिएका सन्तान पहिले सच्याउनुहोस्।","Edit linked children first to change this role or branch.") :
+      linked?.role==="main" ? t("एउटै शाखा मात्र राखिन्छ। पारिवारिक नाता पछि वंशावलीमा जोड्नुहोस्।",
+        "This uses the same branch. Add the exact family relationship in the tree after sync.") :
+      linked ? t("अभिभावक","Parent")+" · "+linked.representative : t("नयाँ घर","New household")
+    parentChoice=draft?.existing_parent||draft?.parent||(linked?.role!=="main" && linked?.ref)||""
+    parent.value=""
+    married.checked=!!draft?.married
+    separate.checked=!!draft?.separated
+    area.value=draft?.area??""
+    place.value=draft?.place??""
+    name.setCustomValidity("")
+    warning.textContent=""
+    show(0)
+    name.focus()
+  }
+  function reviewList(){
+    review.replaceChildren()
+    add(review,"small",t("पुष्टि गरेपछि सिङ्क हुँदा हरेक घरले छुट्टै कोड पाउँछ। इमेल र हस्तान्तरण प्राथमिकता त्यसपछि मिलाउनुहोस्।",
+      "Each household gets its own code on sync. Set email and handover priority afterwards."))
+    const byRef=new Map(drafts.map(d=>[d.ref,d.representative]))
+    for(const draft of drafts){
+      const item=add(review,"article")
+      const group=data.branches.find(b=>b.number===draft.branch)
+      const registered=data.people.find(p=>p.id===draft.existing_parent)
+      const ancestor=registered ? [registered.name,data.families.find(f=>f.id===registered.family)?.code].join(" · ") : byRef.get(draft.parent)
+      add(item,"strong",[draft.representative,roles[draft.role],ancestor && "← "+ancestor].filter(Boolean).join(" · "))
+      add(item,"p",[branchLabel(group),Array.from(area.options).find(o=>o.value===draft.area).text,draft.place].filter(Boolean).join(" · "))
+      add(item,"p",[draft.married?t("विवाहित","Married"):t("अविवाहित","Unmarried"),
+        draft.separated?t("अलग घर","Separate residence"):t("अलग घर छैन","Not living separately")].join(" · "))
+      add(item,"p",draft.role==="daughter"?t("ऐच्छिक योगदान","Optional contribution"):t("स्वतन्त्र योगदान","Independent contributing household"))
+      const matches=similar(group,draft.representative,draft)
+      if(matches.length) add(item,"p",t("मिल्दो नाम जाँच्नुहोस्","Check similar names")+" · "+matches.map(f=>f.code+" "+f.representative).join(", "))
+      const tools=add(item,"div","","tools")
+      action(tools,t("सच्याउनुहोस्","Edit"),()=>start(draft))
+      if(drafts.length>1 && !drafts.some(row=>row.parent===draft.ref))
+        action(tools,t("हटाउनुहोस्","Remove"),()=>{
+          if(!confirm(t("सूचीबाट हटाउने?","Remove from list?")+" "+draft.representative)) return
+          drafts.splice(drafts.indexOf(draft),1)
+          show(2)
+        })
+      if(drafts.length<200 && ["main","cheli","bhanja","bhanji"].includes(draft.role))
+        action(tools,draft.role==="main"?t("चेली थप्नुहोस्","Add Cheli"):t("अलग घर भएका सन्तान थप्नुहोस्","Add separated child"),()=>start(null,draft))
+    }
+    if(drafts.length<200) action(review,t("अर्को घर थप्नुहोस्","Add another household"),()=>start())
+  }
   function show(index){
     step=index
     heading.textContent=(step+1)+" / 3 · "+titles[step]
     steps.forEach((node,i)=>{node.hidden=node.disabled=i!==step})
+    cancel.hidden=step===2 || !drafts.length
     back.hidden=step===0
     next.disabled=false
     next.textContent=step===2?t("घर दर्ता पक्का गर्नुहोस्","Confirm household"):t("अर्को","Continue")
     if(step===1){parents();check()}
     if(step===2){
-      const group=data.branches.find(b=>b.id===Number(branch.value))
-      row={ref:"home",branch:group.number,representative:name.value.trim(),role:role.value,parent:"",
-        married:married.checked,separated:separate.checked,area:area.value,place:place.value.trim()}
-      if(parentRoles.has(row.role)) row.existing_parent=parent.value
-      summary=[row.representative,roles[row.role],branchLabel(group),row.existing_parent&&textOf(parent)].filter(Boolean).join(" · ")
-      review.replaceChildren()
-      add(review,"strong",summary)
-      add(review,"p",[textOf(area),row.place].filter(Boolean).join(" · "))
-      add(review,"p",[row.married?t("विवाहित","Married"):t("अविवाहित","Unmarried"),
-        row.separated?t("छुट्टै बस्ने","Separate residence"):t("छुट्टै नबस्ने","Not living separately")].join(" · "))
-      add(review,"p",eligibility.textContent)
-      if(warning.textContent) add(review,"p",warning.textContent)
-      add(review,"small",t("सिंक भएपछि स्थायी कोड बन्छ। इमेल छुट्टै सेट गर्नुहोस्।","A permanent code is assigned on sync. Set email preferences separately."))
+      reviewList()
+      if(drafts.length>1) next.textContent=t("घरहरू पुष्टि गर्नुहोस्","Confirm households")+" · "+drafts.length
     }
   }
-  back.onclick=()=>{show(step-1);heading.focus()}
+  back.onclick=()=>{
+    if(step===2){
+      start(drafts.at(-1))
+      show(1)
+    } else show(0)
+    heading.focus()
+  }
   form.onsubmit=e=>{
     e.preventDefault()
     if(next.disabled) return
-    if(step<2){show(step+1);heading.focus();return}
-    if(!confirm(summary+"\n"+t("स्थायी कोड बनाउने?","Create a permanent household code?"))) return
-    run(()=>saveBatch({batch:true,guided:true,summary,request:{owner:data.owner,
-      rows:[{...row,registration_id:crypto.randomUUID()}]}}))
+    if(step===0){
+      duplicates()
+      if(!name.reportValidity()) return
+      show(1)
+    } else if(step===1){
+      const group=data.branches.find(b=>b.id===Number(branch.value))
+      const row={ref:drafts[editing]?.ref??"new_"+(++serial),branch:group.number,
+        representative:name.value.trim(),role:role.value,parent:"",married:married.checked,
+        separated:separate.checked,area:area.value,place:place.value.trim()}
+      if(parentRoles.has(row.role)){
+        if(drafts.some(d=>d.ref===parent.value)) row.parent=parent.value
+        else row.existing_parent=parent.value
+      }
+      if(editing<0) drafts.push(row)
+      else drafts[editing]=row
+      show(2)
+    } else {
+      const summary=drafts.map(row=>row.representative+" · "+roles[row.role]).join(" / ")
+      if(!confirm(summary+"\n"+t("स्थायी घर कोड बनाउने?","Create permanent household codes?"))) return
+      run(()=>saveBatch({batch:true,guided:true,summary,request:{owner:data.owner,
+        rows:drafts.map(row=>({...row,registration_id:crypto.randomUUID()}))}}))
+      return
+    }
+    heading.focus()
   }
   show(0)
 }

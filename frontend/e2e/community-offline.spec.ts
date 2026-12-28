@@ -523,7 +523,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v58")
+      const cache = await caches.open("ceremony-recorder-shell-v59")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")
@@ -1724,6 +1724,8 @@ test("review a branch import offline and reconcile a lost response without dupli
 
 test("setup starts with the first branch and offers offline registration without Ghale targets",async({page,context})=>{
   const owner="3dc7111a-c023-4bb9-a74a-ce75d85cf5d9"
+  const families:unknown[]=[]
+  const batches:Array<Array<{ref:string;role:string;parent:string;registration_id:string}>>=[]
   const branches:Array<{id:number;number:number;clan:string;name:string}>=[]
   const server=createServer(async(req,res)=>{
     const url=new URL(req.url!,"http://localhost").pathname
@@ -1735,9 +1737,18 @@ test("setup starts with the first branch and offers offline registration without
     const json=(value:unknown)=>res.end(JSON.stringify(value))
     if(url==="/api/proxy/auth/me") return json({data:{id:owner}})
     if(url==="/api/proxy/communities/tamang/tree") return json({
-      owner,community:"tamang",as_of:new Date().toISOString(),branches,people:[],families:[],
+      owner,community:"tamang",as_of:new Date().toISOString(),branches,people:[],families,
       contacts:[],residences:[],changes:[],sagun:[],open_events:[],delegations:[],contribution_events:{},
     })
+    if(url==="/api/proxy/communities/tamang/tree/import" && req.method==="POST"){
+      const chunks=[]
+      for await(const chunk of req) chunks.push(chunk)
+      const {rows}=JSON.parse(Buffer.concat(chunks).toString())
+      batches.push(rows)
+      for(const row of rows) families.push({...row,id:families.length+1,ancestry:7,
+        code:"TM-01-0"+(families.length+1),members:[row.representative],verifier_order:[],revision:0})
+      return json(families)
+    }
     if(url==="/api/proxy/communities/tamang/tree/branches" && req.method==="POST"){
       const body=[]
       for await(const chunk of req) body.push(chunk)
@@ -1775,6 +1786,62 @@ test("setup starts with the first branch and offers offline registration without
     await expect(page.locator("#register-home").getByLabel("Family branch")).toHaveValue("7")
     expect(await page.evaluate(()=>document.body.scrollWidth<=innerWidth)).toBe(true)
     expect(branches).toHaveLength(1)
+    const wizard=page.locator("#register-home")
+    const next=()=>wizard.getByText("Continue",{exact:true}).click()
+    const name=wizard.getByLabel("Household representative")
+    const role=wizard.getByLabel("Family role")
+    const area=wizard.getByLabel("Residence area")
+    await name.fill("Tenjen")
+    await role.selectOption("main")
+    await next()
+    await area.selectOption("ghormu")
+    await next()
+    await wizard.getByText("Add Cheli").click()
+    await expect(role).toHaveValue("cheli")
+    await name.fill("Tenjen")
+    await next()
+    await expect(wizard).toContainText("Check similar names")
+    await name.fill("Pema")
+    await next()
+    await area.selectOption("bramrang")
+    await next()
+    await wizard.getByText("Add separated child").click()
+    await name.fill("Sagar")
+    await role.selectOption("bhanja")
+    await next()
+    await expect(wizard.getByLabel("Registered parent")).toHaveValue("new_2")
+    await wizard.getByLabel("Married",{exact:true}).check()
+    await expect(wizard.getByText("Continue")).toBeDisabled()
+    await wizard.getByLabel("Lives separately from parents").check()
+    await area.selectOption("arukharka")
+    await next()
+    const pema=wizard.locator("article").filter({hasText:"Pema"}).first()
+    await expect(pema.getByText("Remove")).toHaveCount(0)
+    await pema.getByText("Edit").click()
+    await expect(role).toBeDisabled()
+    await name.fill("Pema Maya")
+    await next()
+    await next()
+    await expect(wizard.locator("article").last()).toContainText("Pema Maya")
+    expect(await page.evaluate(()=>document.body.scrollWidth<=innerWidth)).toBe(true)
+    page.once("dialog",dialog=>dialog.accept())
+    await wizard.getByText("Confirm households · 3").click()
+    await expect(page.getByRole("status")).toHaveText("Pending sync")
+    await page.reload()
+    await unlock("Unlock")
+    await expect(wizard).toContainText("Pema Maya")
+    expect(batches).toHaveLength(0)
+    await context.setOffline(false)
+    await expect(page.getByRole("status")).toHaveText("Registered households · 3")
+    expect(batches).toHaveLength(1)
+    expect(batches[0].map(r=>r.role)).toEqual(["main","cheli","bhanja"])
+    expect(batches[0][2].parent).toBe(batches[0][1].ref)
+    expect(batches[0][1].parent).toBe("")
+    expect(new Set(batches[0].map(r=>r.registration_id)).size).toBe(3)
+    const results=wizard.locator("#guided-results")
+    await expect(results).toContainText("TM-01-03 · Sagar")
+    await results.getByText("Set handover priority").last().click()
+    await expect(page.locator("#handover-plan").getByLabel("Host household")).toHaveValue("3")
   }finally{
     server.closeAllConnections()
     await new Promise<void>(resolve=>server.close(()=>resolve()))
@@ -2158,7 +2225,7 @@ test("110-household pilot survives a simulated 72-hour outage and two phones rec
         await expect(page.locator("#queueState")).toHaveText("Nothing queued")
         // Simulate one evicted public asset, then restore it for the offline restart.
         await page.evaluate(async () => {
-          const cache = await caches.open("ceremony-recorder-shell-v58")
+          const cache = await caches.open("ceremony-recorder-shell-v59")
           const file = "/recorder/household-search.js"
           await cache.put("/test-spare", (await cache.match(file))!)
           await cache.delete(file)
@@ -2171,7 +2238,7 @@ test("110-household pilot survives a simulated 72-hour outage and two phones rec
         await expect(check).toContainText("Offline files unconfirmed")
         await expect(check.locator("h3")).toHaveText("Needs attention")
         await page.evaluate(async () => {
-          const cache = await caches.open("ceremony-recorder-shell-v58")
+          const cache = await caches.open("ceremony-recorder-shell-v59")
           await cache.put("/recorder/household-search.js", (await cache.match("/test-spare"))!)
           await cache.delete("/test-spare")
         })

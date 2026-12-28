@@ -141,6 +141,8 @@ async function refresh() {
     : data.pending?.registration
     ? next.families.some(f=>f.registration_id===data.pending.request.submission_id)
     : data.pending && next.changes?.some(c=>c.submission_id===data.pending.request.submission_id && c.recorded_by===data.owner)
+  next.guidedHomes=confirmed && data.pending?.guided
+    ? data.pending.request.rows.map(row=>row.registration_id) : data.guidedHomes
   if (data.pending && !confirmed) {
     next.pending=data.pending
   }
@@ -208,6 +210,9 @@ async function sync() {
     if(home){
       const box=el("register-home")
       box.open=true
+      const results=el("guided-results")
+      if(results) results.open=true
+      if(batch.length>1) return status(t("दर्ता भएका घर","Registered households")+" · "+batch.length)
       const receipt=add(box,"p",t("दर्ता भयो","Registered")+" · "+home.code+" · "+home.representative)
       box.querySelector("summary").after(receipt)
       return status(home.code+" · "+home.representative)
@@ -1112,6 +1117,11 @@ function render() {
   })
   onboarding(groups.setup,data,{
     homes:groups.homes,choice,run,
+    openContact:f=>openContact?.(f),
+    openPlan:f=>{
+      if(dirty) return status(t("पहिले फारम सेभ गर्नुहोस्।","Save the open form first."))
+      openPlan?.(f)
+    },
     t,add,button,field,branchLabel,roles,dirty:()=>{dirty=true},
     saveBatch:async pending=>{
       if(!key && !navigator.onLine) return status(t("पहिले अफलाइन सुविधा खोल्नुहोस्।","Enable offline storage before disconnecting."))
