@@ -49,6 +49,11 @@ input[type="checkbox"]{display:inline-block;width:1.25rem;min-height:1.25rem;ver
 #results button{width:100%;text-align:left;margin:.15rem 0}
 #verification .verification-counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.4rem}
 #verification .verification-counts button{text-align:left;background:#e5eee5;border:0}
+.quality-dashboard{margin:1rem 0}
+.quality-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:0 1.25rem;margin:.65rem 0}
+#verification .quality-links button{display:flex;align-items:center;justify-content:space-between;gap:.7rem;min-height:46px;background:transparent;color:#214f3d;border:0;border-top:1px solid #c7d5ca;border-radius:0;padding:.6rem .25rem;text-align:left}
+#verification .quality-links button[aria-pressed=true]{background:#214f3d;color:white;padding-inline:.55rem}
+.quality-links strong{font-variant-numeric:tabular-nums}
 #verification article h3{margin-top:0}
 #verification .tools{margin:.75rem 0}
 #verification-sheet{display:none}

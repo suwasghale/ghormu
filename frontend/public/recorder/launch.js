@@ -2,7 +2,7 @@
 const waves = { bhanja: 1, bhanji: 1, son: 1, cheli: 2, main: 3 }
 const areas = ["ghormu", "bramrang", "arukharka", "other", "missing"]
 
-function activeRoles(people) {
+export function activeRoles(people) {
   const active = new Map()
   for (const person of people) {
     if (person.deceased_on || person.participation !== "independent") continue

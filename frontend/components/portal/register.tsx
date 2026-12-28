@@ -654,7 +654,7 @@ function RegisterDesk({ community, t, list, ceremonies }: {
         <Tool href={tree} icon={Network}>{t("वंशवृक्ष र शाखा","Family tree and branches")}</Tool>
         <Tool href={tree+"#onboarding"} icon={UsersRound}>{t("परिवार आयात गर्नुहोस्","Import households")}</Tool>
         <Tool href={tree+"#contacts"} icon={ContactRound}>{t("ठेगाना र सम्पर्क","Residence and contacts")}</Tool>
-        <Tool href={tree+"#verification"} icon={ListChecks}>{t("घरको प्रमाणीकरण","Household verification")}</Tool>
+        <Tool href={tree+"#verification"} icon={ListChecks}>{t("घरको अभिलेख जाँच","Household data quality")}</Tool>
       </div>}
       {list.length>0 && <div className="portal-directory">
         {!matches.length && <p>{t("कुनै परिवार भेटिएन।","No matching households.")}</p>}

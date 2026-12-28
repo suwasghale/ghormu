@@ -523,7 +523,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v57")
+      const cache = await caches.open("ceremony-recorder-shell-v58")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")
@@ -1855,6 +1855,18 @@ test("offline household review filters branches and prints only a private checkl
     await launch.getByText("Reset practice").click()
     await expect(launch).not.toContainText("1100")
     expect(writes).toEqual([])
+    const quality=review.locator(".quality-dashboard")
+    await quality.getByRole("button",{name:/Missing email.*1/}).click()
+    await expect(review.locator("article")).toHaveCount(1)
+    await expect(review.locator("article")).toContainText("Maya")
+    await expect(review.locator("article")).not.toContainText("private@example")
+    await quality.getByRole("button",{name:/Cheli without a parent link.*1/}).click()
+    await expect(review.locator("article")).toContainText("Link a parent if known")
+    await quality.getByRole("button",{name:/Missing or conflicting links.*1/}).click()
+    await expect(review.locator("article")).toContainText("Link the recorded Cheli parent")
+    await expect(review.locator("article")).toContainText("Review person · Sonam")
+    await expect(quality.getByRole("button",{name:/Possible duplicate/})).toContainText("2")
+    expect(writes).toEqual([])
     await launch.getByText("Parent relationship (1)").click()
     await expect(review.getByLabel("Review filter")).toHaveValue("lineage")
     await expect(review.locator("article")).toHaveCount(1)
@@ -2146,7 +2158,7 @@ test("110-household pilot survives a simulated 72-hour outage and two phones rec
         await expect(page.locator("#queueState")).toHaveText("Nothing queued")
         // Simulate one evicted public asset, then restore it for the offline restart.
         await page.evaluate(async () => {
-          const cache = await caches.open("ceremony-recorder-shell-v57")
+          const cache = await caches.open("ceremony-recorder-shell-v58")
           const file = "/recorder/household-search.js"
           await cache.put("/test-spare", (await cache.match(file))!)
           await cache.delete(file)
@@ -2159,7 +2171,7 @@ test("110-household pilot survives a simulated 72-hour outage and two phones rec
         await expect(check).toContainText("Offline files unconfirmed")
         await expect(check.locator("h3")).toHaveText("Needs attention")
         await page.evaluate(async () => {
-          const cache = await caches.open("ceremony-recorder-shell-v57")
+          const cache = await caches.open("ceremony-recorder-shell-v58")
           await cache.put("/recorder/household-search.js", (await cache.match("/test-spare"))!)
           await cache.delete("/test-spare")
         })

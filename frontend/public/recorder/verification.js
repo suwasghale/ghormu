@@ -1,4 +1,5 @@
 import { display } from "./sagun.js"
+import { activeRoles } from "./launch.js"
 
 const normalize=value=>(value??"").normalize("NFC").trim().replace(/\s+/g," ").toLowerCase()
 const digits=value=>value.replace(/[०-९]/g,d=>String(d.charCodeAt(0)-2406))
@@ -76,6 +77,7 @@ export function reviewHouseholds(data){
   const homes=new Map(data.families.map(f=>[f.id,[]]))
   for(const person of data.people) homes.get(person.family)?.push(person)
   const contacts=new Map(data.contacts.map(c=>[c.family,c]))
+  const invited=activeRoles(data.people)
   const branches=new Map(data.branches.map(b=>[b.id,b]))
   const matches=new Map()
   const indexes=new Map()
@@ -109,10 +111,21 @@ export function reviewHouseholds(data){
 
     const active=members.filter(p=>["independent","optional"].includes(p.participation))
     if(active.length>1 || (!active.length && !members.some(p=>p.participation==="exempt"))) issues.add("eligibility")
+    // Advisory checks do not change contribution eligibility or the import checks.
+    const checks=new Map()
+    function check(key,person,reason){
+      if(!checks.has(key)) checks.set(key,[])
+      checks.get(key).push({person,reason})
+    }
+    if(invited.has(home.id)){
+      if(!normalize(contact?.email)) check("missingEmail")
+      else if(contact.channel!=="email") check("emailOff")
+    }
     let focus
     for(const p of members){
       if(hasConflict(p,people)){
         issues.add("conflict")
+        check("relationships",p,"conflict")
         focus??=p
       }
       if(p.deceased_on){
@@ -121,19 +134,25 @@ export function reviewHouseholds(data){
       }
       if((!p.continued_role && (!p.role || p.role==="unset")) || !p.participation || p.participation==="review"){
         issues.add("profile")
+        check("profiles",p,"profile")
         focus??=p
       }
       const child=p.role==="bhanja"||p.role==="bhanji"
       const descendant=p.role==="son"||p.role==="daughter"
       const parent=people.get(p.lineage_parent)
+      if(p.role==="cheli" && !p.parents?.some(id=>people.has(id) && id!==p.id)){
+        check("cheli",p,"parent")
+      }
       if(child||descendant){
         if(!parent || !p.parents?.includes(parent.id) ||
            !(child ? parent.role==="cheli" : ["bhanja","bhanji"].includes(parent.role))){
           issues.add("lineage")
+          check("relationships",p,child?"linkCheli":"linkChild")
           focus??=p
         }
         if(active.includes(p) && !p.continued_role && (!p.married || !p.separated || parent?.family===home.id)){
           issues.add("eligibility")
+          check("profiles",p,"separate")
           focus??=p
         }
       }
@@ -145,7 +164,7 @@ export function reviewHouseholds(data){
       }
     }
     const participation=active[0]?.participation??(members.some(p=>p.participation==="exempt")?"exempt":"review")
-    return {home,branch,issues,duplicates,participation,focus:focus??active[0]??members[0],verifiers}
+    return {home,branch,issues,checks,duplicates,participation,focus:focus??active[0]??members[0],verifiers}
   })
   for(const row of rows){
     for(const [kind,key] of indexes.get(row.home.id)){
@@ -168,7 +187,7 @@ export function reviewHouseholds(data){
   return rows
 }
 
-function printSheet(rows,title,stamp,labels,add,t){
+function printSheet(rows,title,stamp,labels,add,t,filter){
   document.getElementById('verification-sheet')?.remove()
   const sheet=add(document.body,"section")
   sheet.id="verification-sheet"
@@ -182,7 +201,7 @@ function printSheet(rows,title,stamp,labels,add,t){
     const tr=add(body,"tr")
     add(tr,"td",home.code+" · "+home.representative)
     add(tr,"td",branch?branch.clan+" / "+branch.name:"—")
-    add(tr,"td",Array.from(issues,key=>labels[key]).join(", ")||"—")
+    add(tr,"td",filter || Array.from(issues,key=>labels[key]).join(", ")||"—")
     add(tr,"td","□")
   }
   const clean=()=>sheet.remove()
@@ -211,6 +230,21 @@ export function verification(root,data,{add,field,choice,t,states,branchLabel,pi
     conflict:t("नाता जाँच्नुहोस्","Relationship conflict"),
     duplicate:t("दोहोरिएको हुन सक्छ","Possible duplicate"),
   }
+  const extra={
+    relationships:t("सम्बन्ध जाँच","Missing or conflicting links"),
+    cheli:t("आमाबुबा नजोडिएका चेली","Cheli without a parent link"),
+    profiles:t("अधुरो नाता वा सहभागिता","Incomplete kinship or participation"),
+    missingEmail:t("इमेल नभएका घर","Missing email"),
+    emailOff:t("इमेल सूचना बन्द","Email invitations off"),
+  }
+  const guidance={
+    conflict:labels.conflict,
+    parent:t("थाहा भए आमाबुबा जोड्नुहोस्।","Link a parent if known."),
+    linkCheli:t("आमाको रूपमा दर्ता भएकी चेली जोड्नुहोस्।","Link the recorded Cheli parent."),
+    linkChild:t("भान्जा वा भान्जी अभिभावक जोड्नुहोस्।","Link the Bhanja or Bhanji parent."),
+    profile:t("नाता र सहभागिता जाँच्नुहोस्।","Check relationship and participation."),
+    separate:t("विवाह र अलग घर जाँच्नुहोस्।","Check marriage and separate household status."),
+  }
   const reasons={similar:t("मिल्दो नाम र शाखा","Similar name in branch"),name:t("नाम र शाखा","Name and branch"),phone:t("फोन","Phone"),email:t("इमेल","Email")}
   const rows=reviewHouseholds(data)
   const index=householdIndex(data)
@@ -222,11 +256,12 @@ export function verification(root,data,{add,field,choice,t,states,branchLabel,pi
   const complete=rows.filter(r=>!r.issues.size).length
   add(box,"h2",complete+" / "+rows.length+" "+t("घरमा त्रुटि भेटिएन","households with no flags"))
   add(box,"p",t("यो स्वचालित जाँच हो। मिल्दो विवरण भएका घर छुट्टाछुट्टै हुन सक्छन्।","These checks flag records for review. Families may share a name or a contact."))
+  const dashboard=add(box,"div","","quality-dashboard")
   const counts=add(box,"div","","verification-counts")
   const filters=add(box,"div","","filters")
   const group=choice(filters,t("शाखा छान्नुहोस्","Review branch"),{all:t("सबै शाखा","All branches"),...Object.fromEntries(groups)},"all")
   const issue=choice(filters,t("जाँचको प्रकार","Review filter"),{
-    flagged:t("जाँच बाँकी","Needs attention"),all:t("सबै घर","All households"),clear:t("त्रुटि भेटिएन","No flags"),...labels
+    flagged:t("जाँच बाँकी","Needs attention"),all:t("सबै घर","All households"),clear:t("त्रुटि भेटिएन","No flags"),...labels,...extra
   },"flagged")
   const search=field(box,t("कोड वा प्रतिनिधि","Code or representative"),"search",120,false)
   search.autocomplete="off"
@@ -249,6 +284,24 @@ export function verification(root,data,{add,field,choice,t,states,branchLabel,pi
       group.focus()
     })
   }
+  add(dashboard,"h3",t("घरको अभिलेख जाँच","Household data quality"))
+  add(dashboard,"small",t("शाखा अनुसार घर गनिन्छ। एउटै घर धेरै सूचीमा देखिन सक्छ। इमेल जाँच स्वतन्त्र घरका लागि मात्र हो।",
+    "Counts follow the selected branch. A household can appear in several lists. Email checks cover independent households only."))
+  const queues=add(dashboard,"div","","quality-links")
+  const buttons=new Map()
+  const matchesIssue=(row,key)=>row.issues.has(key)||row.checks.has(key)
+  for(const key of ["duplicate","relationships","cheli","profiles","eligibility","handover","missingEmail","emailOff"]){
+    const button=action(queues,extra[key]??labels[key],()=>{
+      issue.value=issue.value===key?"flagged":key
+      search.value=""
+      draw()
+      issue.focus({preventScroll:true})
+      filters.scrollIntoView({block:"start"})
+    })
+    buttons.set(key,{button,count:add(button,"strong")})
+  }
+  add(dashboard,"small",t("अभिभावक वा इमेल नभएकै कारण सहभागिता बदलिँदैन। अनुमति लिएर मात्र इमेल सूचना खोल्नुहोस्।",
+    "Missing parent links or emails do not change eligibility. Enable email only with permission."))
   const comparison=add(box,"details")
   add(comparison,"summary",t("दुई घर तुलना गर्नुहोस्","Compare two households"))
   add(comparison,"small",t("यो पूर्वावलोकनले दर्ता वा भुक्तानी परिवर्तन गर्दैन।","Read-only preview. Both codes and all payments stay unchanged."))
@@ -380,22 +433,26 @@ export function verification(root,data,{add,field,choice,t,states,branchLabel,pi
   let visible=[]
   const print=action(tools,t("सूची प्रिन्ट गर्नुहोस्","Print checklist"),()=>{
     const title=data.community+" · "+t("घरधुरी जाँच","Household verification")
-    printSheet(visible,title,display(new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Kathmandu"}).format(new Date()))+" · "+stamp,labels,add,t)
+    printSheet(visible,title,display(new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Kathmandu"}).format(new Date()))+" · "+stamp,labels,add,t,extra[issue.value])
   })
   const list=add(box,"div")
   function draw(){
     const q=digits(normalize(search.value))
-    visible=rows.filter(row=>{
-      if(group.value!=="all" && branchId(row)!==group.value) return false
+    const scoped=rows.filter(row=>group.value==="all" || branchId(row)===group.value)
+    for(const [key,{button,count}] of buttons){
+      count.textContent=scoped.filter(row=>matchesIssue(row,key)).length.toLocaleString(t("ne-NP","en-NP"))
+      button.setAttribute("aria-pressed",String(issue.value===key))
+    }
+    visible=scoped.filter(row=>{
       const {home,issues}=row
       if(!index.get(home.id)?.includes(q)) return false
-      return issue.value==="all" || (issue.value==="flagged"?issues.size>0:issue.value==="clear"?!issues.size:issues.has(issue.value))
+      return issue.value==="all" || (issue.value==="flagged"?issues.size>0:issue.value==="clear"?!issues.size:matchesIssue(row,issue.value))
     })
     total.textContent=t("देखिएका घर","Showing")+" "+visible.length+" / "+rows.length
     print.disabled=!visible.length
     list.replaceChildren()
     if(!visible.length) add(list,"p",t("मिल्दो घर छैन।","No households match this filter."))
-    for(const {home,issues,duplicates,focus,participation,verifiers} of visible){
+    for(const {home,issues,checks,duplicates,focus,participation,verifiers} of visible){
       const item=add(list,"article")
       add(item,"h3",home.code+" · "+home.representative)
       if(home.aliases?.length) add(item,"p",t("पुराना कोड","Merged codes")+" · "+home.aliases.join(", "))
@@ -408,8 +465,16 @@ export function verification(root,data,{add,field,choice,t,states,branchLabel,pi
         const other=rows.find(row=>row.home.code===code)
         if(other) action(links,t("तुलना","Compare with")+" "+code,()=>comparePair(home.id,other.home.id))
       }
-      if(focus) action(links,t("व्यक्ति हेर्नुहोस्","Review person")+" · "+focus.name,()=>pick(focus))
-      if(issues.has("contact")||issues.has("address")||issues.has("duplicate"))
+      const problems=checks.get(issue.value)??[]
+      const affected=new Set()
+      for(const {person,reason} of problems){
+        if(!person) continue
+        affected.add(person)
+        add(item,"p",person.name+" · "+guidance[reason])
+      }
+      if(!affected.size && focus && !extra[issue.value]) affected.add(focus)
+      for(const focus of affected) action(links,t("व्यक्ति हेर्नुहोस्","Review person")+" · "+focus.name,()=>pick(focus))
+      if(checks.has("missingEmail")||checks.has("emailOff")||issues.has("contact")||issues.has("address")||issues.has("duplicate"))
         action(links,t("सम्पर्क हेर्नुहोस्","Review contact"),()=>openContact(home))
       if(data.manage_handover!==false && issues.has("handover") && Array.isArray(home.verifier_order))
         action(links,t("जिम्मेवारी तोक्नुहोस्","Review handover"),()=>openPlan(home))

@@ -1,6 +1,8 @@
 import { expect, it } from "vitest"
 import { compareHomes, householdIndex, nameMatch, reviewHouseholds } from "@/public/recorder/verification.js"
 
+type ReviewedHome = { checks: Map<string, unknown[]> }
+
 function register() {
   const families = ["Elder", "Child", "Grandchild"].map((name, i) => ({
     id: i + 1, code: "GH-01-0" + (i + 1), ancestry: 4, representative: name,
@@ -100,4 +102,30 @@ it("previews a recorded split and overlapping ceremonies without modifying eithe
   expect(compareHomes(snapshot,1,1)).toBeNull()
   expect(compareHomes(data,1,2)?.history).toBeNull()
   expect(snapshot).toEqual(original)
+})
+
+it("keeps optional parent and email checks separate from eligibility and counts only active homes", () => {
+  const data=register()
+  data.contacts[1].email="private@example.org"
+  const rows=reviewHouseholds(data)
+  expect(rows[0].checks.has("cheli")).toBe(true)
+  expect(rows[0].checks.has("missingEmail")).toBe(true)
+  expect(rows[0].issues.size).toBe(0)
+  expect(rows[1].checks.has("emailOff")).toBe(true)
+  expect(rows[1].checks.has("missingEmail")).toBe(false)
+  expect(rows[2].checks.has("missingEmail")).toBe(false)
+  data.people[0].participation="exempt"
+  data.people[0].exemption_reason="Reviewed"
+  data.contacts[1].channel="email"
+  expect(reviewHouseholds(data).every((row:ReviewedHome)=>!row.checks.has("missingEmail") && !row.checks.has("emailOff"))).toBe(true)
+})
+
+it("keeps each affected person available when siblings share one household", () => {
+  const data=register()
+  data.people.push(...["A","B"].map(id=>({...data.people[1],id,family:1,participation:"shared",parents:[]})))
+  const rows=reviewHouseholds(data)
+  expect(rows.filter((row:ReviewedHome)=>row.checks.has("relationships"))).toHaveLength(1)
+  expect(rows[0].checks.get("relationships")).toMatchObject([
+    {person:{id:"A"},reason:"linkCheli"},{person:{id:"B"},reason:"linkCheli"},
+  ])
 })
