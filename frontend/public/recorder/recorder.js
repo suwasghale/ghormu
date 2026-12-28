@@ -1,4 +1,4 @@
-import { offlineFilesAvailable, rehearse } from "./rehearsal.js"
+import { offlineFilesAvailable, rehearse, splitRoster } from "./rehearsal.js"
 import { householdHint, householdSearch } from "./household-search.js"
 import { display } from "./sagun.js"
 import { commonAmounts, parseCash, rupees } from "./cash.js"
@@ -106,6 +106,9 @@ async function checkReadiness(){
   else if(pack.finishing) issues.push(t("रेकर्ड बन्द भएको पुष्टि गर्न सिंक गर्नुहोस्।","Sync to confirm whether recording has finished."))
   else if(!pack.device?.id || !ceremony || !pack.families?.length)
     issues.push(t("अनलाइन सिंक गरी फोन र परिवार सूची जाँच्नुहोस्।","Sync online to confirm phone registration and the household list."))
+  const invited=ceremony?.readiness?.expected
+  if(invited && !splitRoster(ceremony,pack.families ?? [],1))
+    issues.push(t("निमन्त्रणा सूची जाँचेर फेरि सिङ्क गर्नुहोस्।","Check the invitation list and sync this phone again."))
   if(pack.history && !historySaved) issues.push(t("इतिहास फेरि डाउनलोड गर्नुहोस्।","Download the missing history again."))
   if(review) issues.push(t("बाझिएका विवरण जाँच्नुहोस्।","Review conflicting receipts or corrections."))
   if(pending) issues.push(t("इन्टरनेट आएपछि सिंक गर्नुहोस्।","Sync saved changes when connected."))
@@ -133,6 +136,11 @@ async function checkReadiness(){
   line(t("इन्क्रिप्ट गरिएको प्रति","Encrypted register"),verified(saved))
   line(t("परिवार","Households"),pack.families?.length??snapshot?.families?.length??0)
   if(pack.eventId){
+    if(invited) {
+      line(t("निमन्त्रित घर","Invited households"),invited.length)
+      const assigned=new Set(pack.device?.assigned_families ?? [])
+      line(t("यस फोनमा तोकिएका घर","Assigned to this phone"),invited.filter(id=>assigned.has(id)).length)
+    }
     line(t("सिंक भएका रसिद","Synced receipts"),pack.received.length)
     line(t("पछिल्लो सफल सिंक","Last successful sync"),date(pack.device?.synced_at))
   }

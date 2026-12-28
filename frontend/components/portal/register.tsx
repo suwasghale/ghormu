@@ -8,6 +8,7 @@ import { renderDashboard } from "@/public/recorder/dashboard.js"
 import "@/public/recorder/dashboard.css"
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react"
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query"
+import { Preparation } from "./preparation"
 import { GiftPreview, reviewHandover, sameRegister } from "./handover"
 import { collectionOverview, fieldReport, syncTime } from "@/public/recorder/field.js"
 import { commonAmounts, rupees } from "@/public/recorder/cash.js"
@@ -202,10 +203,10 @@ function pendingRegister(): string | null {
 
 type NoticeEvent = { id:number; has_notice:boolean; starts_at:string|null; venue:string; invitations:Record<string,number> }
 
-function useOverview(base:string) {
+function useOverview(base:string, enabled=true) {
   const path = base + "/dashboard"
   return useQuery({
-    queryKey: [path], retry: false,
+    queryKey: [path], enabled, retry: false,
     queryFn: async () => (await apiClient.get<{ events: NoticeEvent[] }>(path, { cache: "no-store" })) ?? null,
   })
 }
@@ -334,6 +335,7 @@ function Ledger({ role, ceremony, events, families, t }: { role: Role; ceremony:
   const [filter,setFilter] = useState("")
   const base = events + "/" + ceremony.id
   const settlement = useSettlement(base, role !== "collector")
+  const overview = useOverview(events.slice(0, events.lastIndexOf("/")), role === "owner" && ceremony.gift_cost === null)
   const devices = useRecorders(base + "/devices", role, ceremony.gift_cost !== null)
   const [editing, setEditing] = useState<Entry | null>(null)
   const report = useRef<HTMLDivElement>(null)
@@ -345,7 +347,7 @@ function Ledger({ role, ceremony, events, families, t }: { role: Role; ceremony:
   }, [ceremony, families, rows, t, isError])
   if (!rows || isError) return <LoadState failed={isError} t={t} />
   const refresh = () => void cache.invalidateQueries({
-    predicate: q => [events, base + "/devices", base + "/cash-counts", base + "/contributions",
+    predicate: q => [events, events.replace(/ceremonies$/, "dashboard"), base + "/devices", base + "/cash-counts", base + "/contributions",
       events.replace(/ceremonies$/, "families")].includes(String(q.queryKey[0])),
   })
   const group = events.split("/")[1]
@@ -378,6 +380,20 @@ function Ledger({ role, ceremony, events, families, t }: { role: Role; ceremony:
       <div><span>{t("सिङ्क भएको नगद","Synced cash")}</span><strong>{currency.format(total)}</strong></div>
       {!!invited?.length && <progress value={count} max={invited.length} aria-label={t("सहभागिता","Participation")} />}
     </div>
+    {role === "owner" && stage === "receipts" && ceremony.gift_cost === null &&
+      <Preparation group={group} ceremony={ceremony} families={families} recorded={recorded} devices={devices}
+        notice={overview.isError ? undefined : overview.data?.events?.find(event => event.id === ceremony.id)}
+        busy={overview.isFetching || devices.isFetching || isFetching} refresh={refresh} t={t}
+        showNotice={() => setStage("notice")} showPhones={() => {
+          setStage("handover")
+          requestAnimationFrame(() => {
+            const plan = document.getElementById("phone-assignments") as HTMLDetailsElement | null
+            if (plan) plan.open = true
+            const target = plan?.querySelector("summary") ?? document.querySelector<HTMLElement>("#recording-phones button")
+            target?.focus()
+            target?.scrollIntoView?.({block:"center"})
+          })
+        }} />}
     {stage === "receipts" && ceremony.gift_cost === null && <CollectionDashboard ceremony={ceremony} families={families}
       rows={rows} devices={devices} role={role} refresh={refresh} updated={dataUpdatedAt} busy={isFetching} t={t} />}
     {pending && <p className="font-semibold print:hidden">{t("यो फोनमा सिङ्क बाँकी छ।","This phone has unsynced changes.")}</p>}

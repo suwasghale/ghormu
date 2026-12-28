@@ -5,6 +5,7 @@ import { renderReadiness } from "@/public/recorder/readiness.js"
 import Portal from "./register"
 import { apiClient } from "@/lib/api/client"
 import { printHandover, printRegister } from "@/public/recorder/exports.js"
+import { assignmentCoverage } from "./preparation"
 import { commonAmounts } from "@/public/recorder/cash.js"
 import { inYear } from "@/public/recorder/exchange.js"
 
@@ -72,6 +73,11 @@ it("compares only earlier exchanges between the selected household and host with
     fireEvent.click(screen.getByRole("button",{name:"Events"}))
     expect(cash).toBeVisible()
     expect(cash).toHaveValue(500)
+    fireEvent.click(screen.getByText(/Ceremony preparation/))
+    fireEvent.click(screen.getByRole("button",{name:"Review phones and assignments"}))
+    expect(await screen.findByRole("button",{name:"Assign households"})).toBeVisible()
+    fireEvent.click(screen.getByRole("button",{name:/^Receipts/}))
+    expect(cash).toHaveValue(500)
   } finally {
     vi.restoreAllMocks()
   }
@@ -100,7 +106,15 @@ it("keeps the linked community and ceremony across email review, collection and 
     expect(screen.getByLabelText("Choose ceremony")).toHaveValue("42")
     expect(screen.getByText("Start ceremony-day recording")).toHaveAttribute("href",expect.stringContaining("community=tamang&event=42"))
     expect(screen.getByText("Check offline readiness")).toHaveAttribute("href","/recorder/index.html?community=tamang&lang=en&event=42#offline-check")
-    fireEvent.click(notice)
+    const preparation = await screen.findByText(/Ceremony preparation/)
+    fireEvent.click(preparation)
+    const checklist = within(preparation.parentElement!)
+    expect(await checklist.findByText("Notice confirmed.")).toBeVisible()
+    expect(checklist.getByText(/Email accepted 7/)).toHaveTextContent("Queued 5 · Check contacts 4")
+    expect(checklist.getByText("Review priority")).toHaveAttribute("href","/recorder/tree.html?community=tamang&lang=en&host=1#handover-plan")
+    expect(checklist.getByText("Test this phone")).toHaveAttribute("href","/recorder/index.html?community=tamang&lang=en&event=42#offline-check")
+    expect(notice).toBeVisible()
+    fireEvent.click(checklist.getByText("Review notice"))
     const panel=within(await screen.findByRole("region",{name:"Sagun and invitations"}))
     expect(await panel.findByText("10:30 NPT · Hall")).toBeVisible()
     expect(panel.getByText("Pending").parentElement).toHaveTextContent("5")
@@ -377,4 +391,13 @@ it("prints a private Nepali copy only after closure and keeps goods separate fro
     window.dispatchEvent(new Event("afterprint"))
     print.mockRestore()
   }
+})
+
+it("checks only outstanding invited homes against open recording phones", () => {
+  const phone = {finished_at:null, released:false, assigned_families:[1,2,3]}
+  expect(assignmentCoverage([1,2,3,4,5],new Set([1]),[
+    phone, {...phone,assigned_families:[2,6]},
+    {...phone,finished_at:"2026-12-28",assigned_families:[4]},
+    {...phone,released:true,assigned_families:[5]},
+  ])).toEqual({open:2,remaining:4,unassigned:2,overlaps:1})
 })

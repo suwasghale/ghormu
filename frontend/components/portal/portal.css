@@ -84,3 +84,14 @@
   .portal-ledger {display:block}
   .portal-ledger :is(.portal-totals,.portal-switch,.portal-search,form),.gh-portal :is(.portal-tabs,.ceremony-focus,.portal-page) {display:none}
 }
+
+.portal-prep {font-size:.925rem;border-top:1px solid var(--edge)}
+.portal-prep summary {padding:.8rem 0;color:var(--pine);font-weight:650}
+.portal-prep li {display:flex;align-items:center;justify-content:space-between;gap:.35rem 1rem;border-top:1px solid var(--edge);padding:.7rem 0}
+.portal-prep li span {margin-inline-start:.55rem;color:#874505;font-size:.84rem;font-weight:600}
+.portal-prep p {margin-top:.2rem;color:#43594e}
+.portal-prep :is(a,button) {display:inline-flex;align-items:center;min-height:44px;color:var(--pine);text-decoration:underline;text-underline-offset:.2rem;text-align:left}
+.portal-prep li :is(a,button) {flex:0 0 11rem}
+@media(max-width:36rem) {
+  .portal-prep li {display:block;padding-bottom:0}
+}

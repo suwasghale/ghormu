@@ -96,6 +96,8 @@ for (const collector of [true,false]) test(collector ? "collector keeps offline 
     await expect(check.locator("h3")).toHaveText("Saved on this phone")
     await expect(check).toContainText("Test before travelling")
     await expect(check).toContainText("Households2")
+    await expect(check).toContainText("Invited households2")
+    await expect(check).toContainText("Assigned to this phone0")
     await expect(check).toContainText("Last successful syncNot confirmed")
     await check.locator("summary").click()
     await context.setOffline(true)
@@ -521,7 +523,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v56")
+      const cache = await caches.open("ceremony-recorder-shell-v57")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")
@@ -1299,9 +1301,12 @@ test("family tree follows generations and syncs an encrypted offline child", asy
     await expect(page.locator("#overview article")).toContainText("Sonam")
     await context.setOffline(true)
     const priorities=page.getByText("Handover responsibility and priority")
-    await priorities.click()
+    await page.goto(origin+"/recorder/tree.html?community=ghale&lang=en&host=2#handover-plan")
+    await page.getByLabel("Device passphrase").fill("private family tree")
+    await page.getByText("Unlock").click()
+    await expect(priorities).toBeVisible()
     const hosts=page.getByRole("combobox",{name:"Host household"})
-    await hosts.selectOption("2")
+    await expect(hosts).toHaveValue("2")
     await page.getByText("Share this list with other hosts").click()
     await page.getByRole("checkbox",{name:/GH001-1-1/}).check()
     await page.getByLabel("Find a verifier").fill("Maya")
@@ -2141,7 +2146,7 @@ test("110-household pilot survives a simulated 72-hour outage and two phones rec
         await expect(page.locator("#queueState")).toHaveText("Nothing queued")
         // Simulate one evicted public asset, then restore it for the offline restart.
         await page.evaluate(async () => {
-          const cache = await caches.open("ceremony-recorder-shell-v56")
+          const cache = await caches.open("ceremony-recorder-shell-v57")
           const file = "/recorder/household-search.js"
           await cache.put("/test-spare", (await cache.match(file))!)
           await cache.delete(file)
@@ -2154,7 +2159,7 @@ test("110-household pilot survives a simulated 72-hour outage and two phones rec
         await expect(check).toContainText("Offline files unconfirmed")
         await expect(check.locator("h3")).toHaveText("Needs attention")
         await page.evaluate(async () => {
-          const cache = await caches.open("ceremony-recorder-shell-v56")
+          const cache = await caches.open("ceremony-recorder-shell-v57")
           await cache.put("/recorder/household-search.js", (await cache.match("/test-spare"))!)
           await cache.delete("/test-spare")
         })

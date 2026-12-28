@@ -712,6 +712,7 @@ function delegationRegister(parent) {
 function priorityRegister(parent) {
   if (!data.families.some(f=>Array.isArray(f.verifier_order))) return
   const form=panel(parent,t("हस्तान्तरणको जिम्मेवारी र प्राथमिकता","Handover responsibility and priority"))
+  form.closest("details").id="handover-plan"
   const start=field(form,t("आयोजक परिवार","Host household"),"select")
   start.add(new Option("—",""))
   const title=f=>f.code+" · "+f.representative
@@ -1122,6 +1123,10 @@ function render() {
   })
   branchRegister(groups.homes)
   const openPlan=data.manage_handover===false ? null : priorityRegister(groups.events)
+  if (openingTarget==="handover-plan" && params.get("community")===data.community) {
+    const host=house(Number(params.get("host")))
+    if(host) openPlan?.(host)
+  }
   if(data.manage_handover!==false) delegationRegister(groups.events)
   if(data.people.some(p=>p.role)) kinRegister(groups.homes)
   renderPeople(finder)

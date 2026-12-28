@@ -130,7 +130,7 @@ export function Assignments({query, path, ceremony, families, received, t}: {
       setBusy(false)
     }
   }
-  return <details className="space-y-3 print:hidden">
+  return <details id="phone-assignments" className="space-y-3 print:hidden">
     <summary className="cursor-pointer py-3 font-semibold">{t("घर बाँडफाँट","Household assignments")}</summary>
     <p>{t("जुनसुकै फोनबाट सिङ्क भएका रसिद।","Synced receipts from any phone.")} {t("तोक्न बाँकी","Unassigned")} · {homes.filter(h=>!byHome[h.id]).length}</p>
     {phones.map(phone => {
