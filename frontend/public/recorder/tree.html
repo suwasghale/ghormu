@@ -100,6 +100,18 @@ details[open]>summary{background:#edf4ef;padding-inline:.6rem;border-radius:.45r
 #overview button:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #aa6019;outline-offset:2px}
 #tree-back{margin-top:.65rem;border:0;background:transparent;color:#195340;text-decoration:underline;padding-inline:0}
 @media(max-width:420px){#overview>.tools button{padding:.5rem .6rem}#tree-nav{margin-inline:-.5rem}}
+#contacts .contact-tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));gap:.4rem;margin:.8rem 0 .4rem}
+#contacts .contact-tabs button{padding:.45rem;font-weight:600}
+#contacts .contact-tabs [aria-pressed=true]{background:#195340;color:white}
+#contacts .filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem;align-items:end}
+#contacts .filters select{padding-inline:.2rem}
+#contacts .list{max-height:18rem;margin-top:.5rem}
+#contacts .list article{margin:0;padding:0;border:0}
+#contacts .list button{width:100%;text-align:left;padding:.7rem;border:0;border-top:1px solid #d6e1da;border-radius:0;overflow-wrap:anywhere;font-weight:600}
+#contacts .list small{display:block;font-weight:400;color:#395848}
+#contacts .list [aria-pressed=true]{background:#edf4ef;box-shadow:inset 4px 0 #195340}
+#contacts .list+div{scroll-margin-top:5rem}
+#contacts button:focus-visible{outline:3px solid #aa6019;outline-offset:-3px}
 </style>
 <script type="module" src="./tree.js"></script>
 </head>

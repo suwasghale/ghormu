@@ -1,5 +1,7 @@
 // Only the encrypted administrator tree holds these private details.
-let selectedHome, activeGroup="all", activeMethod="all", term=""
+let selectedHome, activeGroup="all", activeMethod="all", term="", coverage="all"
+const normalize=value=>String(value??"").toLowerCase().replace(/[०-९]/g,n=>String(n.charCodeAt(0)-2406)).replace(/[\s-]/g,"")
+const emailState=c=>!c?.email?.trim()?"missing":c.channel==="email"?"enabled":"off"
 export function contactRegister(parent,data,ui) {
   if(!data.contacts || !data.families.length) return
   const {add,field,choice,submit,t,when,button,dirty,status,update,discard,waiting}=ui
@@ -15,13 +17,33 @@ export function contactRegister(parent,data,ui) {
   add(box,"summary",t("बसोबास र सूचना सम्पर्क","Residence and notification contacts"))
   add(box,"small",t("सम्पर्क विवरण व्यवस्थापकका लागि मात्र हो। अहिले कुनै सूचना पठाइँदैन।",
     "Private to assigned administrators. Saving preferences does not send a message."))
+  const labels={all,missing:t("इमेल छैन","No email"),off:t("इमेल बन्द","Email off"),enabled:t("इमेल चालु","Email on")}
+  const tabs=add(box,"div","","contact-tabs")
+  const controls=new Map()
+  for(const key of Object.keys(labels)){
+    const tab=add(tabs,"button")
+    tab.type="button"
+    tab.onclick=()=>{coverage=key;draw()}
+    controls.set(key,tab)
+  }
+  add(box,"small",t("सिंक हुन बाँकी परिवर्तन पनि गनिएका छन्।","Counts include edits pending sync."))
   const filters=add(box,"div","","filters")
   const group=choice(filters,t("बसोबास क्षेत्र","Residence group"),{all,...areas,missing},activeGroup)
   const method=choice(filters,t("सूचना माध्यम","Notification method"),{all,...methods,missing,pending:waiting},activeMethod)
   const search=field(box,t("घर, स्थान वा सम्पर्क खोज्नुहोस्","Find household, place or contact"),"search",120,false)
   search.autocomplete="off"
   search.value=term
+  box.insertBefore(search.parentElement,filters)
+  const reset=add(box,"button",t("फिल्टर हटाउनुहोस्","Clear filters"))
+  reset.type="button"
+  reset.onclick=()=>{
+    coverage=group.value=method.value="all"
+    search.value=""
+    draw()
+    search.focus()
+  }
   const count=add(box,"small")
+  count.setAttribute("aria-live","polite")
   const list=add(box,"div","","list")
   const editor=add(box,"div")
   const title=f=>f.code+" · "+f.representative
@@ -30,7 +52,9 @@ export function contactRegister(parent,data,ui) {
     activeGroup=group.value
     activeMethod=method.value
     term=search.value
-    const q=term.trim().toLowerCase().replace(/[०-९]/g,n=>String(n.charCodeAt(0)-2406))
+    const q=normalize(term)
+    const counts={all:0,missing:0,off:0,enabled:0}
+    reset.hidden=!term && coverage==="all" && activeGroup==="all" && activeMethod==="all"
     list.replaceChildren()
     for(const f of data.families){
       const pending=local.get(f.id)
@@ -39,20 +63,31 @@ export function contactRegister(parent,data,ui) {
       if(activeMethod==="pending" ? !pending : activeMethod!=="all" && activeMethod!==(c?.channel??"missing")) continue
       const values=[title(f),f.legacy_code,...(f.aliases??[]),f.clan,f.branch_name,...(f.members??[]),c?.place,
         c?.recipient,c?.phone,c?.email,c?.backup_name,c?.backup_phone,c?.backup_email]
-      if(!values.join(" ").toLowerCase().includes(q)) continue
+      if(q&&!values.some(value=>normalize(value).includes(q))) continue
+      const state=emailState(c)
+      counts.all++
+      counts[state]++
+      if(coverage!=="all" && coverage!==state) continue
       const row=add(list,"article")
       const open=add(row,"button",title(f))
+      open.setAttribute("aria-pressed",String(selectedHome===f.id))
+      add(open,"small",[locationOf(c??{}),c?methods[c.channel]:missing,state==="enabled"?"":labels[state],pending?waiting:""].filter(Boolean).join(" · "))
       open.onclick=()=>openHome(f)
-      add(row,"small",c?[locationOf(c),methods[c.channel],pending?waiting:""].filter(Boolean).join(" · "):missing)
+    }
+    for(const [key,tab] of controls){
+      tab.textContent=labels[key]+" "+counts[key]
+      tab.setAttribute("aria-pressed",String(coverage===key))
     }
     count.textContent=list.childElementCount+" / "+data.families.length+" · "+waiting+" "+local.size
+    if(!list.childElementCount) count.textContent+=" · "+t("परिवार भेटिएन","No matching households")
   }
   function openHome(f){
     if(!ui.canLeave()) return
     box.open=true
     selectedHome=f.id
+    draw()
     show(f)
-    editor.scrollIntoView({block:"nearest"})
+    editor.scrollIntoView({block:"start"})
   }
   function show(f){
     editor.replaceChildren()
@@ -61,6 +96,15 @@ export function contactRegister(parent,data,ui) {
     const c=draft??current??{}
     const conflict=draft && draft.revision!==(current?.revision??0)
     add(editor,"h3",title(f))
+    const back=add(editor,"button",t("सूचीमा फर्कनुहोस्","Back to households"))
+    back.type="button"
+    back.onclick=()=>{
+      if(!ui.canLeave()) return
+      selectedHome=undefined
+      editor.replaceChildren()
+      draw()
+      search.focus()
+    }
     if(draft){
       add(editor,"p",conflict?t("अर्को परिवर्तन भेटियो। पहिले हालको विवरण जाँच्नुहोस्।","Changed elsewhere. Review the server copy before replacing it."):waiting)
       if(conflict && current){
@@ -94,12 +138,24 @@ export function contactRegister(parent,data,ui) {
     const backup=text("backup_name",t("वैकल्पिक व्यक्ति","Alternate recipient"))
     const mail2=text("backup_email",t("वैकल्पिक इमेल","Alternate email"),"email",254)
     const phone2=text("backup_phone",t("वैकल्पिक फोन","Alternate phone"),"tel",32)
+    const alternate=add(form,"details")
+    add(alternate,"summary",t("वैकल्पिक सम्पर्क","Alternate contact"))
+    alternate.append(backup.parentElement,mail2.parentElement,phone2.parentElement)
+    alternate.open=!!(backup.value||mail2.value||phone2.value)
+    alternate.addEventListener("invalid",()=>{alternate.open=true},true)
+    form.insertBefore(area.parentElement,alternate)
+    form.insertBefore(place.parentElement,alternate)
+    const hint=add(form,"small")
+    email.parentElement.after(hint)
     function rules(){
       place.required=area.value==="other"
       email.required=channel.value==="email"
       phone.required=channel.value==="phone"
       recipient.required=email.required||phone.required||!!(email.value||phone.value)
       backup.required=!!(mail2.value||phone2.value)
+      hint.textContent=email.required
+        ? t("निमन्त्रणा मुख्य इमेलमा मात्र जान्छ।","Invitations use the primary email only.")
+        : t("इमेलबाट निमन्त्रणा पाउन सम्पर्क माध्यममा इमेल रोज्नुहोस्।","Choose Email as the preferred method to receive invitations.")
     }
     form.addEventListener("input",rules)
     rules()
