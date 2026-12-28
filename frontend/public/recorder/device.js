@@ -1,3 +1,10 @@
+export const recorderStorage = "ghormu.ceremony-recorder.v1"
+export function bytes(text) { return Uint8Array.from(atob(text), char => char.charCodeAt(0)) }
+export async function readRecorder(envelope, key) {
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes(envelope.iv) }, key, bytes(envelope.data))
+  return JSON.parse(new TextDecoder().decode(plain))
+}
+
 const enc = new TextEncoder()
 export async function derive(pass, saltBytes) {
   const material = await crypto.subtle.importKey("raw", enc.encode(pass), "PBKDF2", false, ["deriveKey"])

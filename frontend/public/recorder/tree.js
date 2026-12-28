@@ -1,4 +1,5 @@
 import { launch } from "./launch.js"
+import { householdProfiles } from "./profiles.js"
 import { verification, nameMatch, householdIndex } from "./verification.js"
 import { onboarding } from "./onboarding.js"
 import { renderDashboard } from "./dashboard.js"
@@ -59,7 +60,7 @@ function panel(parent, title) {
   add(details,"summary",title)
   return add(details,"form")
 }
-let selected, dirty = false
+let selected, openProfile, dirty = false
 const waiting = t("पठाउन बाँकी","Pending sync")
 const invalid = t("नाता र जन्म वर्ष जाँच्नुहोस्। परिवर्तन भए फेरि अद्यावधिक गर्नुहोस्।","Check birth years and relationships. Refresh if another person edited the tree.")
 const house = id => data.families.find(f=>f.id===id)
@@ -951,6 +952,14 @@ function render() {
   }).disabled=!!queuedCount || !!data.queue.length || !!data.pending
   add(overview,"small",t("अन्तिम अद्यावधिक","Last refresh")+" · "+when(data.as_of)+" · "+waiting+" "+(queuedCount+data.queue.length+Number(!!data.pending)))
   const groups=treeSections(overview)
+  openProfile=householdProfiles(groups.homes,data,{
+    t,add,field,when,graph,roles,states,pick,api,identity,householdIndex,
+    contact:f=>openContact?.(f),
+    plan:f=>{
+      if(dirty) return status(t("पहिले फाराम सेभ गर्नुहोस्।","Save the open form first."))
+      openPlan?.(f)
+    }
+  })
   const finder=add(groups.people,"div")
   finder.id="finder"
   groups.people.append(report,actions)
@@ -1145,6 +1154,11 @@ function renderPeople(finder) {
       back.onclick=()=>pick(previous,true)
     }
     showTree(person)
+    if(openProfile && house(person.family)){
+      const view=add(finder,"button",t("घरको विवरण","Household profile")+" · "+house(person.family).code)
+      view.type="button"
+      view.onclick=()=>openProfile(house(person.family))
+    }
     kinship(person)
     household(person)
     if (data.pending) return
@@ -1205,7 +1219,13 @@ async function start() {
   await new Promise(resolve => window.addEventListener("pagehide",resolve,{once:true}))
 }
 
+function closeProfileHistory(){
+  const panel=document.querySelector("#profiles .profile details")
+  if(panel){panel.open=false;panel.querySelector("div")?.remove()}
+}
+window.addEventListener("offline",closeProfileHistory)
 window.addEventListener("online",() => {
+  closeProfileHistory()
   if (data && !document.hidden) {
     if (dirty) status(t("फारम सकेपछि पठाउनुहोस्।","Finish the open form, then sync."))
     else run(sync)

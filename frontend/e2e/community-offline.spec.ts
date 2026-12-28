@@ -5,7 +5,7 @@ import path from "node:path"
 import type { AddressInfo } from "node:net"
 
 function isAsset(url: string) {
-  return /^\/recorder\/(tree\.html|tree\.js|launch\.js|verification\.js|onboarding\.js|dashboard\.js|dashboard\.css|contacts\.js|sagun\.js|attendance\.js|bs-months\.js|welfare\.html|welfare\.js|treasury\.html|treasury\.js|meetings\.html|meetings\.js|issues\.js|issues\.html|family\.html|family\.js|family\.webmanifest|device\.js|index\.html|worker\.js|recorder\.js|household-search\.js|cash\.js|field\.js|rehearsal\.js|readiness\.js|participation\.js|history\.js|annual\.js|exchange\.js|corrections\.js|exports\.js|workbook\.js|manifest\.webmanifest)$/.test(url) ||
+  return /^\/recorder\/(tree\.html|tree\.js|profiles\.js|launch\.js|verification\.js|onboarding\.js|dashboard\.js|dashboard\.css|contacts\.js|sagun\.js|attendance\.js|bs-months\.js|welfare\.html|welfare\.js|treasury\.html|treasury\.js|meetings\.html|meetings\.js|issues\.js|issues\.html|family\.html|family\.js|family\.webmanifest|device\.js|index\.html|worker\.js|recorder\.js|household-search\.js|cash\.js|field\.js|rehearsal\.js|readiness\.js|participation\.js|history\.js|annual\.js|exchange\.js|corrections\.js|exports\.js|workbook\.js|manifest\.webmanifest)$/.test(url) ||
     /^\/icons\/web-app-manifest-(192x192|512x512)\.png$/.test(url)
 }
 
@@ -274,6 +274,15 @@ test("family history survives offline restart and reconciles local entries once"
       contributions: [{ ceremony: 3, family: 1, contributor: "Prior giver", amount: "500.50", items:[{name:"Rice",quantity:"2.500",unit:"kg"}] },
         ...received.map(r => ({ ...r, ceremony: 4 }))],
     })
+    if (url.endsWith("/tree")) return json({
+      owner,community:"ghale",as_of:new Date().toISOString(),changes:[],contribution_events:{"1":[3]},
+      families:[{...families[0],verifier_order:["b"]},families[1]],
+      people:[
+        {id:"a",name:"Maya",family:1,role:"cheli",participation:"independent",parents:[],partners:[],children:["b"]},
+        {id:"b",name:"Sonam",family:2,role:"bhanja",participation:"independent",parents:["a"],partners:[],children:[]},
+      ],
+      contacts:[{family:1,recipient:"Maya",channel:"email",email:"maya@example.org"}],residences:[],
+    })
     if (url.endsWith("/ceremonies")) return json(ceremonies)
     if (url.endsWith("/4/contributions")) {
       if (req.method === "GET") return json(received)
@@ -297,7 +306,38 @@ test("family history survives offline restart and reconciles local entries once"
     await page.getByRole("button", { name: "Download history" }).click()
     await expect(page.locator("#choose")).toBeVisible()
     expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain("Prior giver")
+    const tree=await context.newPage()
+    await tree.setViewportSize({width:320,height:720})
+    await tree.goto(origin+"/recorder/tree.html?community=ghale&lang=en#profiles")
+    await tree.getByLabel("Device passphrase").fill("separate tree password")
+    await tree.getByText("Enable offline tree").click()
+    await expect(tree.getByRole("status")).toHaveText("Up to date.")
+    const profile=tree.locator("#profiles")
+    await profile.getByLabel("Find a household profile").fill("GH-००१")
+    await profile.getByRole("button",{name:/GH001 · Parent/}).click()
+    await expect(profile).toContainText("Children · Sonam")
+    await expect(profile.locator("ol")).toContainText("Sonam")
+    await expect(profile).toContainText("maya@example.org")
+    await profile.getByText("Contributions and assistance").click()
+    await profile.getByText("View financial history").click()
+    await expect(profile).toContainText("NPR 500.50")
+    await expect(profile).toContainText("Rice × 2.5 kg")
+    await expect(profile).toContainText("Reversed")
+    await expect(profile.locator("strong").last()).toHaveText("NPR 0.00")
+    expect(await tree.evaluate(()=>document.body.scrollWidth<=innerWidth)).toBe(true)
     await context.setOffline(true)
+    await expect(profile).not.toContainText("NPR 500.50")
+    await profile.getByText("Contributions and assistance").click()
+    await profile.getByLabel("Recorder passphrase").fill("separate tree password")
+    await profile.getByText("Unlock saved history").click()
+    await expect(profile).toContainText("Check the passphrase")
+    await profile.getByLabel("Recorder passphrase").fill(pass)
+    await profile.getByText("Unlock saved history").click()
+    await expect(profile).toContainText("NPR 500.50")
+    await profile.getByText("Household list").click()
+    await expect(profile).not.toContainText("maya@example.org")
+    await expect(profile).not.toContainText("NPR 500.50")
+    await tree.close()
     await page.reload()
     await page.locator("#pass").fill("wrong password")
     await page.locator("#open").click()
@@ -449,7 +489,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v48")
+      const cache = await caches.open("ceremony-recorder-shell-v49")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")
@@ -1121,6 +1161,13 @@ test("family tree follows generations and syncs an encrypted offline child", asy
     const navigation = page.getByRole("navigation",{name:"Family tree sections"})
     await navigation.getByText("Families").click()
     await expect(page.locator("#tree-homes h2").first()).toBeInViewport()
+    const profiles=page.locator("#profiles")
+    await profiles.locator("summary").click()
+    await profiles.getByRole("button",{name:/GH001-1 · Branch/}).click()
+    await expect(profiles).toContainText("Parents · Maya")
+    await expect(profiles).toContainText("Open ceremony · Visitor")
+    await expect(profiles.getByText("Contributions and assistance")).toHaveCount(0)
+    await profiles.locator(":scope > summary").click()
     await navigation.getByText("People").click()
     await expect(page.locator("#finder")).toBeInViewport()
     await page.getByText("Add a person",{exact:true}).click()
@@ -1988,7 +2035,7 @@ test("110-household pilot survives a simulated 72-hour outage and two phones rec
         await expect(page.locator("#queueState")).toHaveText("Nothing queued")
         // Simulate one evicted public asset, then restore it for the offline restart.
         await page.evaluate(async () => {
-          const cache = await caches.open("ceremony-recorder-shell-v48")
+          const cache = await caches.open("ceremony-recorder-shell-v49")
           const file = "/recorder/household-search.js"
           await cache.put("/test-spare", (await cache.match(file))!)
           await cache.delete(file)
@@ -1997,7 +2044,7 @@ test("110-household pilot survives a simulated 72-hour outage and two phones rec
         await expect(practice).toContainText("Offline files unconfirmed")
         await practice.getByText("Exit practice").click()
         await page.evaluate(async () => {
-          const cache = await caches.open("ceremony-recorder-shell-v48")
+          const cache = await caches.open("ceremony-recorder-shell-v49")
           await cache.put("/recorder/household-search.js", (await cache.match("/test-spare"))!)
           await cache.delete("/test-spare")
         })

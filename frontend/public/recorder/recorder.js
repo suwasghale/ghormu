@@ -5,7 +5,7 @@ import { parseCash, rupees } from "./cash.js"
 import { fieldDesk } from "./field.js"
 import { renderReadiness } from "./readiness.js"
 import { earlierExchanges, referenceLines } from "./exchange.js"
-import { derive, session } from "./device.js"
+import { bytes, derive, readRecorder, recorderStorage as storageKey, session } from "./device.js"
 import { appendItem, readItems, hasOutstanding, needsUpload, renderCorrections, uploadCorrections } from "./corrections.js"
 import { paise, exportLedger, itemText, printRegister, receipt } from "./exports.js"
 import { archive, displayHistory } from "./history.js"
@@ -19,7 +19,6 @@ const { api, identity } = session(t)
 const byId = id => document.getElementById(id)
 const label = (id, ne, en) => { byId(id).textContent = t(ne, en) }
 const status = message => { byId("status").textContent = message }
-const storageKey = "ghormu.ceremony-recorder.v1"
 const enc = new TextEncoder()
 let key, salt, pack, snapshot, busy = false
 const historyMode = params.get("history") === "1"
@@ -78,7 +77,6 @@ function bytesToText(bytes) {
   }
   return btoa(text)
 }
-function bytes(text) { return Uint8Array.from(atob(text), char => char.charCodeAt(0)) }
 async function persist(next) {
   const iv = crypto.getRandomValues(new Uint8Array(12))
   const ciphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, enc.encode(JSON.stringify(next)))
@@ -575,8 +573,7 @@ byId("unlock").onsubmit = event => {
     key = await derive(byId("pass").value, salt)
     if (envelope) {
       try {
-        const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes(envelope.iv) }, key, bytes(envelope.data))
-        const saved = JSON.parse(new TextDecoder().decode(plain))
+        const saved = await readRecorder(envelope,key)
         if ((saved.eventId && params.has("event") && params.get("event") !== saved.eventId) ||
             (params.has("community") && requested !== saved.community)) {
           const target = new URL(location.href)
