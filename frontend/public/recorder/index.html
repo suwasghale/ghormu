@@ -65,6 +65,12 @@ nav a{display:inline-flex;align-items:center}
 .day #desk{padding-top:.25rem;border-top:0}
 .day #eventHead h2{margin:.6rem 0}
 .day #hostLabel{font-size:.92rem}
+#daySummary{border-block:1px solid #bacdc4;margin:.5rem 0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#daySummary summary{font-weight:650;padding:.65rem 0;text-decoration:none;color:#195340}
+#daySummary p{margin:.4rem 0}
+#daySummary button,#daySummary p:has(strong){display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap;width:100%;padding:.5rem 0;background:none;color:#195340;border:none;border-top:1px solid #d1dcd5;border-radius:0;min-height:44px}
+#daySummary button strong{text-decoration:underline}
+#daySummary small{display:block;margin-bottom:.6rem}
 #dayTools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));gap:.45rem;margin:.7rem 0}
 #dayTools button{font-size:.94rem;padding:.5rem .2rem}
 #dayTools #sync{background:#214f3d;color:white}
@@ -156,6 +162,7 @@ nav a{display:inline-flex;align-items:center}
 <details id="assignedHomes" hidden></details>
 <div id="dayControls" hidden>
   <div id="hostLabel"></div>
+  <details id="daySummary" hidden><summary></summary><div></div></details>
   <div id="dayTools">
     <button type="button" id="toEntry"></button>
     <button type="button" id="toReceipts"></button>

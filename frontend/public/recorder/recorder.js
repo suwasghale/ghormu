@@ -2,7 +2,7 @@ import { offlineFilesAvailable, rehearse } from "./rehearsal.js"
 import { householdHint, householdSearch } from "./household-search.js"
 import { display } from "./sagun.js"
 import { commonAmounts, parseCash, rupees } from "./cash.js"
-import { fieldDesk } from "./field.js"
+import { fieldDesk, queueCounts } from "./field.js"
 import { renderReadiness } from "./readiness.js"
 import { earlierExchanges, referenceLines } from "./exchange.js"
 import { bytes, derive, readRecorder, recorderStorage as storageKey, session } from "./device.js"
@@ -74,14 +74,6 @@ checkPanel.ontoggle=checkReadiness
 byId("checkAgain").onclick=checkReadiness
 byId("syncCheck").onclick=()=>run(sync)
 let checkVersion=0
-
-function queueCounts(pack){
-  const rows=[...pack.entries,...(pack.corrections??[])]
-  return {
-    pending:rows.filter(r=>r.state==="pending").length,
-    review:rows.filter(r=>r.state==="review").length,
-  }
-}
 
 async function checkReadiness(){
   const version=++checkVersion

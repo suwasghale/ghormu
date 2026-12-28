@@ -1,5 +1,5 @@
 import { countNotes, notes, rupees } from "./cash.js"
-import { paise, reference, receipt, itemText } from "./exports.js"
+import { paise, reference, receipt, itemText, itemTotals } from "./exports.js"
 import { reconcile } from "./readiness.js"
 
 const areas = ["ghormu", "bramrang", "arukharka", "other", "unknown"]
@@ -28,6 +28,26 @@ export function fieldReport(ceremony, received, entries) {
     recent: local.reverse(), slips: [...received, ...waiting] }
 }
 
+const areaLabels = t => [t("घोर्मु","Ghormu"), t("ब्रमराङ","Bramrang"), t("आरुखर्क","Arukharka"), t("अन्य","Others"), t("ठेगाना खुलेन","Unknown residence")]
+
+export function collectionOverview(report, t) {
+  const labels = areaLabels(t)
+  const groups = areas.flatMap((key, index) => {
+    const group = report.groups.get(key)
+    if (!group) return []
+    const remaining = group.remaining.length
+    return [{key, label: labels[index], remaining, total: group.total}]
+  })
+  return {groups, goods: itemText(itemTotals(report.slips)), remaining: report.missing?.length}
+}
+
+export function syncTime(value, t) {
+  if (!value) return t("पुष्टि भएको छैन", "Not confirmed")
+  return new Date(value).toLocaleString(t("ne-NP","en-GB"), {
+    timeZone:"Asia/Kathmandu", dateStyle:"medium", timeStyle:"short",
+  }) + " NPT"
+}
+
 export function cashDifference(input, expected) {
   const value = digits(input)
   if (!/^\d{1,16}(?:\.\d{1,2})?$/.test(value)) return null
@@ -39,6 +59,45 @@ function money(amount) {
   return "NPR " + (value / 100n) + "." + String(value % 100n).padStart(2, "0")
 }
 
+export function queueCounts(pack){
+  const rows=[...pack.entries,...(pack.corrections??[])]
+  return {
+    pending:rows.filter(r=>r.state==="pending").length,
+    review:rows.filter(r=>r.state==="review").length,
+  }
+}
+
+function daySummary(root, report, pack, t, add) {
+  const day = document.getElementById("daySummary")
+  day.hidden = false
+  const overview = collectionOverview(report, t)
+  const number = new Intl.NumberFormat(t("ne-NP","en-NP"))
+  const total = new Intl.NumberFormat(t("ne-NP","en-NP"), {minimumFractionDigits:2})
+  const {pending: waiting, review} = queueCounts(pack)
+  day.querySelector("summary").textContent = (waiting || review ? t("अस्थायी जम्मा","Provisional") : t("सङ्कलन","Collection")) + " · NPR " +
+    total.format(Number(report.register)/100) + (overview.remaining == null ? "" :
+      " · " + number.format(overview.remaining) + t(" घर बाँकी"," homes left"))
+  const body = day.querySelector("div")
+  body.replaceChildren()
+  add(body,"small",t("पछिल्लो सिङ्क र यस फोनका नयाँ योगदान। विवादित रकम र बाँकी सुधार समावेश छैनन्।",
+    "Last sync plus new entries on this phone. Disputed entries and pending corrections are excluded."))
+  add(body,"p",t("जिन्सी","Goods") + " · " + (overview.goods || t("छैन","None recorded")))
+  if (overview.remaining == null) add(body,"p",t("निमन्त्रणा सूची उपलब्ध छैन।","Invitation list unavailable."))
+  for (const group of overview.groups) {
+    const line = add(body, group.remaining ? "button" : "p", group.label)
+    add(line,"strong",number.format(group.remaining) + " / " + number.format(group.total) + t(" बाँकी"," remaining"))
+    if (group.remaining) line.onclick = () => {
+      const area = root.querySelector("#area-" + group.key)
+      area.parentElement.open = area.open = true
+      area.querySelector("summary").focus()
+      area.scrollIntoView({block:"start"})
+    }
+  }
+  add(body,"p",t("यस फोनमा सिङ्क बाँकी","Pending on this phone") + " · " + number.format(waiting) +
+    " · " + t("जाँच्नुपर्ने","Review") + " " + number.format(review))
+  add(body,"small",t("अन्तिम सिङ्क","Last sync") + " · " + syncTime(pack.device?.synced_at,t))
+}
+
 export function fieldDesk(root, ceremony, pack, t, pick, saveDraft) {
   const opened = new Set(Array.from(root.querySelectorAll("details[open]"), el => el.id))
   const counted = root.querySelector("#counted")?.value ?? ""
@@ -46,7 +105,7 @@ export function fieldDesk(root, ceremony, pack, t, pick, saveDraft) {
   const query = root.querySelector("#lookup")?.value ?? ""
   const working = Object.fromEntries(Array.from(root.querySelectorAll("[data-note]"), el => [el.dataset.note, el.value]))
   root.replaceChildren()
-  if (!ceremony) return
+  if (!ceremony) { document.getElementById("daySummary").hidden = true; return }
   function add(parent, tag, text = "") {
     const el = document.createElement(tag)
     el.textContent = text
@@ -62,9 +121,10 @@ export function fieldDesk(root, ceremony, pack, t, pick, saveDraft) {
   }
   const homes = new Map(pack.families.map(f => [f.id, f]))
   const report = fieldReport(ceremony, pack.received, pack.entries)
+  daySummary(root, report, pack, t, add)
   if (report.missing) {
     const locations = panel("areas", t("बाँकी घर", "Households remaining") + " · " + report.missing.length)
-    const labels = [t("घोर्मु","Ghormu"), t("ब्रमराङ","Bramrang"), t("आरुखर्क","Arukharka"), t("अन्य","Others"), t("ठेगाना खुलेन","Unknown residence")]
+    const labels = areaLabels(t)
     areas.forEach((key, i) => {
       const group = report.groups.get(key)
       if (!group) return

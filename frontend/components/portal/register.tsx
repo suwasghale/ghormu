@@ -9,6 +9,7 @@ import "@/public/recorder/dashboard.css"
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react"
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query"
 import { GiftPreview, reviewHandover } from "./handover"
+import { collectionOverview, fieldReport, syncTime } from "@/public/recorder/field.js"
 import { commonAmounts, rupees } from "@/public/recorder/cash.js"
 import { Settlement, useSettlement } from "./settlement"
 import { Assignments, RecorderList, useRecorders } from "./recorders"
@@ -272,6 +273,59 @@ function CommunityOverview({ base, english, select, accounts }: { base: string; 
   </section>
 }
 
+function CollectionDashboard({ ceremony, families, rows, devices, role, refresh, updated, busy, t }: {
+  ceremony: Ceremony; families: Family[]; rows: Entry[]; devices: ReturnType<typeof useRecorders>
+  role: Role; refresh: () => void; updated: number; busy: boolean; t: Translate
+}) {
+  const report = fieldReport(ceremony, rows, [])
+  const overview = collectionOverview(report, t)
+  const names = new Map(families.map(f => [f.id, f.code + " · " + f.representative]))
+  const phones = devices.data ?? []
+  const open = phones.filter(phone => !phone.finished_at && !phone.released).length
+  const number = new Intl.NumberFormat(t("ne-NP","en-NP"))
+  return <details className="border-y border-current/20 text-sm print:hidden">
+    <summary className="cursor-pointer py-3 font-semibold">
+      {t("समारोहको सङ्कलन","Collection dashboard")}
+      {overview.remaining != null && " · " + number.format(overview.remaining) + t(" घर बाँकी"," homes left")}
+    </summary>
+    <div className="space-y-3 pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <span>{t("सिङ्क भएका रसिद","Synced receipts")} · {syncTime(updated,t)}</span>
+        <button type="button" className="min-h-11 underline" disabled={busy || devices.isFetching} onClick={refresh}>
+          {t("विवरण ताजा गर्नुहोस्","Refresh collection")}
+        </button>
+      </div>
+      <p className="wrap-anywhere">{t("जिन्सी","Goods")} · {overview.goods || t("छैन","None recorded")}</p>
+      {overview.remaining == null && <p>{t("निमन्त्रणा सूची उपलब्ध छैन।","Invitation list unavailable.")}</p>}
+      <div className="divide-y divide-current/15">
+        {overview.groups.map(({key,label,remaining,total}) => {
+          const line = <>{label} · {number.format(remaining)} / {number.format(total)} {t("बाँकी","remaining")}</>
+          return remaining ? <details key={key}>
+            <summary className="cursor-pointer py-3 font-medium">{line}</summary>
+            <div className="max-h-52 overflow-y-auto pl-4 pb-2">
+              {report.groups.get(key).remaining.map((id:number) => <p key={id} className="py-1">{names.get(id) ?? "#"+id}</p>)}
+            </div>
+          </details> : <p key={key} className="py-3">{line}</p>
+        })}
+      </div>
+      {role !== "auditor" && <div className="space-y-1">
+        <strong>{role === "collector" ? t("मेरा फोन","My phones") : t("सङ्कलन टोलीका फोन","Team phones")}</strong>
+        {devices.isError ? <p>{t("फोनको स्थिति उपलब्ध छैन।","Phone status unavailable.")}</p> :
+          devices.isPending ? <p>{t("जाँच हुँदैछ","Checking phones…")}</p> : !phones.length ?
+          <p>{t("फोन दर्ता भएको छैन।","No registered phones.")}</p> : <>
+            <p>{t("दर्ता जारी","Still open")} · {number.format(open)} / {number.format(phones.length)}</p>
+            {phones.map(phone => <div key={phone.id} className="border-l-2 border-current/25 pl-3 wrap-anywhere">
+              #{phone.id} · {phone.label} · {phone.released ? t("हटाइएको","Released") :
+                phone.finished_at ? t("समाप्त","Finished") : t("खुला","Open")}
+              <p>{t("अन्तिम सिङ्क","Last sync")} · {syncTime(phone.synced_at,t)}</p>
+            </div>)}
+            <p>{t("सिङ्क हुन बाँकी विवरण सम्बन्धित फोनमा मात्र देखिन्छ।","Check each phone for entries still waiting to sync.")}</p>
+          </>}
+      </div>}
+    </div>
+  </details>
+}
+
 function Ledger({ role, ceremony, events, families, t }: { role: Role; ceremony: Ceremony; events: string; families: Family[]; t: Translate }) {
   const finance = role === "owner" || role === "treasurer"
   const canRecord = finance || role === "collector"
@@ -284,12 +338,16 @@ function Ledger({ role, ceremony, events, families, t }: { role: Role; ceremony:
   const [editing, setEditing] = useState<Entry | null>(null)
   const report = useRef<HTMLDivElement>(null)
   const cache = useQueryClient()
-  const { data: rows, isError, isFetching } = useRows<Entry>(base + "/contributions")
+  const { data: rows, isError, isFetching, dataUpdatedAt } = useRows<Entry>(base + "/contributions")
   const pending = useSyncExternalStore(watchRecorder, pendingRegister, () => null) === base + "/contributions"
   useEffect(() => {
     if (report.current && rows && !isError) renderReadiness(report.current, ceremony, families, rows, t)
   }, [ceremony, families, rows, t, isError])
   if (!rows || isError) return <LoadState failed={isError} t={t} />
+  const refresh = () => void cache.invalidateQueries({
+    predicate: q => [events, base + "/devices", base + "/cash-counts", base + "/contributions",
+      events.replace(/ceremonies$/, "families")].includes(String(q.queryKey[0])),
+  })
   const group = events.split("/")[1]
   const collected = rows.reduce((sum, row) => sum + paise(row.amount), BigInt(0))
   const total = Number(collected) / 100
@@ -320,6 +378,8 @@ function Ledger({ role, ceremony, events, families, t }: { role: Role; ceremony:
       <div><span>{t("सिङ्क भएको नगद","Synced cash")}</span><strong>{currency.format(total)}</strong></div>
       {!!invited?.length && <progress value={count} max={invited.length} aria-label={t("सहभागिता","Participation")} />}
     </div>
+    {stage === "receipts" && ceremony.gift_cost === null && <CollectionDashboard ceremony={ceremony} families={families}
+      rows={rows} devices={devices} role={role} refresh={refresh} updated={dataUpdatedAt} busy={isFetching} t={t} />}
     {pending && <p className="font-semibold print:hidden">{t("यो फोनमा सिङ्क बाँकी छ।","This phone has unsynced changes.")}</p>}
     <div className="portal-switch print:hidden" role="group" aria-label={t("समारोहका चरण","Ceremony steps")}>
       {role==="owner" && <button type="button" aria-pressed={stage==="notice"} onClick={()=>setStage("notice")}>{t("सगुन र इमेल","Sagun & email")}</button>}
@@ -403,7 +463,7 @@ function Ledger({ role, ceremony, events, families, t }: { role: Role; ceremony:
         {ceremony.requires_verifier && <p>{t("हस्तान्तरण प्रमाणित गर्न योग्य", "Eligible handover verifiers")} · {ceremony.verifiers?.length ?? 0}</p>}
       </>}
       <button id="refresh-ledger" type="button" className="min-h-11 underline" disabled={isFetching}
-        onClick={() => void cache.invalidateQueries({ predicate: q => [events, base + "/devices", base + "/cash-counts", base + "/contributions", events.replace(/ceremonies$/, "families")].includes(String(q.queryKey[0])) })}>
+        onClick={refresh}>
         {t("हिसाब ताजा गर्नुहोस्", "Refresh reconciliation")}
       </button>
     </div>

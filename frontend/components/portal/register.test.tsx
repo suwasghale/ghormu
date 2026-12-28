@@ -35,9 +35,18 @@ it("compares only earlier exchanges between the selected household and host with
       ],
     },
   }
-  vi.spyOn(apiClient, "get").mockImplementation(async path => structuredClone(path.endsWith("/devices") ? [] : sources[path]))
+  vi.spyOn(apiClient, "get").mockImplementation(async path => structuredClone(path.endsWith("/devices") ? [{id:7,label:"North",synced_at:null,finished_at:null},{id:8,label:"South",synced_at:"2026-12-10T10:00:00Z",finished_at:"2026-12-10T10:03:00Z"}] : sources[path]))
   try {
     render(<Portal english />)
+    const summary = await screen.findByText(/Collection dashboard/)
+    expect(summary).toHaveTextContent("2 homes left")
+    fireEvent.click(summary)
+    const dashboard = within(summary.parentElement!)
+    expect(await dashboard.findByText(/Still open/)).toHaveTextContent("1 / 2")
+    expect(dashboard.getByText(/Last sync · Not confirmed/)).toBeVisible()
+    expect(dashboard.getByText(/Last sync · .*15:45 NPT/)).toBeVisible()
+    fireEvent.click(dashboard.getByText(/Ghormu · 1 \/ 1 remaining/))
+    expect(dashboard.getByText("GH02 · House 2")).toBeVisible()
     fireEvent.click(await screen.findByText("Add contribution online"))
     fireEvent.change(screen.getByLabelText("Find contributing household"), { target: { value: "GH04" } })
     expect(screen.getByText("Already recorded. Check the receipt.")).toBeVisible()

@@ -506,7 +506,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v54")
+      const cache = await caches.open("ceremony-recorder-shell-v55")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")
@@ -2126,7 +2126,7 @@ test("110-household pilot survives a simulated 72-hour outage and two phones rec
         await expect(page.locator("#queueState")).toHaveText("Nothing queued")
         // Simulate one evicted public asset, then restore it for the offline restart.
         await page.evaluate(async () => {
-          const cache = await caches.open("ceremony-recorder-shell-v54")
+          const cache = await caches.open("ceremony-recorder-shell-v55")
           const file = "/recorder/household-search.js"
           await cache.put("/test-spare", (await cache.match(file))!)
           await cache.delete(file)
@@ -2139,7 +2139,7 @@ test("110-household pilot survives a simulated 72-hour outage and two phones rec
         await expect(check).toContainText("Offline files unconfirmed")
         await expect(check.locator("h3")).toHaveText("Needs attention")
         await page.evaluate(async () => {
-          const cache = await caches.open("ceremony-recorder-shell-v54")
+          const cache = await caches.open("ceremony-recorder-shell-v55")
           await cache.put("/recorder/household-search.js", (await cache.match("/test-spare"))!)
           await cache.delete("/test-spare")
         })
@@ -2231,6 +2231,14 @@ test("110-household pilot survives a simulated 72-hour outage and two phones rec
       await expect(page.locator("#entries li")).toHaveCount(2)
       await expect(page.locator("#queueState")).toContainText(i?"२ सिङ्क बाँकी":"2 pending")
       await expect(page.locator("#areas > summary")).toContainText("107")
+      if (!i) {
+        const day = page.locator("#daySummary")
+        await expect(day.locator("summary")).toContainText("Provisional · NPR 200.50 · 107 homes left")
+        await day.locator("summary").click()
+        await expect(day).toContainText("Pending on this phone · 2")
+        await day.getByRole("button",{name:/Ghormu/}).click()
+        await expect(page.locator("#area-ghormu button").first()).toBeVisible()
+      }
       expect(await page.evaluate(()=>document.body.scrollWidth<=innerWidth)).toBe(true)
       return page
     }))
