@@ -52,7 +52,7 @@ for (const collector of [true,false]) test(collector ? "collector keeps offline 
     }
     if (url === "/api/proxy/auth/me") return json({ data: { id: owner } })
     if (url.endsWith("/families")) return json([1, 2].map(id => ({ id, code: "GH00" + id, members: id===1 ? ["Spouse"] : [], representative: "Family " + id })))
-    if (url === eventPath) return json([{ id: 1, collection_only: collector, readiness: { expected: [1, 2], areas: {1:"ghormu",2:"bramrang"}, invitations: { sent: 2 }, present: 1, absent: 0, attending: 1, requests: 0 }, date: "2026-12-04", recipient: "Host", gift_cost: null }])
+    if (url === eventPath) return json([{ id: 1, collection_only: collector, readiness: { expected: [1, 2], areas: {1:"ghormu",2:"bramrang"}, search_names:{1:["Dawa","Lhapen"],2:["Dawa","Dor"]}, invitations: { sent: 2 }, present: 1, absent: 0, attending: 1, requests: 0 }, date: "2026-12-04", recipient: "Host", gift_cost: null }])
     if (url.endsWith("/corrections")) {
       corrected.push(url)
       const chunks = []
@@ -108,6 +108,10 @@ for (const collector of [true,false]) test(collector ? "collector keeps offline 
     }
     if (collector) {
       await page.setViewportSize({width:375,height:740})
+      await page.locator("#familySearch").fill("Dawa Bramrang")
+      await expect(page.locator("#suggestions button")).toHaveCount(1)
+      await expect(page.locator("#suggestions button")).toContainText("GH002")
+      await page.locator("#familySearch").clear()
       await page.locator("#areas > summary").click()
       await page.locator("#area-ghormu summary").click()
       await page.locator("#area-ghormu button").click()
@@ -502,7 +506,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v52")
+      const cache = await caches.open("ceremony-recorder-shell-v53")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")
@@ -1371,6 +1375,7 @@ test("private contacts queue multiple households and preserve a conflicting serv
     await box.getByLabel("Village or town").fill("Example town")
     await box.getByLabel("Preferred method").selectOption("email")
     await box.getByLabel("Primary recipient").fill("Child")
+    await box.getByLabel("Names for collectors").fill("Maya, Dawa")
     await box.getByLabel("Primary email").fill("private@example.org")
     await box.getByText("Clear filters").click()
     await expect(box.getByLabel("Primary email")).toHaveValue("private@example.org")
@@ -2121,7 +2126,7 @@ test("110-household pilot survives a simulated 72-hour outage and two phones rec
         await expect(page.locator("#queueState")).toHaveText("Nothing queued")
         // Simulate one evicted public asset, then restore it for the offline restart.
         await page.evaluate(async () => {
-          const cache = await caches.open("ceremony-recorder-shell-v52")
+          const cache = await caches.open("ceremony-recorder-shell-v53")
           const file = "/recorder/household-search.js"
           await cache.put("/test-spare", (await cache.match(file))!)
           await cache.delete(file)
@@ -2134,7 +2139,7 @@ test("110-household pilot survives a simulated 72-hour outage and two phones rec
         await expect(check).toContainText("Offline files unconfirmed")
         await expect(check.locator("h3")).toHaveText("Needs attention")
         await page.evaluate(async () => {
-          const cache = await caches.open("ceremony-recorder-shell-v52")
+          const cache = await caches.open("ceremony-recorder-shell-v53")
           await cache.put("/recorder/household-search.js", (await cache.match("/test-spare"))!)
           await cache.delete("/test-spare")
         })

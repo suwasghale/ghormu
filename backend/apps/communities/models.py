@@ -684,6 +684,7 @@ class VerificationGrant(models.Model):
 
 
 class HouseholdContact(models.Model):
+    collection_names = models.CharField(max_length=240, blank=True)
     family = models.OneToOneField(
         Family, on_delete=models.PROTECT, related_name="notification_contact"
     )

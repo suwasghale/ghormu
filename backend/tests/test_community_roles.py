@@ -186,6 +186,7 @@ def test_readiness_uses_official_roster_without_host_or_other_ceremonies(
             family=family,
             residence="other",
             place="Private village",
+            collection_names="Maya,Dawa" if family == giver else "Host secret",
             phone="1234567890",
             channel="manual",
             notice_language="ne",
@@ -213,6 +214,7 @@ def test_readiness_uses_official_roster_without_host_or_other_ceremonies(
     assert events[event.pk] == {
         "expected": [giver.pk],
         "areas": {str(giver.pk): "other"},
+        "search_names": {str(giver.pk): ["Maya", "Dawa"]},
         "invitations": {"done": 1},
         "attending": 1,
         "present": 1,

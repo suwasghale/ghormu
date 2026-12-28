@@ -16,7 +16,7 @@ it("switches BS years on Baisakh 1 while keeping the AD year selectable", () => 
 
 it("compares only earlier exchanges between the selected household and host without setting a price", async () => {
   const base = "communities/ghale"
-  const current = { id: 3, host: 1, date: "2026-09-02", kind: "marriage", recipient: "New", gift_cost: null }
+  const current = { id: 3, host: 1, date: "2026-09-02", kind: "marriage", recipient: "New", readiness:{invitations:{sent:2},areas:{2:"ghormu"},search_names:{2:["Maya"]},requests:0,expected:[2,3]}, gift_cost: null }
   const sources: Record<string, unknown> = {
     communities: [{ slug: "ghale", name: "Ghale" }],
     [base + "/accounts"]: { accounts: [], requests: [] },
@@ -38,6 +38,8 @@ it("compares only earlier exchanges between the selected household and host with
   try {
     render(<Portal english />)
     fireEvent.click(await screen.findByText("Add contribution online"))
+    fireEvent.change(screen.getByLabelText("Find contributing household"), { target: { value: "Maya Ghormu" } })
+    expect(within(screen.getByLabelText("Contributing family")).queryByText(/House 3/)).toBeNull()
     fireEvent.change(await screen.findByLabelText("Contributing family"), { target: { value: "2" } })
     expect(await screen.findByText(/Last received/)).toHaveTextContent("100.50")
     expect(screen.getByText(/Last given/)).toHaveTextContent("Rice × 2 kg")

@@ -5736,6 +5736,12 @@ components:
     CeremonyReadiness:
       type: object
       properties:
+        search_names:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
         expected:
           type: array
           items:
@@ -11614,6 +11620,9 @@ components:
           $ref: '#/components/schemas/ChannelEnum'
         notice_language:
           $ref: '#/components/schemas/NoticeLanguageEnum'
+        collection_names:
+          type: string
+          maxLength: 240
       required:
       - backup_email
       - backup_name
@@ -11677,6 +11686,9 @@ components:
           allOf:
           - $ref: '#/components/schemas/NoticeLanguageEnum'
           readOnly: true
+        collection_names:
+          type: string
+          readOnly: true
         updated_at:
           type: string
           format: date-time
@@ -11686,6 +11698,7 @@ components:
       - backup_name
       - backup_phone
       - channel
+      - collection_names
       - email
       - family
       - notice_language

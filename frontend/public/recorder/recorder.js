@@ -1,5 +1,5 @@
 import { offlineFilesAvailable, rehearse } from "./rehearsal.js"
-import { householdSearch } from "./household-search.js"
+import { householdHint, householdSearch } from "./household-search.js"
 import { display } from "./sagun.js"
 import { parseCash, rupees } from "./cash.js"
 import { fieldDesk } from "./field.js"
@@ -43,7 +43,7 @@ label("language", "English", "नेपाली")
 label("phoneLabel", "फोनको नाम (ऐच्छिक)", "Phone label (optional)")
 label("finish", "सिङ्क गरी दर्ता सक्नुहोस्", "Sync and finish recording")
 label("passLabel", "यस फोनको दर्ता खोल्ने पासफ्रेज", "Device register passphrase")
-label("familySearchLabel", "सदस्य, शाखा वा कोड खोज्नुहोस्", "Search by member, branch or code")
+label("familySearchLabel", "सदस्य, क्षेत्र, शाखा वा कोड खोज्नुहोस्", "Search by member, area, branch or code")
 label("familyLabel", "योगदान दिने परिवार", "Contributing family")
 label("nameLabel", "रकम वा जिन्सी बुझाउने व्यक्ति", "Person handing over the money")
 label("amountLabel", "प्राप्त रकम (रु.)", "Amount received (NPR)")
@@ -441,8 +441,8 @@ function render() {
       aside.append(p)
     }
   }
-  const lookup = householdSearch(available)
-  const recorded = householdSearch(pack.families.filter(home => used.has(home.id)))
+  const lookup = householdSearch(available,ceremony?.readiness)
+  const recorded = householdSearch(pack.families.filter(home => used.has(home.id)),ceremony?.readiness)
   const suggestions = byId("suggestions")
   const hasDraft = () => !!(byId("name").value || byId("amount").value || byId("goods").children.length)
   let chosen = select.value
@@ -499,7 +499,7 @@ function render() {
     const retained = available.find(f => String(f.id) === chosen)
     const keep = retained && hasDraft()
     select.replaceChildren(new Option(t("घर छान्नुहोस्","Choose a household"), ""))
-    const label = f => f.code + " · " + f.representative
+    const label = f => [f.code,f.representative,householdHint(f,ceremony?.readiness,search.value,t)].filter(Boolean).join(" · ")
     if (chosen && !retained && hasDraft()) select.options[0].text = t("पहिलेको रसिद जाँच्नुहोस्","Check existing receipt")
     if (keep && !matches.includes(retained)) select.add(new Option(label(retained), chosen))
     for (const home of matches) select.add(new Option(label(home), String(home.id)))
@@ -517,7 +517,7 @@ function render() {
       for (const home of matches.slice(0,4)) {
         const button = document.createElement("button")
         button.type = "button"
-        button.textContent = [label(home),home.branch_name].filter(Boolean).join(" · ")
+        button.textContent = label(home)
         button.onclick = () => choose(home.id)
         suggestions.append(button)
       }

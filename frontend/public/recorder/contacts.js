@@ -15,8 +15,8 @@ export function contactRegister(parent,data,ui) {
   box.id="contacts"
   box.open=Boolean(selectedHome || local.size || location.hash==="#contacts")
   add(box,"summary",t("बसोबास र सूचना सम्पर्क","Residence and notification contacts"))
-  add(box,"small",t("सम्पर्क विवरण व्यवस्थापकका लागि मात्र हो। अहिले कुनै सूचना पठाइँदैन।",
-    "Private to assigned administrators. Saving preferences does not send a message."))
+  add(box,"small",t("फोन र इमेल तोकिएका प्रशासकले मात्र देख्छन्। सेभ गर्दा सन्देश जाँदैन।",
+    "Only assigned administrators see phone numbers and emails. Saving preferences sends no message."))
   const labels={all,missing:t("इमेल छैन","No email"),off:t("इमेल बन्द","Email off"),enabled:t("इमेल चालु","Email on")}
   const tabs=add(box,"div","","contact-tabs")
   const controls=new Map()
@@ -62,7 +62,7 @@ export function contactRegister(parent,data,ui) {
       if(activeGroup!=="all" && activeGroup!==(c?.residence??"missing")) continue
       if(activeMethod==="pending" ? !pending : activeMethod!=="all" && activeMethod!==(c?.channel??"missing")) continue
       const values=[title(f),f.legacy_code,...(f.aliases??[]),f.clan,f.branch_name,...(f.members??[]),c?.place,
-        c?.recipient,c?.phone,c?.email,c?.backup_name,c?.backup_phone,c?.backup_email]
+        c?.collection_names,c?.recipient,c?.phone,c?.email,c?.backup_name,c?.backup_phone,c?.backup_email]
       if(q&&!values.some(value=>normalize(value).includes(q))) continue
       const state=emailState(c)
       counts.all++
@@ -108,7 +108,7 @@ export function contactRegister(parent,data,ui) {
     if(draft){
       add(editor,"p",conflict?t("अर्को परिवर्तन भेटियो। पहिले हालको विवरण जाँच्नुहोस्।","Changed elsewhere. Review the server copy before replacing it."):waiting)
       if(conflict && current){
-        add(editor,"p",[locationOf(current),methods[current.channel],current.notice_language,current.recipient,
+        add(editor,"p",[locationOf(current),methods[current.channel],current.notice_language,current.collection_names,current.recipient,
           current.email,current.phone,current.backup_name,current.backup_email,current.backup_phone].filter(Boolean).join(" · "))
       }
       button(editor,t("स्थानीय सम्पर्क परिवर्तन हटाउनुहोस्","Discard local contact edit"),async()=>{
@@ -145,6 +145,10 @@ export function contactRegister(parent,data,ui) {
     alternate.addEventListener("invalid",()=>{alternate.open=true},true)
     form.insertBefore(area.parentElement,alternate)
     form.insertBefore(place.parentElement,alternate)
+    const shared=text("collection_names",t("सङ्कलकलाई देखाउने नाम","Names for collectors"),"text",240)
+    shared.placeholder=t("जस्तै माया, दावा","Maya, Dawa")
+    add(form,"small",t("अनुमति भएका नाम मात्र अल्पविरामले छुट्याउनुहोस्। निमन्त्रित घरका यी नाम सङ्कलकको फोनमा सुरक्षित हुन्छन्।","Optional. Separate approved names with commas. These names are shared with collectors for ceremonies inviting this household and saved on their phones."))
+    shared.oninput=()=>shared.setCustomValidity("")
     const hint=add(form,"small")
     email.parentElement.after(hint)
     function rules(){
@@ -161,6 +165,10 @@ export function contactRegister(parent,data,ui) {
     rules()
     submit(form,t("सम्पर्क सुरक्षित गर्नुहोस्","Save contact"),async()=>{
       const values=Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.value.trim()]))
+      if(/[^\p{L}\p{M} ,.'’-]/u.test(values.collection_names)){
+        shared.setCustomValidity(t("फोन वा इमेल नराख्नुहोस्।","Use names only. Leave out phones and emails."))
+        return shared.reportValidity()
+      }
       if([values.phone,values.backup_phone].some(v=>v&&!/^\+?[0-9]{7,15}$/.test(v.replace(/[ ().-]/g,""))))
         return status(t("फोन नम्बर जाँच्नुहोस्।","Check the phone number (7–15 digits)."))
       if(values.backup_name&&!values.backup_email&&!values.backup_phone)

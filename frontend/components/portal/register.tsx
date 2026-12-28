@@ -2,7 +2,7 @@
 
 import { ArrowLeft, ArrowRight, BookOpen, CalendarDays, ChartNoAxesColumn, ChevronRight, CircleUserRound, ContactRound, HeartHandshake, Landmark, ListChecks, Network, Search, Settings2, UsersRound, type LucideIcon } from "lucide-react"
 import "./portal.css"
-import { householdSearch } from "@/public/recorder/household-search.js"
+import { householdHint, householdSearch } from "@/public/recorder/household-search.js"
 import { renderReadiness } from "@/public/recorder/readiness.js"
 import { renderDashboard } from "@/public/recorder/dashboard.js"
 import "@/public/recorder/dashboard.css"
@@ -26,7 +26,7 @@ type Community = { role?: Role; slug: string; name: string; nepali_name: string;
 type Family = { id: number; code: string; representative: string; members?: string[]; legacy_code?: string; aliases?: string[]; clan?: string; branch_name?: string }
 
 type Ceremony = { id: number; kind: string; recipient: string; date: string; host: number; gift_cost: string | null
-  readiness?: { requests: number; expected: number[] | null } | null
+  readiness?: { requests: number; areas?: Record<string,string>; search_names?: Record<string,string[]>; expected: number[] | null } | null
   day?: string; acknowledged_at?: string | null; received_by_name?: string
   requires_verifier?: boolean; verifier_label?: string
   verifiers?: { id: number; priority: number; name: string; code: string; grant?: string; principal?: string }[]
@@ -105,17 +105,30 @@ function FamilyField({ families, name, label, optional, onSelect }: { families: 
   </select></label>
 }
 
-function GivingHousehold({ families, ceremony, group, t }: { families: Family[]; ceremony: Ceremony; group: string; t: Translate }) {
+function GivingHousehold({ families, ceremony, group, finance, t }: { finance: boolean; families: Family[]; ceremony: Ceremony; group: string; t: Translate }) {
   const [selected, select] = useState(0)
-  const family = families.find(f => f.id === selected)
+  const [query, setQuery] = useState("")
+  const matches: Family[] = householdSearch(families, ceremony.readiness)(query)
+  const family = matches.find(f => f.id === selected)
   const path = "communities/" + group + "/history"
   const history = useQuery({
-    queryKey: [path], enabled: !!family, retry: false,
+    queryKey: [path], enabled: finance && !!family, retry: false,
     queryFn: () => apiClient.get<{ ceremonies: Ceremony[]; contributions: (Entry & { ceremony: number })[] }>(path, { cache: "no-store" }),
   })
   return <>
-    <FamilyField families={families} name="family" label={t("योगदान दिने परिवार", "Contributing family")} onSelect={select} />
-    {family && <aside className="border-l-2 pl-3 text-sm" aria-live="polite">
+    <label>{t("योगदान दिने परिवार खोज्नुहोस्","Find contributing household")}
+      <input className={input} type="search" value={query} placeholder={t("नाम, क्षेत्र, शाखा वा कोड","Name, area, branch or code")}
+        onChange={e => { setQuery(e.target.value); select(0) }} />
+    </label>
+    <label>{t("योगदान दिने परिवार","Contributing family")}
+      <select name="family" className={input} required value={family?.id ?? ""} onChange={e => select(Number(e.target.value))}>
+        <option value="">{matches.length ? t("परिवार छान्नुहोस्","Choose a household") : t("परिवार भेटिएन","No matching household")}</option>
+        {matches.map(f => <option key={f.id} value={f.id}>
+          {[f.code, f.representative, householdHint(f, ceremony.readiness, query, t)].filter(Boolean).join(" · ")}
+        </option>)}
+      </select>
+    </label>
+    {finance && family && <aside className="border-l-2 pl-3 text-sm" aria-live="polite">
       <strong>{family.representative} · {t("आयोजकसँगको अघिल्लो लेनदेन","Previous exchanges with host")}</strong>
       {history.data ? referenceLines(t, kindNames(t), earlierExchanges(history.data.ceremonies, history.data.contributions,
         selected, ceremony.host, ceremony.date)).map(line => <p key={line}>{line}</p>) :
@@ -260,9 +273,9 @@ function Ledger({ role, ceremony, events, families, t }: { role: Role; ceremony:
   const count = invited?.filter(id=>recorded.has(id)).length ?? rows.length
   const homeById = new Map(families.map(home=>[home.id,home]))
   const visible = new Set(householdSearch(rows.map(row=>({
-    ...homeById.get(row.family), family:row.family,
+    ...homeById.get(row.family), id:row.family, family:row.family,
     members:[row.contributor,...(homeById.get(row.family)?.members ?? [])],
-  })))(filter).map((home:{family:number})=>home.family))
+  })), ceremony.readiness)(filter).map((home:{family:number})=>home.family))
   return <section id="event-ledger" className="portal-ledger">
     <h3 className="hidden print:block">{ceremony.recipient} · {kindNames(t)[ceremony.kind]} · {ceremony.day ?? ceremony.date} · {families.find(f => f.id === ceremony.host)?.code}</h3>
     <div className="portal-totals print:hidden">
@@ -280,8 +293,7 @@ function Ledger({ role, ceremony, events, families, t }: { role: Role; ceremony:
     {stage==="notice" && role==="owner" && <CeremonyNotice base={"communities/"+group} id={ceremony.id} t={t} next={()=>setStage("receipts")}/>}
     <div className={stage==="receipts" ? "space-y-4" : "hidden print:block"}>
     {canRecord && ceremony.gift_cost === null && remaining.length > 0 && <details className="portal-add print:hidden"><summary>{t("अनलाइन सहयोग थप्नुहोस्","Add contribution online")}</summary><WriteForm path={base + "/contributions"} title={t("योगदान दर्ता गर्नुहोस्", "Record contribution")} t={t}>
-      {finance ? <GivingHousehold families={remaining} ceremony={ceremony} group={group} t={t} /> :
-        <FamilyField families={remaining} name="family" label={t("योगदान दिने परिवार", "Contributing family")} />}
+      <GivingHousehold finance={finance} families={remaining} ceremony={ceremony} group={group} t={t} />
       <Field label={t("योगदान बुझाउने व्यक्ति", "Contributor name")} name="contributor" />
       <label>{t("नगद (रु.)", "Cash received (NPR)")}<input className={input} type="number" name="amount" min="0" max="9999999999.99" step="0.01" placeholder="0.00" /></label>
       <ItemFields t={t} />

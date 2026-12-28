@@ -159,7 +159,11 @@ class CeremonySerializer(serializers.ModelSerializer):
             or view.role == "secretary"
         ):
             return None
-        return readiness_by_event(view.community, view.assigned_event)
+        return readiness_by_event(
+            view.community,
+            view.assigned_event,
+            include_search=view.role in ("owner", "treasurer", "collector"),
+        )
 
     @extend_schema_field(CeremonyReadiness(allow_null=True))
     def get_readiness(self, obj):

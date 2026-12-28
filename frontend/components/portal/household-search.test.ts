@@ -16,3 +16,16 @@ it("ranks exact household names and codes first and keeps namesakes separate", (
   expect(find("dor")).toEqual([homes[2]])
   expect(find("")).toEqual(homes)
 })
+
+it("narrows shared names by branch, area or code within the current roster", () => {
+  const homes = [{id:1,code:"GH-01"},{id:2,code:"GH-02"}]
+  const find = householdSearch(homes, {
+    areas:{1:"arukharka",2:"ghormu"},
+    search_names:{1:["Maya","Dawa","Lhapen"],2:["Dawa","Dor"]},
+  })
+  expect(find("Dawa")).toEqual(homes)
+  expect(find("Dawa Lhapen")).toEqual([homes[0]])
+  expect(find("Dawa GH-०२")).toEqual([homes[1]])
+  expect(find("Maya Ghormu")).toEqual([])
+  expect(householdSearch(homes)("Maya")).toEqual([])
+})

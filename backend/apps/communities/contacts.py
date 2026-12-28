@@ -1,4 +1,5 @@
 import re
+import unicodedata
 
 from django.db import transaction
 from django.shortcuts import get_object_or_404
@@ -22,6 +23,7 @@ DETAILS = (
     "backup_phone",
     "channel",
     "notice_language",
+    "collection_names",
 )
 
 
@@ -49,7 +51,20 @@ class ContactForm(serializers.ModelSerializer):
         model = HouseholdContact
         fields = ("owner", "family", "revision", "submission_id", *DETAILS)
         # A complete replacement. An explicit blank clears a saved value.
-        extra_kwargs = {key: {"required": True} for key in DETAILS}
+        extra_kwargs = {key: {"required": key != "collection_names"} for key in DETAILS}
+
+    def validate_collection_names(self, value):
+        names = list(dict.fromkeys(n.strip() for n in value.split(",") if n.strip()))
+        if any(
+            not any(ch.isalpha() for ch in name)
+            or any(
+                unicodedata.category(ch)[0] not in "LM" and ch not in " .'’-"
+                for ch in name
+            )
+            for name in names
+        ):
+            raise ValidationError("Enter names only, separated by commas.")
+        return ",".join(names)
 
     def validate(self, attrs):
         if attrs["residence"] == "other" and not attrs["place"]:
@@ -89,6 +104,8 @@ class ContactUpdate(AssignedCommunityMixin, generics.GenericAPIView):
             raise PermissionDenied()
         family = get_object_or_404(Family, community=community, pk=data["family"])
         current = HouseholdContact.objects.filter(family=family).first()
+        # Older offline edits predate the optional collector-facing names.
+        data.setdefault("collection_names", current.collection_names if current else "")
         token = data["submission_id"]
         if current and current.submission_id == token:
             if (

@@ -112,3 +112,14 @@ def test_validation_and_access(register, api_client, other_user):
     api_client.force_authenticate(other_user)
     assert send().status_code == 404
     assert api_client.get(base + "tree/").status_code == 404
+
+
+def test_collector_names_are_explicit_and_preserved_by_older_clients(register):
+    _, send = register
+    for bad in ("9812345678", "name@example.org"):
+        assert send(collection_names=bad).status_code == 400
+    assert send(collection_names="माया, Dawa").json()["collection_names"] == "माया,Dawa"
+    legacy = send(revision=1, submission_id=str(uuid4()))
+    assert legacy.json()["collection_names"] == "माया,Dawa"
+    cleared = send(revision=2, submission_id=str(uuid4()), collection_names="")
+    assert cleared.json()["collection_names"] == ""
