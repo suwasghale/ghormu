@@ -576,6 +576,12 @@ Use **Compare two households** to check any two codes or select **Compare with**
 
 When assigning a new permanent code, check the names shown before confirming. The server rechecks exact representative names within the branch during sync. If another phone registered a namesake, review the refreshed record and discard the pending request. Submit a new registration only if these are separate households. The spreadsheet importer retains its stricter exact-match checks. Register confirmed namesakes individually.
 
+### Bilingual names
+
+Apply community migration `0031_bilingual_names` and reopen the recorder online before offline use. Enter a representative or family member in either script. For example, `Suwas Ghale` suggests `सुवास घले`. Check the second field before saving, especially for local names with several possible spellings. Suggestions run on the device. Spreadsheet imports also allow edits during review.
+
+Both spellings belong to one record. Search by either spelling or the household code. For an existing linked representative, edit the person in the family tree to confirm or correct the second spelling. Older single-script records are left intact. Refresh each phone after changes.
+
 ### Ceremony pilot
 
 Start with the [Ghale release checklist](docs/GHALE-RELEASE.md) for deployment, household registration and pilot approval. Use the [Nepali and English ceremony field guide](docs/CEREMONY-PILOT.md) for phone setup, offline collection, duplicate review, handover and recovery. It also includes commands for repeating the fictional 110-household rehearsal.

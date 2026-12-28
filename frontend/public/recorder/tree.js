@@ -1,3 +1,4 @@
+import { bothNames, pairedInput } from "./names.js"
 import { launch } from "./launch.js"
 import { relationshipExplorer } from "./relationships.js"
 import { householdProfiles } from "./profiles.js"
@@ -72,7 +73,7 @@ const invalid = t("नाता र जन्म वर्ष जाँच्न
 const house = id => data.families.find(f=>f.id===id)
 const everyone = () => [...data.people,...data.queue]
 const info = p => [house(p.family)?.code,p.birth_year,p.revision===0 ? waiting : ""].filter(Boolean).join(" · ")
-const label = p => p.name + (p.deceased_on ? t(" (दिवंगत)", " (deceased)") : "")+" · "+info(p)
+const label = p => bothNames(p.name,p.alternate_name) + (p.deceased_on ? t(" (दिवंगत)", " (deceased)") : "")+" · "+info(p)
 const compactCode = value => value.toLowerCase().replace(/[०-९]/g,n=>String(n.charCodeAt(0)-2406)).replace(/[\s–—-]/g,"")
 const matches = (p,q) => {
   const f=house(p.family)
@@ -188,7 +189,7 @@ async function sync() {
       if (error.status!==400) throw error
       if(data.pending.registration && !data.pending.request.family){
         const req=data.pending.request
-        const matches=data.families.filter(f=>f.ancestry===req.ancestry && nameMatch(f.representative,req.representative))
+        const matches=data.families.filter(f=>f.ancestry===req.ancestry && [f.representative,f.alternate_name].some(n=>nameMatch(n,req.representative)||nameMatch(n,req.alternate_name)))
         if(matches.length) return status(t("दर्ता रोकियो। यी घर जाँचेर बाँकी अनुरोध हटाउनुहोस् र फेरि प्रयास गर्नुहोस्।","Registration paused. Review these households, discard the pending request and retry if distinct.")+" "+matches.map(f=>f.code).join(", "))
       }
       return status(t("परिवर्तन लागू भएन। हालको विवरण जाँचेर स्थानीय अनुरोध हटाई फेरि प्रयास गर्नुहोस्।",
@@ -214,9 +215,9 @@ async function sync() {
       const results=el("guided-results")
       if(results) results.open=true
       if(batch.length>1) return status(t("दर्ता भएका घर","Registered households")+" · "+batch.length)
-      const receipt=add(box,"p",t("दर्ता भयो","Registered")+" · "+home.code+" · "+home.representative)
+      const receipt=add(box,"p",t("दर्ता भयो","Registered")+" · "+home.code+" · "+bothNames(home.representative,home.alternate_name))
       box.querySelector("summary").after(receipt)
-      return status(home.code+" · "+home.representative)
+      return status(home.code+" · "+bothNames(home.representative,home.alternate_name))
     }
   }
   if(batch && !data.pending && el("onboarding")){
@@ -225,7 +226,7 @@ async function sync() {
     add(receipt,"summary",t("दर्ता भएका घर","Registered households")+" · "+batch.length)
     for(const row of batch){
       const home=data.families.find(f=>f.registration_id===row.registration_id)
-      if(home) add(receipt,"p",[row.ref,home.code,home.representative].join(" · "))
+      if(home) add(receipt,"p",[row.ref,home.code,bothNames(home.representative,home.alternate_name)].join(" · "))
     }
     el("onboarding").querySelector(":scope > summary").after(receipt)
     el("onboarding").open=true
@@ -277,7 +278,7 @@ function band(title,rows) {
   add(wrap,"h3",title)
   const list=add(wrap,"div","","people")
   for (const p of rows) {
-    const node=add(list,"button",p.name)
+    const node=add(list,"button",bothNames(p.name,p.alternate_name))
     node.type="button"
     node.onclick=()=>pick(p)
     add(node,"small",info(p))
@@ -293,7 +294,7 @@ function showTree(person) {
   const focus=add(add(el("report"),"div","","band"),"div","","focus")
   focus.id="focus"
   focus.tabIndex=-1
-  add(focus,"h2",current.name)
+  add(focus,"h2",bothNames(current.name,current.alternate_name))
   add(focus,"small",info(current))
   const peers=new Set()
   for (const id of current.parents) for (const child of nodes.get(id)?.children ?? []) {
@@ -336,9 +337,11 @@ function editor(person) {
   form.oninput=()=>{dirty=true}
   const name=field(form,t("पूरा नाम","Full name"),"text",120)
   name.value=person?.name ?? ""
+  const alternate=field(form,t("अर्को लिपिमा नाम (जाँचेर सच्याउनुहोस्)","Other spelling (English or नेपाली) · check and edit"),"text",120,false)
+  pairedInput(name,alternate,person?.alternate_name)
   const family=field(form,t("घर","Household"),"select")
   family.add(new Option(t("घर छान्नुहोस्","Choose a household"),""))
-  for(const f of data.families) family.add(new Option(f.code+" · "+f.representative,f.id))
+  for(const f of data.families) family.add(new Option(f.code+" · "+bothNames(f.representative,f.alternate_name),f.id))
   if (person) {
     family.value=String(person.family)
     family.disabled=!!person.deceased_on || !!person.continued_role || house(person.family)?.representative_person===person.id || (!!person.role && person.role!=="unset")
@@ -349,7 +352,7 @@ function editor(person) {
   year.value=person?.birth_year ?? ""
   const suggestions=add(form,"small")
   suggestions.setAttribute("aria-live","polite")
-  const similar=()=>everyone().filter(p=>p.id!==person?.id && nameMatch(p.name,name.value))
+  const similar=()=>everyone().filter(p=>p.id!==person?.id && [p.name,p.alternate_name].some(n=>nameMatch(n,name.value)||nameMatch(n,alternate.value)))
   name.oninput=()=>{
     const found=similar()
     suggestions.textContent=found.length?t("मिल्दो नाम जाँच्नुहोस्","Check similar names")+" · "+found.slice(0,6).map(label).join(", "):""
@@ -358,7 +361,7 @@ function editor(person) {
   const partners=relatives(form,"partners",person)
   const id=person?.id ?? crypto.randomUUID()
   submit(form,person ? t("परिवर्तन बचत गर्नुहोस्","Save changes") : t("व्यक्ति दर्ता गर्नुहोस्","Save person"),async ()=>{
-    const row={id,name:name.value.trim(),family:Number(family.value),birth_year:year.value ? Number(year.value) : null,
+    const row={id,name:name.value.trim(),alternate_name:alternate.value.trim(),family:Number(family.value),birth_year:year.value ? Number(year.value) : null,
       parents:parents(),partners:partners(),revision:person?.revision ?? 0}
     const map=graph()
     if (!row.name || row.parents.some(pk=>row.partners.includes(pk) ||
@@ -515,7 +518,7 @@ function household(person) {
   const f=house(person.family)
   if (!f || !data.changes) return
   const area=add(el("actions"),"section")
-  add(area,"h3",f.code+" · "+f.representative)
+  add(area,"h3",f.code+" · "+bothNames(f.representative,f.alternate_name))
   if (f.parent) add(area,"p",t("मूल घर","Parent household")+" · "+house(f.parent)?.code)
   const branches=data.families.filter(h=>h.parent===f.id)
   if (branches.length) add(area,"p",t("छुट्टिएका घर","Branches")+" · "+branches.map(h=>h.code).join(", "))
@@ -618,7 +621,7 @@ function household(person) {
     const ids=selectedIds()
     const names=members.filter(p=>ids.includes(p.id)).map(p=>p.name)
     if(date.value()>today) return status(t("भविष्यको मिति नमिल्ने।","Choose today or an earlier date."))
-    const summary=mode.selectedOptions[0].text+" · "+display(date.value())+"\n"+f.code+" · "+f.representative+" → "+head.selectedOptions[0].text+
+    const summary=mode.selectedOptions[0].text+" · "+display(date.value())+"\n"+f.code+" · "+bothNames(f.representative,f.alternate_name)+" → "+head.selectedOptions[0].text+
       (mode.value==="succession"?"\n"+note.textContent:"")+
       (ids.length?"\n"+(activate.checked ? states.independent : states.review):"")+
       (transfer.checked?"\n"+transferRow.textContent+"\n":"")+
@@ -721,7 +724,7 @@ function priorityRegister(parent) {
   form.closest("details").id="handover-plan"
   const start=field(form,t("आयोजक परिवार","Host household"),"select")
   start.add(new Option("—",""))
-  const title=f=>f.code+" · "+f.representative
+  const title=f=>f.code+" · "+bothNames(f.representative,f.alternate_name)
   for(const f of data.families) start.add(new Option(title(f),f.id))
   const body=add(form,"div")
   const people=new Map(data.people.map(p=>[p.id,p]))
@@ -826,7 +829,7 @@ function branchRegister(parent) {
     const section=add(box,"details")
     add(section,"summary",branchLabel(b)+" ("+homes.length+")")
     for(const f of homes) {
-      add(section,"p",f.code+" · "+f.representative)
+      add(section,"p",f.code+" · "+bothNames(f.representative,f.alternate_name))
       add(section,"small",[f.legacy_code,...(f.aliases??[]),...f.members].filter(Boolean).join(" · "))
     }
   }
@@ -852,32 +855,37 @@ function branchRegister(parent) {
   for(const b of data.branches) group.add(new Option(branchLabel(b),b.id))
   const home=field(form,t("घर छान्नुहोस्","Choose household"),"select")
   home.add(new Option("—",""))
-  for(const f of data.families.filter(f=>!f.ancestry)) home.add(new Option(f.code+" · "+f.representative,f.id))
+  for(const f of data.families.filter(f=>!f.ancestry)) home.add(new Option(f.code+" · "+bothNames(f.representative,f.alternate_name),f.id))
   home.add(new Option(t("नयाँ घर","New household"),"new"))
   const rep=field(form,t("प्रतिनिधिको नाम","Representative name"),"text",120)
+  const alternate=field(form,t("अर्को लिपिमा नाम (जाँचेर सच्याउनुहोस्)","Other spelling (English or नेपाली) · check and edit"),"text",120,false)
+  pairedInput(rep,alternate)
+  alternate.disabled=alternate.parentElement.hidden=true
   rep.disabled=rep.parentElement.hidden=true
   const warning=add(form,"p")
   warning.setAttribute("aria-live","polite")
   function checkName(){
-    const matches=home.value==="new"?data.families.filter(f=>[f.representative,...(f.members??[])].some(n=>nameMatch(n,rep.value))):[]
-    warning.textContent=matches.length?t("पहिले यी घर जाँच्नुहोस्","Check existing households before registering")+" · "+matches.map(f=>f.code+" · "+f.representative).join(", "):""
+    const matches=home.value==="new"?data.families.filter(f=>[f.representative,f.alternate_name,...(f.members??[])].some(n=>nameMatch(n,rep.value)||nameMatch(n,alternate.value))):[]
+    warning.textContent=matches.length?t("पहिले यी घर जाँच्नुहोस्","Check existing households before registering")+" · "+matches.map(f=>f.code+" · "+bothNames(f.representative,f.alternate_name)).join(", "):""
   }
-  home.onchange=()=>{rep.disabled=rep.parentElement.hidden=home.value!=="new";checkName()}
+  home.onchange=()=>{alternate.disabled=alternate.parentElement.hidden=rep.disabled=rep.parentElement.hidden=home.value!=="new";checkName()}
+  alternate.oninput=checkName
   rep.oninput=checkName
   add(form,"small",t("एउटै घरमा बस्ने सदस्यलाई एउटै कोड दिनुहोस्। सिङ्क भएपछि नम्बर पक्का हुन्छ।","Use one code for everyone contributing together. The server assigns the number at sync."))
   submit(form,t("कोड पुष्टि गर्नुहोस्","Confirm registration"),async()=>{
     const f=house(Number(home.value))
     const representative=f?.representative ?? rep.value.trim()
+    const alternate_name=f?.alternate_name ?? alternate.value.trim()
     if(!representative) return status(invalid)
     checkName()
-    const summary=(warning.textContent?warning.textContent+"\n":"")+group.selectedOptions[0].text+" · "+(f?.code ?? "")+" · "+representative
+    const summary=(warning.textContent?warning.textContent+"\n":"")+group.selectedOptions[0].text+" · "+(f?.code ?? "")+" · "+bothNames(representative,alternate_name)
     if(!confirm(summary+"\n"+t("स्थायी शाखा पुष्टि गर्ने?","Confirm this permanent branch assignment?"))) return status("")
-    const request={owner:data.owner,submission_id:crypto.randomUUID(),family:f?.id??null,representative,
+    const request={owner:data.owner,submission_id:crypto.randomUUID(),family:f?.id??null,representative,alternate_name,
       revision:f?.revision??0,ancestry:Number(group.value)}
     if(!f){
       const normalized=name=>name.normalize("NFC").trim().replace(/\s+/g," ").toLowerCase()
       request.reviewed_namesakes=data.families.filter(h=>h.ancestry===request.ancestry &&
-        normalized(h.representative)===normalized(representative)).map(h=>h.id)
+        [h.representative,h.alternate_name].some(n=>n && [normalized(representative),normalized(alternate_name)].includes(normalized(n)))).map(h=>h.id)
     }
     await save({...data,pending:{registration:true,request,summary}})
     render()

@@ -48,6 +48,7 @@ class PersonRecord(serializers.ModelSerializer):
             "id",
             "family",
             "name",
+            "alternate_name",
             "birth_year",
             "role",
             "lineage_parent",
@@ -158,6 +159,9 @@ class PersonChange(serializers.Serializer):
     owner = serializers.UUIDField()
     id = serializers.UUIDField()
     family = serializers.IntegerField(min_value=1)
+    alternate_name = serializers.CharField(
+        max_length=120, required=False, allow_blank=True
+    )
     name = serializers.CharField(max_length=120)
     birth_year = serializers.IntegerField(allow_null=True, min_value=1)
     revision = serializers.IntegerField(min_value=0)
@@ -307,6 +311,10 @@ class FamilyTree(AssignedCommunityMixin, generics.GenericAPIView):
         if not (parents | partners) <= people.keys():
             raise ValidationError("Unknown relative.")
         person = people.get(pk)
+        alternate = data.get(
+            "alternate_name",
+            person.alternate_name if person and person.name == data["name"] else "",
+        )
         previous = set()
         if person:
             if person.lineage_parent_id and person.lineage_parent_id not in parents:
@@ -323,6 +331,7 @@ class FamilyTree(AssignedCommunityMixin, generics.GenericAPIView):
             previous = {p.pk for p in person.partners.all()}
             if (
                 person.family_id == family.pk
+                and person.alternate_name == alternate
                 and person.name == data["name"]
                 and person.birth_year == data["birth_year"]
                 and {p.pk for p in person.parents.all()} == parents
@@ -336,16 +345,20 @@ class FamilyTree(AssignedCommunityMixin, generics.GenericAPIView):
                     raise ValidationError(
                         "Appoint a new representative before moving this person."
                     )
-                if person.name != data["name"]:
+                if person.name != data["name"] or person.alternate_name != alternate:
+                    family.alternate_name = alternate
                     family.representative = data["name"]
                     family.revision += 1
-                    family.save(update_fields=["representative", "revision"])
+                    family.save(
+                        update_fields=["representative", "alternate_name", "revision"]
+                    )
             person.revision += 1
         else:
             if data["revision"] != 0 or FamilyPerson.objects.filter(pk=pk).exists():
                 raise ValidationError("Unknown person.")
             person = FamilyPerson(pk=pk)
         check_lineage(people, pk, parents, partners, data["birth_year"])
+        person.alternate_name = alternate
         person.name = data["name"]
         person.family = family
         person.birth_year = data["birth_year"]
@@ -572,6 +585,7 @@ class HouseholdChanges(AssignedCommunityMixin, generics.GenericAPIView):
                             else {"code": next_branch_code(family)}
                         ),
                         representative=people[branch_head].name,
+                        alternate_name=people[branch_head].alternate_name,
                         representative_person=people[branch_head],
                     )
             except IntegrityError as exc:
@@ -598,10 +612,16 @@ class HouseholdChanges(AssignedCommunityMixin, generics.GenericAPIView):
                 )
 
         family.representative_person = people[head]
+        family.alternate_name = people[head].alternate_name
         family.representative = people[head].name
         family.revision += 1
         family.save(
-            update_fields=["representative_person", "representative", "revision"]
+            update_fields=[
+                "representative_person",
+                "representative",
+                "alternate_name",
+                "revision",
+            ]
         )
         event = HouseholdChange.objects.create(
             effective_on=effective,

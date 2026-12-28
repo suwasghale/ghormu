@@ -1,3 +1,4 @@
+import { bothNames } from "./names.js"
 import { offlineFilesAvailable, rehearse, splitRoster } from "./rehearsal.js"
 import { householdHint, householdSearch } from "./household-search.js"
 import { display } from "./sagun.js"
@@ -517,7 +518,7 @@ function render() {
     for (const home of remaining) {
       const button = document.createElement("button")
       button.type = "button"
-      button.textContent = home.code + " · " + home.representative
+      button.textContent = home.code + " · " + bothNames(home.representative,home.alternate_name)
       button.onclick = () => choose(home.id)
       panel.append(button)
     }
@@ -528,7 +529,7 @@ function render() {
     const retained = available.find(f => String(f.id) === chosen)
     const keep = retained && hasDraft()
     select.replaceChildren(new Option(t("घर छान्नुहोस्","Choose a household"), ""))
-    const label = f => [f.code,f.representative,householdHint(f,ceremony?.readiness,search.value,t)].filter(Boolean).join(" · ")
+    const label = f => [f.code,bothNames(f.representative,f.alternate_name),householdHint(f,ceremony?.readiness,search.value,t)].filter(Boolean).join(" · ")
     if (chosen && !retained && hasDraft()) select.options[0].text = t("पहिलेको रसिद जाँच्नुहोस्","Check existing receipt")
     if (keep && !matches.includes(retained)) select.add(new Option(label(retained), chosen))
     for (const home of matches) select.add(new Option(label(home), String(home.id)))

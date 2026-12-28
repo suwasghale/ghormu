@@ -1,3 +1,4 @@
+import { suggestName } from "./names.js"
 import { display } from "./sagun.js"
 import { activeRoles } from "./launch.js"
 
@@ -23,13 +24,13 @@ export function nameMatch(left,right){
 
 export function householdIndex(data){
   const people=new Map(data.people.map(p=>[p.id,p]))
-  const homes=new Map(data.families.map(f=>[f.id,[f.code,f.legacy_code,...(f.aliases??[]),f.representative,f.branch_name,f.clan]]))
+  const homes=new Map(data.families.map(f=>[f.id,[f.code,f.legacy_code,...(f.aliases??[]),f.representative,f.alternate_name||suggestName(f.representative),f.branch_name,f.clan]]))
   for(const p of people.values()){
     const words=homes.get(p.family)
     if(!words) continue
-    words.push(p.name)
+    words.push(p.name,p.alternate_name||suggestName(p.name))
     for(const id of [...(p.parents||[]),...(p.partners||[]),p.lineage_parent]){
-      if(id) words.push(people.get(id)?.name)
+      if(id) words.push(people.get(id)?.name,people.get(id)?.alternate_name)
     }
   }
   for(const change of data.changes??[]) homes.get(change.family)?.push(change.previous)

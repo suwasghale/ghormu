@@ -6821,6 +6821,9 @@ components:
         representative:
           type: string
           maxLength: 120
+        alternate_name:
+          type: string
+          maxLength: 120
         parent:
           type: integer
           nullable: true
@@ -6865,6 +6868,9 @@ components:
         representative:
           type: string
           minLength: 1
+          maxLength: 120
+        alternate_name:
+          type: string
           maxLength: 120
         parent:
           type: integer
@@ -11056,6 +11062,9 @@ components:
         family:
           type: integer
           minimum: 1
+        alternate_name:
+          type: string
+          maxLength: 120
         name:
           type: string
           minLength: 1
@@ -11169,6 +11178,9 @@ components:
         family:
           type: integer
         name:
+          type: string
+          maxLength: 120
+        alternate_name:
           type: string
           maxLength: 120
         birth_year:
@@ -11325,6 +11337,9 @@ components:
         branch:
           type: integer
           minimum: 1
+        alternate_name:
+          type: string
+          maxLength: 120
         representative:
           type: string
           minLength: 1
@@ -12488,6 +12503,9 @@ components:
         representative:
           type: string
           maxLength: 120
+        alternate_name:
+          type: string
+          maxLength: 120
         parent:
           type: integer
           nullable: true
@@ -12615,6 +12633,9 @@ components:
           type: integer
           minimum: 1
           nullable: true
+        alternate_name:
+          type: string
+          maxLength: 120
         representative:
           type: string
           minLength: 1

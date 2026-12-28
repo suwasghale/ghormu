@@ -1,3 +1,4 @@
+import { bothNames, pairedInput, suggestName } from "./names.js"
 import { nameMatch } from "./verification.js"
 
 const header="ref,branch,representative,role,parent,married,separated,area,place"
@@ -5,7 +6,7 @@ const parentRoles=new Map([
   ["bhanja",["cheli"]],["bhanji",["cheli"]],
   ["son",["bhanja","bhanji"]],["daughter",["bhanja","bhanji"]]
 ])
-const normalize=name=>name.trim().replace(/\s+/g," ").toLowerCase()
+const normalize=name=>name.normalize("NFC").trim().replace(/\s+/g," ").toLowerCase()
 
 // A spreadsheet row may contain quoted commas and doubled quotes, never embedded newlines.
 function fields(line,separator) {
@@ -55,6 +56,8 @@ export function reviewSheet(text,data,t) {
     if(!["ghormu","bramrang","arukharka","other"].includes(area)||place.length>100||(area==="other"&&!place))
       fail(t("क्षेत्र र ठाउँ जाँच्नुहोस्।","Check area and place. Other requires a place."))
     const row={ref,branch,representative,role,parent,married:married==="yes",separated:separated==="yes",area,place}
+    const alternate=suggestName(representative)
+    if(alternate) row.alternate_name=alternate
     refs.set(ref,row)
     rows.push({row,fail})
   }
@@ -100,7 +103,7 @@ function guidedHousehold(data,{homes,t,add,field,choice,run,branchLabel,roles,di
       "Review priority for each host. Share a list only if the same people are responsible."))
     for(const f of recent){
       const item=add(results,"article")
-      add(item,"strong",f.code+" · "+f.representative)
+      add(item,"strong",f.code+" · "+bothNames(f.representative,f.alternate_name))
       const tools=add(item,"div","","tools")
       if(data.manage_handover!==false && Array.isArray(f.verifier_order))
         action(tools,f.verifier_order.length?t("प्राथमिकता हेर्नुहोस्","Review priority"):t("जिम्मेवारी तोक्नुहोस्","Set handover priority"),()=>openPlan(f))
@@ -119,6 +122,8 @@ function guidedHousehold(data,{homes,t,add,field,choice,run,branchLabel,roles,di
   const [home,relations,review]=steps
   add(home,"p",t("सँगै योगदान गर्ने परिवारको एउटै कोड हुन्छ। पहिले नै दर्ता भएका व्यक्तिका लागि नयाँ घर नथप्नुहोस्।","Use one code for everyone contributing together. For someone already registered, use the existing household record."))
   const name=field(home,t("प्रतिनिधिको नाम","Household representative"),"text",120)
+  const alternate=field(home,t("अर्को लिपिमा नाम (जाँचेर सच्याउनुहोस्)","Other spelling (English or नेपाली) · check and edit"),"text",120,false)
+  const resetName=pairedInput(name,alternate)
   const branch=field(home,t("वंश शाखा","Family branch"),"select")
   for(const b of data.branches) branch.add(new Option(branchLabel(b),b.id))
   branch.add(new Option("—",""),0)
@@ -130,19 +135,22 @@ function guidedHousehold(data,{homes,t,add,field,choice,run,branchLabel,roles,di
   warning.setAttribute("aria-live","polite")
   function similar(group,value,exclude){
     const matches=data.families.filter(f=>(!f.ancestry||f.ancestry===group?.id) &&
-      [f.representative,...(f.members??[])].some(n=>nameMatch(n,value)))
+      [f.representative,f.alternate_name,...(f.members??[])].some(n=>nameMatch(n,value)))
     for(const draft of drafts){
-      if(draft!==exclude && draft.branch===group?.number && nameMatch(draft.representative,value))
-        matches.push({code:t("नयाँ","New"),representative:draft.representative})
+      if(draft!==exclude && draft.branch===group?.number && [draft.representative,draft.alternate_name].some(n=>nameMatch(n,value)))
+        matches.push({...draft,code:t("नयाँ","New")})
     }
     return matches
   }
   function duplicates(){
-    const matches=similar(data.branches.find(b=>b.id===Number(branch.value)),name.value,drafts[editing])
+    const group=data.branches.find(b=>b.id===Number(branch.value))
+    const spellings=[name.value,alternate.value].filter(n=>n.trim()).map(normalize)
+    const matches=[...new Set(spellings.flatMap(n=>similar(group,n,drafts[editing])))]
     warning.textContent=matches.length?t("मिल्दो नाम जाँच्नुहोस्","Check similar names")+" · "+matches.map(f=>f.code+" "+f.representative).join(", "):""
-    name.setCustomValidity(!name.value.trim() || matches.some(f=>normalize(f.representative)===normalize(name.value))
+    name.setCustomValidity(!name.value.trim() || matches.some(f=>[f.representative,f.alternate_name].some(n=>n && spellings.includes(normalize(n))))
       ? t("नाम र पुरानो दर्ता जाँच्नुहोस्।","Check the name and existing register."):"")
   }
+  alternate.oninput=duplicates
   name.oninput=duplicates
   branch.onchange=duplicates
   const parent=field(relations,t("दर्ता भएको आमा वा बुबा","Registered parent"),"select")
@@ -197,6 +205,7 @@ function guidedHousehold(data,{homes,t,add,field,choice,run,branchLabel,roles,di
   function start(draft,linked){
     editing=draft?drafts.indexOf(draft):-1
     name.value=draft?.representative??""
+    resetName(draft?.alternate_name)
     role.value=draft?.role??(linked?.role==="main"?"cheli":"")
     const number=draft?.branch??linked?.branch
     if(number) branch.value=String(data.branches.find(b=>b.number===number).id)
@@ -232,7 +241,7 @@ function guidedHousehold(data,{homes,t,add,field,choice,run,branchLabel,roles,di
       const group=data.branches.find(b=>b.number===draft.branch)
       const registered=data.people.find(p=>p.id===draft.existing_parent)
       const ancestor=registered ? [registered.name,data.families.find(f=>f.id===registered.family)?.code].join(" · ") : byRef.get(draft.parent)
-      add(item,"strong",[draft.representative,roles[draft.role],ancestor && "← "+ancestor].filter(Boolean).join(" · "))
+      add(item,"strong",[bothNames(draft.representative,draft.alternate_name),roles[draft.role],ancestor && "← "+ancestor].filter(Boolean).join(" · "))
       add(item,"p",[branchLabel(group),Array.from(area.options).find(o=>o.value===draft.area).text,draft.place].filter(Boolean).join(" · "))
       add(item,"p",[draft.married?t("विवाहित","Married"):t("अविवाहित","Unmarried"),
         draft.separated?t("अलग घर","Separate residence"):t("अलग घर छैन","Not living separately")].join(" · "))
@@ -283,7 +292,7 @@ function guidedHousehold(data,{homes,t,add,field,choice,run,branchLabel,roles,di
     } else if(step===1){
       const group=data.branches.find(b=>b.id===Number(branch.value))
       const row={ref:drafts[editing]?.ref??"new_"+(++serial),branch:group.number,
-        representative:name.value.trim(),role:role.value,parent:"",married:married.checked,
+        representative:name.value.trim(),alternate_name:alternate.value.trim(),role:role.value,parent:"",married:married.checked,
         separated:separate.checked,area:area.value,place:place.value.trim()}
       if(parentRoles.has(row.role)){
         if(drafts.some(d=>d.ref===parent.value)) row.parent=parent.value
@@ -293,7 +302,7 @@ function guidedHousehold(data,{homes,t,add,field,choice,run,branchLabel,roles,di
       else drafts[editing]=row
       show(2)
     } else {
-      const summary=drafts.map(row=>row.representative+" · "+roles[row.role]).join(" / ")
+      const summary=drafts.map(row=>bothNames(row.representative,row.alternate_name)+" · "+roles[row.role]).join(" / ")
       if(!confirm(summary+"\n"+t("स्थायी घर कोड बनाउने?","Create permanent household codes?"))) return
       run(()=>saveBatch({batch:true,guided:true,summary,request:{owner:data.owner,
         rows:drafts.map(row=>({...row,registration_id:crypto.randomUUID()}))}}))
@@ -360,7 +369,12 @@ export function onboarding(root,data,ui){
       ]
       if(similar.length) add(result,"p",t("मिल्दो नाम जाँच्नुहोस्","Check similar names")+" · "+row.ref+" · "+row.representative+" ↔ "+similar.join(", "))
     }
-    for(const r of rows) add(result,"p",[r.ref,r.representative,branchLabel(data.branches.find(b=>b.number===r.branch)),roles[r.role],r.parent&&"← "+names.get(r.parent),r.area,r.place].filter(Boolean).join(" · "))
+    for(const r of rows) {
+      add(result,"p",[r.ref,r.representative,branchLabel(data.branches.find(b=>b.number===r.branch)),roles[r.role],r.parent&&"← "+names.get(r.parent),r.area,r.place].filter(Boolean).join(" · "))
+      const spelling=field(result,r.ref+" · "+t("अर्को लिपिमा नाम","Other spelling"),"text",120,false)
+      spelling.value=r.alternate_name??""
+      spelling.oninput=()=>{r.alternate_name=spelling.value.trim()}
+    }
     button(result,t("घर दर्ता गर्नुहोस्","Confirm import"),async()=>{
       const summary=t("नयाँ घर","New households")+" · "+rows.length
       if(!confirm(summary+"\n"+t("सिङ्क भएपछि स्थायी कोड बन्छ। जारी राख्ने?","Sync will create permanent household codes. Continue?"))) return

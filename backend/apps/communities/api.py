@@ -53,9 +53,16 @@ class AssignedCommunities(generics.ListAPIView):
 
 class FamilySerializer(serializers.ModelSerializer):
     aliases = serializers.ListField(child=serializers.CharField(), read_only=True)
-    members = serializers.SlugRelatedField(
-        source="people", many=True, read_only=True, slug_field="name"
-    )
+    members = serializers.SerializerMethodField()
+
+    def get_members(self, obj) -> list[str]:
+        return [
+            name
+            for p in obj.people.all()
+            for name in (p.name, p.alternate_name)
+            if name
+        ]
+
     branch_name = serializers.CharField(
         source="ancestry.name", read_only=True, default=""
     )
@@ -67,6 +74,7 @@ class FamilySerializer(serializers.ModelSerializer):
             "id",
             "code",
             "representative",
+            "alternate_name",
             "parent",
             "legacy_code",
             "aliases",
@@ -368,6 +376,8 @@ class CommunityRegister(AssignedCommunityMixin, generics.ListCreateAPIView):
 class RosterFamily(serializers.ModelSerializer):
     def to_representation(self, instance):
         result = super().to_representation(instance)
+        if instance.alternate_name:
+            result["alternate_name"] = instance.alternate_name
         if instance.aliases:
             result["aliases"] = instance.aliases
         return result
@@ -398,7 +408,9 @@ class Families(CommunityRegister):
     def get_queryset(self):
         families = Family.objects.filter(community=self.community)
         if self.get_serializer_class() is RosterFamily:
-            return families.only("id", "code", "representative", "aliases")
+            return families.only(
+                "id", "code", "representative", "aliases", "alternate_name"
+            )
         return families.select_related("ancestry").prefetch_related("people")
 
     def perform_create(self, serializer):

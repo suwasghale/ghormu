@@ -1,9 +1,10 @@
+import { bothNames } from "./names.js"
 import { bytes, derive, readRecorder, recorderStorage } from "./device.js"
 import { archive } from "./history.js"
 import { itemText, paise } from "./exports.js"
 import { display } from "./sagun.js"
 
-const title=f=>f.code+" · "+f.representative
+const title=f=>f.code+" · "+bothNames(f.representative,f.alternate_name)
 const normalize=value=>value.normalize("NFC").toLowerCase().replace(/[०-९]/g,d=>String(d.charCodeAt(0)-2406)).replace(/[\s-]/g,"")
 
 // Never put register data, keys or passwords in the tree snapshot.
@@ -138,7 +139,7 @@ export function householdProfiles(root,data,ui){
     if(!members.length) add(profile,"p",t("सदस्य दर्ता छैन।","No member profiles recorded."))
     for(const p of members){
       const card=add(profile,"article")
-      add(card,"button",p.name).onclick=()=>pick(p)
+      add(card,"button",bothNames(p.name,p.alternate_name)).onclick=()=>pick(p)
       add(card,"p",[roles[p.role],states[p.participation],p.deceased_on?t("दिवंगत","Deceased"):"",p.revision===0?t("सिंक हुन बाँकी","Pending sync"):""].filter(Boolean).join(" · "))
       for(const [label,ids] of [[t("आमाबुबा","Parents"),p.parents],[t("जीवनसाथी","Partners"),p.partners],[t("सन्तान","Children"),p.children]]){
         const names=[...ids].map(person).filter(Boolean)

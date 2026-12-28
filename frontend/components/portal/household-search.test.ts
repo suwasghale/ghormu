@@ -1,5 +1,21 @@
 import { expect, it } from "vitest"
 import { householdSearch } from "@/public/recorder/household-search.js"
+import { bothNames, suggestName } from "@/public/recorder/names.js"
+
+it("finds one bilingual household in either script and respects corrected spellings", () => {
+  expect(suggestName("SUWAS Ghale")).toBe("सुवास घले")
+  expect(suggestName("सुवास घले")).toBe("Suwas Ghale")
+  expect(bothNames("Suwas", "सुवास")).toBe("Suwas / सुवास")
+  const homes = [
+    {code:"GH-01",representative:"Suwas Ghale",alternate_name:"सुवास घले"},
+    {code:"GH-02",representative:"Suwas",alternate_name:"सुवाश"},
+  ]
+  const find = householdSearch(homes)
+  expect(find("सुवास")).toEqual([homes[0]])
+  expect(find("SUWAS gh०१")).toEqual([homes[0]])
+  expect(find("सुवाश")).toEqual([homes[1]])
+  expect(householdSearch([{representative:"सुवास"}])("suwas")).toHaveLength(1)
+})
 
 it("ranks exact household names and codes first and keeps namesakes separate", () => {
   const homes = [

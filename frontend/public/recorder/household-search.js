@@ -1,3 +1,4 @@
+import { suggestName } from "./names.js"
 // Match the register's existing identifiers without changing the stored code.
 const normalize = text => String(text ?? "").normalize("NFC").trim().toLowerCase()
   .replace(/[०-९]/g, n => String(n.charCodeAt(0) - 2406))
@@ -12,7 +13,7 @@ export function householdHint(home, readiness, query, t) {
   const area = areas[readiness?.areas?.[home.id]]
   const terms = query.trim().split(/\s+/).map(normalize).filter(Boolean)
   const names = [...(readiness?.search_names?.[home.id] ?? []), ...(home.members ?? [])]
-  const match = names.find(n => n !== home.representative && terms.some(term => normalize(n).includes(term)))
+  const match = names.find(n => n !== home.representative && n !== home.alternate_name && terms.some(term => normalize(n).includes(term)))
   return [...new Set([match,home.branch_name,area && t(...area)].filter(Boolean))].join(" · ")
 }
 
@@ -20,7 +21,7 @@ export function householdHint(home, readiness, query, t) {
 export function householdSearch(homes, readiness = null) {
   const index = homes.map(home => ({
     home,
-    values: [home.code, home.legacy_code, ...(home.aliases ?? []), home.representative,
+    values: [home.code, home.legacy_code, ...(home.aliases ?? []), home.representative, home.alternate_name || suggestName(home.representative),
       home.clan, home.branch_name, ...(home.members ?? []),
       ...(readiness?.search_names?.[home.id] ?? []), ...(areas[readiness?.areas?.[home.id]] ?? [])
     ].filter(Boolean).map(normalize),

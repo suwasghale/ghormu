@@ -2,6 +2,7 @@
 
 import { ArrowLeft, ArrowRight, BookOpen, CalendarDays, ChartNoAxesColumn, ChevronRight, CircleUserRound, ContactRound, HeartHandshake, Landmark, ListChecks, Network, Search, Settings2, UsersRound, type LucideIcon } from "lucide-react"
 import "./portal.css"
+import { bothNames, suggestName } from "@/public/recorder/names.js"
 import { householdHint, householdSearch } from "@/public/recorder/household-search.js"
 import { renderReadiness } from "@/public/recorder/readiness.js"
 import { renderDashboard } from "@/public/recorder/dashboard.js"
@@ -25,7 +26,7 @@ import { apiClient, ApiError } from "@/lib/api/client"
 
 type Translate = (ne: string, en: string) => string
 type Community = { role?: Role; slug: string; name: string; nepali_name: string; code_prefix: string }
-type Family = { id: number; code: string; representative: string; members?: string[]; legacy_code?: string; aliases?: string[]; clan?: string; branch_name?: string }
+type Family = { id: number; code: string; representative: string; alternate_name?: string; members?: string[]; legacy_code?: string; aliases?: string[]; clan?: string; branch_name?: string }
 
 type Ceremony = { id: number; kind: string; recipient: string; date: string; host: number; gift_cost: string | null
   readiness?: { requests: number; areas?: Record<string,string>; search_names?: Record<string,string[]>; expected: number[] | null } | null
@@ -94,6 +95,24 @@ function WriteForm({ path, refresh, title, children, t, confirm }: {
   </form>
 }
 
+function RepresentativeFields({t}: {t: Translate}) {
+  const [primary, setPrimary] = useState("")
+  const [override, setOverride] = useState<string | null>(null)
+  return <>
+    <label>{t("प्रतिनिधिको नाम", "Representative name")}
+      <input className={input} name="representative" maxLength={120} required value={primary}
+        onChange={e => {
+          setPrimary(e.target.value)
+          if (!e.target.value.trim()) setOverride(null)
+        }} />
+    </label>
+    <label>{t("अर्को लिपिमा नाम (जाँचेर सच्याउनुहोस्)", "Other spelling (English or नेपाली) · check and edit")}
+      <input className={input} name="alternate_name" maxLength={120}
+        value={override ?? suggestName(primary)} onChange={e=>setOverride(e.target.value)} />
+    </label>
+  </>
+}
+
 function Field({ label, name, type = "text", example }: { label: string; name: string; type?: string; example?: string }) {
   return <label>{label}<input className={input} name={name} type={type} placeholder={example} required
     maxLength={name === "code" ? 32 : 120} min={type === "number" ? (name === "amount" ? "0.01" : "0") : undefined}
@@ -103,7 +122,7 @@ function Field({ label, name, type = "text", example }: { label: string; name: s
 function FamilyField({ families, name, label, optional, onSelect }: { families: Family[]; name: string; label: string; optional?: boolean; onSelect?: (id: number) => void }) {
   return <label>{label}<select className={input} name={name} defaultValue="" required={!optional} onChange={e => onSelect?.(Number(e.target.value))}>
     <option value="">—</option>
-    {families.map(f => <option key={f.id} value={f.id}>{f.code} · {f.representative}</option>)}
+    {families.map(f => <option key={f.id} value={f.id}>{f.code} · {bothNames(f.representative,f.alternate_name)}</option>)}
   </select></label>
 }
 
@@ -113,7 +132,7 @@ function GivingHousehold({ families, recorded, rows, ceremony, group, finance, t
   const matches: Family[] = householdSearch(families, ceremony.readiness)(query)
   const family = families.find(f => f.id === selected)
   const existing: Family[] = query.trim() ? householdSearch(recorded, ceremony.readiness)(query) : []
-  const describe = (f: Family) => [f.code, f.representative, householdHint(f, ceremony.readiness, query, t)].filter(Boolean).join(" · ")
+  const describe = (f: Family) => [f.code, bothNames(f.representative,f.alternate_name), householdHint(f, ceremony.readiness, query, t)].filter(Boolean).join(" · ")
   const [amount, setAmount] = useState("")
   const amounts = family && !amount ? commonAmounts(rows).slice(0,3) : []
   const contributor = useRef<HTMLInputElement>(null)
@@ -151,7 +170,7 @@ function GivingHousehold({ families, recorded, rows, ceremony, group, finance, t
       </select>
     </label>
     {finance && family && <aside className="border-l-2 pl-3 text-sm" aria-live="polite">
-      <strong>{family.representative} · {t("आयोजकसँगको अघिल्लो लेनदेन","Previous exchanges with host")}</strong>
+      <strong>{bothNames(family.representative,family.alternate_name)} · {t("आयोजकसँगको अघिल्लो लेनदेन","Previous exchanges with host")}</strong>
       {history.data ? referenceLines(t, kindNames(t), earlierExchanges(history.data.ceremonies, history.data.contributions,
         selected, ceremony.host, ceremony.date)).map(line => <p key={line}>{line}</p>) :
         <p>{history.isError ? t("विवरण उपलब्ध छैन।","History unavailable.") : t("लोड हुँदैछ","Loading history…")}</p>}
@@ -161,7 +180,7 @@ function GivingHousehold({ families, recorded, rows, ceremony, group, finance, t
     </label>
     {family && !giver && <button type="button" className="min-h-11 justify-self-start underline" onClick={() => {
       setGiver(family.representative)
-    }}>{t("प्रतिनिधिको नाम राख्नुहोस्","Use representative")} · {family.representative}</button>}
+    }}>{t("प्रतिनिधिको नाम राख्नुहोस्","Use representative")} · {bothNames(family.representative,family.alternate_name)}</button>}
     <label>{t("रकम (रु.)", "Cash received (NPR)")}
       <input className={input} type="number" inputMode="decimal" name="amount" min="0" max="9999999999.99" step="0.01"
         placeholder="0.00" value={amount} onChange={e => setAmount(e.target.value)} />
@@ -280,7 +299,7 @@ function CollectionDashboard({ ceremony, families, rows, devices, role, refresh,
 }) {
   const report = fieldReport(ceremony, rows, [])
   const overview = collectionOverview(report, t)
-  const names = new Map(families.map(f => [f.id, f.code + " · " + f.representative]))
+  const names = new Map(families.map(f => [f.id, f.code + " · " + bothNames(f.representative,f.alternate_name)]))
   const phones = devices.data ?? []
   const open = phones.filter(phone => !phone.finished_at && !phone.released).length
   const number = new Intl.NumberFormat(t("ne-NP","en-NP"))
@@ -661,7 +680,7 @@ function RegisterDesk({ community, t, list, ceremonies }: {
               {list.length>0 && <FamilyField families={list} name="parent" optional label={t("छुट्टिएको भए मूल परिवार", "Parent household if separated")} />}
               {!list.length && <p>{t("पहिलो घरको लागि यो कोड प्रयोग गर्न सक्नुहुन्छ","Suggested first household code")} · <strong>{community.code_prefix}001</strong></p>}
               <Field name="code" label={t("स्थायी परिवार कोड", "Permanent family code")} example={community.code_prefix + "001 / " + community.code_prefix + "001-1"} />
-              <Field name="representative" label={t("प्रतिनिधिको नाम", "Representative name")} />
+              <RepresentativeFields t={t} />
             </WriteForm>
           </details>
         </details>
@@ -669,7 +688,7 @@ function RegisterDesk({ community, t, list, ceremonies }: {
       {list.length>0 && <div className="portal-directory">
         {!matches.length && <p>{t("कुनै परिवार भेटिएन।","No matching households.")}</p>}
         {matches.map(f=>{
-          const name = <><strong>{f.code}</strong><span>{f.representative}{f.branch_name && <small className="block">{f.branch_name}</small>}</span></>
+          const name = <><strong>{f.code}</strong><span>{bothNames(f.representative,f.alternate_name)}{f.branch_name && <small className="block">{f.branch_name}</small>}</span></>
           return reports ? <a key={f.id} href={historyUrl+"#"+f.id}>{name}<ChevronRight size={17}/></a> : <p key={f.id}>{name}</p>
         })}
       </div>}

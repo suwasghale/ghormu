@@ -5,7 +5,7 @@ import path from "node:path"
 import type { AddressInfo } from "node:net"
 
 function isAsset(url: string) {
-  return /^\/recorder\/(tree\.html|tree\.js|profiles\.js|relationships\.js|launch\.js|verification\.js|onboarding\.js|dashboard\.js|dashboard\.css|contacts\.js|sagun\.js|attendance\.js|bs-months\.js|welfare\.html|welfare\.js|treasury\.html|treasury\.js|meetings\.html|meetings\.js|issues\.js|issues\.html|family\.html|family\.js|family\.webmanifest|device\.js|index\.html|worker\.js|recorder\.js|household-search\.js|cash\.js|field\.js|rehearsal\.js|readiness\.js|participation\.js|history\.js|annual\.js|exchange\.js|corrections\.js|exports\.js|workbook\.js|manifest\.webmanifest)$/.test(url) ||
+  return /^\/recorder\/(names\.js|tree\.html|tree\.js|profiles\.js|relationships\.js|launch\.js|verification\.js|onboarding\.js|dashboard\.js|dashboard\.css|contacts\.js|sagun\.js|attendance\.js|bs-months\.js|welfare\.html|welfare\.js|treasury\.html|treasury\.js|meetings\.html|meetings\.js|issues\.js|issues\.html|family\.html|family\.js|family\.webmanifest|device\.js|index\.html|worker\.js|recorder\.js|household-search\.js|cash\.js|field\.js|rehearsal\.js|readiness\.js|participation\.js|history\.js|annual\.js|exchange\.js|corrections\.js|exports\.js|workbook\.js|manifest\.webmanifest)$/.test(url) ||
     /^\/icons\/web-app-manifest-(192x192|512x512)\.png$/.test(url)
 }
 
@@ -51,7 +51,7 @@ for (const collector of [true,false]) test(collector ? "collector keeps offline 
       await new Promise<void>(resolve => { resumeIdentity = resolve })
     }
     if (url === "/api/proxy/auth/me") return json({ data: { id: owner } })
-    if (url.endsWith("/families")) return json([1, 2].map(id => ({ id, code: "GH00" + id, members: id===1 ? ["Spouse"] : [], representative: "Family " + id })))
+    if (url.endsWith("/families")) return json([1, 2].map(id => ({ id, code: "GH00" + id, members: id===1 ? ["Spouse"] : [], representative: collector && id===2 ? "Suwas" : "Family " + id, alternate_name: collector && id===2 ? "सुवास" : "" })))
     if (url === eventPath) return json([{ id: 1, collection_only: collector, readiness: { expected: [1, 2], areas: {1:"ghormu",2:"bramrang"}, search_names:{1:["Dawa","Lhapen"],2:["Dawa","Dor"]}, invitations: { sent: 2 }, present: 1, absent: 0, attending: 1, requests: 0 }, date: "2026-12-04", recipient: "Host", gift_cost: null }])
     if (url.endsWith("/corrections")) {
       corrected.push(url)
@@ -110,6 +110,11 @@ for (const collector of [true,false]) test(collector ? "collector keeps offline 
     }
     if (collector) {
       await page.setViewportSize({width:375,height:740})
+      for (const query of ["Suwas","सुवास"]) {
+        await page.locator("#familySearch").fill(query)
+        await expect(page.locator("#suggestions button")).toHaveCount(1)
+        await expect(page.locator("#suggestions button")).toContainText("GH002 · Suwas / सुवास")
+      }
       await page.locator("#familySearch").fill("Dawa Bramrang")
       await expect(page.locator("#suggestions button")).toHaveCount(1)
       await expect(page.locator("#suggestions button")).toContainText("GH002")
@@ -523,7 +528,7 @@ test("family history survives offline restart and reconciles local entries once"
     await expect(report).toContainText("Prior giver")
     expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
     const cached = await page.evaluate(async () => {
-      const cache = await caches.open("ceremony-recorder-shell-v60")
+      const cache = await caches.open("ceremony-recorder-shell-v61")
       return (await cache.keys()).map(request => new URL(request.url).pathname)
     })
     expect(cached).toContain("/recorder/manifest.webmanifest")
@@ -1728,7 +1733,7 @@ test("review a branch import offline and reconcile a lost response without dupli
     await expect(guide).toContainText("Nuru")
     expect(writes).toBe(1)
     await context.setOffline(false)
-    await expect(status).toHaveText("GH-01-03 · Nuru")
+    await expect(status).toHaveText("GH-01-03 · Nuru / नुरु")
     await expect(guide).toContainText("Registered · GH-01-03 · Nuru")
     expect(writes).toBe(2)
   }finally{
@@ -1806,7 +1811,11 @@ test("setup starts with the first branch and offers offline registration without
     const name=wizard.getByLabel("Household representative")
     const role=wizard.getByLabel("Family role")
     const area=wizard.getByLabel("Residence area")
+    await name.fill("Suwas Ghale")
+    const alternative=wizard.getByLabel(/Other spelling/)
+    await expect(alternative).toHaveValue("सुवास घले")
     await name.fill("Tenjen")
+    await alternative.fill("तेनजेन")
     await role.selectOption("main")
     await next()
     await area.selectOption("ghormu")
@@ -1849,6 +1858,7 @@ test("setup starts with the first branch and offers offline registration without
     await context.setOffline(false)
     await expect(page.getByRole("status")).toHaveText("Registered households · 3")
     expect(batches).toHaveLength(1)
+    expect(batches[0][0]).toMatchObject({representative:"Tenjen",alternate_name:"तेनजेन"})
     expect(batches[0].map(r=>r.role)).toEqual(["main","cheli","bhanja"])
     expect(batches[0][2].parent).toBe(batches[0][1].ref)
     expect(batches[0][1].parent).toBe("")
@@ -2240,7 +2250,7 @@ test("110-household pilot survives a simulated 72-hour outage and two phones rec
         await expect(page.locator("#queueState")).toHaveText("Nothing queued")
         // Simulate one evicted public asset, then restore it for the offline restart.
         await page.evaluate(async () => {
-          const cache = await caches.open("ceremony-recorder-shell-v60")
+          const cache = await caches.open("ceremony-recorder-shell-v61")
           const file = "/recorder/household-search.js"
           await cache.put("/test-spare", (await cache.match(file))!)
           await cache.delete(file)
@@ -2253,7 +2263,7 @@ test("110-household pilot survives a simulated 72-hour outage and two phones rec
         await expect(check).toContainText("Offline files unconfirmed")
         await expect(check.locator("h3")).toHaveText("Needs attention")
         await page.evaluate(async () => {
-          const cache = await caches.open("ceremony-recorder-shell-v60")
+          const cache = await caches.open("ceremony-recorder-shell-v61")
           await cache.put("/recorder/household-search.js", (await cache.match("/test-spare"))!)
           await cache.delete("/test-spare")
         })

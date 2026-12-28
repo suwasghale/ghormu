@@ -45,6 +45,39 @@ def batch(api_client, user):
     }
 
 
+def test_bilingual_registration_and_cross_script_duplicate(api_client, batch):
+    batch["rows"] = [dict(row("A"), representative="Suwas", alternate_name="सुवास")]
+    assert api_client.post(url, batch, format="json").status_code == 200
+    person = FamilyPerson.objects.get()
+    assert person.name == person.family.representative == "Suwas"
+    assert person.alternate_name == person.family.alternate_name == "सुवास"
+    home = api_client.get("/api/v1/communities/ghale/families/").json()[0]
+    assert home["alternate_name"] == "सुवास"
+    assert "सुवास" in home["members"]
+    batch["rows"] = [dict(row("B"), representative="सुवास")]
+    assert api_client.post(url, batch, format="json").status_code == 400
+    assert Family.objects.count() == 1
+
+    change = {
+        "owner": batch["owner"],
+        "id": str(person.pk),
+        "revision": person.revision,
+        "family": person.family_id,
+        "name": person.name,
+        "alternate_name": "सुवाश",
+        "birth_year": None,
+        "parents": [],
+        "partners": [],
+    }
+    tree = "/api/v1/communities/ghale/tree/"
+    first = api_client.post(tree, change, format="json")
+    assert first.status_code == 200
+    assert api_client.post(tree, change, format="json").json() == first.json()
+    person.refresh_from_db()
+    assert person.alternate_name == person.family.alternate_name == "सुवाश"
+    assert person.family.code == home["code"]
+
+
 def test_register_descendant_of_existing_cheli(api_client, batch):
     assert api_client.post(url, batch, format="json").status_code == 200
     mother = FamilyPerson.objects.get(role="cheli")

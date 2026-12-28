@@ -77,6 +77,7 @@ class Family(models.Model):
     community = models.ForeignKey(Community, on_delete=models.PROTECT)
     code = models.CharField(max_length=32)
     representative = models.CharField(max_length=120)
+    alternate_name = models.CharField(max_length=120, blank=True)
     representative_person = models.ForeignKey(
         "FamilyPerson",
         null=True,
@@ -584,6 +585,7 @@ class FamilyPerson(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     family = models.ForeignKey(Family, on_delete=models.PROTECT, related_name="people")
     name = models.CharField(max_length=120)
+    alternate_name = models.CharField(max_length=120, blank=True)
 
     class Participation(models.TextChoices):
         REVIEW = "review", "Needs review"

@@ -30,6 +30,9 @@ class ImportRow(serializers.Serializer):
     registration_id = serializers.UUIDField()
     ref = serializers.RegexField(r"^[a-zA-Z0-9_-]{1,32}$")
     branch = serializers.IntegerField(min_value=1)
+    alternate_name = serializers.CharField(
+        max_length=120, required=False, allow_blank=True
+    )
     representative = serializers.CharField(max_length=120)
     role = serializers.ChoiceField(choices=["main", "cheli", *PARENTS])
     parent = serializers.CharField(allow_blank=True, max_length=32)
@@ -87,21 +90,27 @@ class ImportHouseholds(BranchWrite):
             )
         names = {
             (branch, name_key(name))
-            for branch, name in Family.objects.filter(community=community).values_list(
-                "ancestry_id", "representative"
-            )
+            for branch, primary, alternate in Family.objects.filter(
+                community=community
+            ).values_list("ancestry_id", "representative", "alternate_name")
+            for name in (primary, alternate)
+            if name
         }
         refs = {}
         for row in rows:
             branch = branches.get(row["branch"])
             if not branch or row["ref"] in refs:
                 raise ValidationError("Unknown branch or repeated reference.")
-            key = branch.pk, name_key(row["representative"])
-            if key in names or (None, key[1]) in names:
+            keys = {
+                name_key(n)
+                for n in (row["representative"], row.get("alternate_name"))
+                if n
+            }
+            if any((branch.pk, k) in names or (None, k) in names for k in keys):
                 raise ValidationError(
                     "Review duplicate representatives in the register."
                 )
-            names.add(key)
+            names.update((branch.pk, k) for k in keys)
             refs[row["ref"]] = row
         parent_ids = {r["existing_parent"] for r in rows if "existing_parent" in r}
         existing = (
@@ -145,6 +154,7 @@ class ImportHouseholds(BranchWrite):
                 Family(
                     community=community,
                     registration_id=row["registration_id"],
+                    alternate_name=row.get("alternate_name", ""),
                     representative=row["representative"],
                     **numbered_home(branch, last[branch.pk]),
                 )
@@ -155,6 +165,7 @@ class ImportHouseholds(BranchWrite):
             person = FamilyPerson(
                 family=home,
                 name=home.representative,
+                alternate_name=home.alternate_name,
                 role=row["role"],
                 married=row["married"],
                 separated=row["separated"],

@@ -37,6 +37,9 @@ class RegisterForm(serializers.Serializer):
     submission_id = serializers.UUIDField()
     ancestry = serializers.IntegerField(min_value=1)
     family = serializers.IntegerField(allow_null=True, min_value=1)
+    alternate_name = serializers.CharField(
+        max_length=120, required=False, allow_blank=True
+    )
     representative = serializers.CharField(max_length=120)
     revision = serializers.IntegerField(min_value=0)
 
@@ -115,6 +118,10 @@ class RegisterHousehold(BranchWrite):
         if existing:
             if (
                 existing.ancestry_id != branch.pk
+                or (
+                    "alternate_name" in data
+                    and existing.alternate_name != data["alternate_name"]
+                )
                 or existing.representative != data["representative"]
                 or (existing.pk if existing.legacy_code else None) != data["family"]
             ):
@@ -124,13 +131,17 @@ class RegisterHousehold(BranchWrite):
         if data["family"] is None:
             # Recheck inside the same community lock as code allocation. A
             # different phone may have registered a namesake since download.
-            target = identity_name(data["representative"])
+            targets = {
+                identity_name(n)
+                for n in (data["representative"], data.get("alternate_name"))
+                if n
+            }
             namesakes = {
                 pk
-                for pk, name in Family.objects.filter(
+                for pk, name, alternate in Family.objects.filter(
                     community=community, ancestry=branch
-                ).values_list("pk", "representative")
-                if identity_name(name) == target
+                ).values_list("pk", "representative", "alternate_name")
+                if identity_name(name) in targets or identity_name(alternate) in targets
             }
             if namesakes != set(data.get("reviewed_namesakes", ())):
                 raise ValidationError(
@@ -139,6 +150,7 @@ class RegisterHousehold(BranchWrite):
             family = Family.objects.create(
                 community=community,
                 registration_id=token,
+                alternate_name=data.get("alternate_name", ""),
                 representative=data["representative"],
                 **values,
             )
@@ -154,6 +166,7 @@ class RegisterHousehold(BranchWrite):
                 or family.representative != data["representative"]
             ):
                 raise ValidationError("Review the current family register.")
+            family.alternate_name = data.get("alternate_name", family.alternate_name)
             family.legacy_code = family.code
             family.ancestry = branch
             family.code = values["code"]
