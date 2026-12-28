@@ -14,6 +14,9 @@ const status = message => { el("status").textContent = message }
 const kinds = { marriage: t("विवाह", "Marriage"), chhewar: t("छेवर", "Chhewar"), gufa_basne: t("गुफा बस्ने", "Gufa Basne"), other: t("अन्य", "Other") }
 const decisions = { pending: t("समीक्षामा", "Pending review"), approved: t("स्वीकृत", "Approved"), declined: t("अस्वीकृत", "Declined") }
 const labels = {
+  accessHint: t("आफ्नो परिवारको विवरण हेर्नुहोस्। निजी फोनमा अफलाइन प्रतिलिपि राख्न सक्नुहुन्छ।","Open your linked household records. On a private phone, you can save an encrypted copy for offline use."),
+  totalsHint: t("रसिद छान्न रकममा थिच्नुहोस्।","Tap a total to filter receipts."),
+  clear: t("हटाउनुहोस्","Clear"),
   settlementLabel:t("हस्तान्तरण","Handovers"),
   inviteLabel:t("निमन्त्रणा","Invitations"),
   title: t("मेरो परिवारको पासबुक","My household passbook"),
@@ -24,7 +27,7 @@ const labels = {
   view: t("अनलाइन हेर्नुहोस्", "View online"),
   unlockLabel: t("गोप्य वाक्यांश", "Device passphrase"), open: t("सुरक्षित प्रति खोल्नुहोस्", "Unlock saved copy"),
   sync: t("अद्यावधिक गर्नुहोस्", "Refresh"), lock: t("बन्द गर्नुहोस्", "Lock"),
-  houseLabel: t("मेरो परिवार", "My household"), findLabel: t("परिवार, कोड वा व्यक्ति", "Family, code or person"),
+  houseLabel: t("मेरो परिवार", "My household"), find: t("परिवार, कोड वा व्यक्ति", "Family, code or person"),
   peerLabel: t("अर्को परिवार", "Other household"),
   eventLabel:t("समारोह छान्नुहोस्","Specific ceremony"), printStatement:t("पारिवारिक विवरण छाप्नुहोस्","Print family statement"),
   yearLabel: t("वर्ष", "Year"), kindLabel: t("समारोह", "Ceremony"),
@@ -36,7 +39,20 @@ const labels = {
 }
 document.documentElement.lang = t("ne","en")
 document.title = labels.title + " · Ghormu"
-for (const [id, text] of Object.entries(labels)) el(id).textContent = text
+for (const [id, text] of Object.entries(labels)) {
+  if (id === "find") {
+    el(id).placeholder = text
+    el(id).setAttribute("aria-label",text)
+  } else el(id).textContent = text
+}
+el("views").setAttribute("aria-label",labels.title)
+function connection() {
+  el("connection").textContent = navigator.onLine ? t("अनलाइन","Online") : t("अफलाइन","Offline")
+  el("connection").classList.toggle("offline",!navigator.onLine)
+}
+connection()
+window.addEventListener("online",connection)
+window.addEventListener("offline",connection)
 el("back").href = "/portal?lang=" + t("ne","en")
 el("language").href = "?lang=" + t("en","ne")
 
@@ -66,11 +82,16 @@ function panel(id) {
     el(section).hidden = section !== id
   }
 }
-for (const node of document.querySelectorAll(".views button")) node.onclick = () => panel(node.getAttribute("aria-controls"))
+for (const node of document.querySelectorAll(".views button")) node.onclick = () => {
+  panel(node.getAttribute("aria-controls"))
+  el("views").scrollIntoView({block:"start"})
+}
 
 function assistance(account) {
   const area = el("assistance")
   area.replaceChildren()
+  const link = add(area,"a",t("सहायता निवेदन हेर्नुहोस्","View assistance requests"))
+  link.href = "./welfare.html?lang="+t("ne","en")
   const rows = account.assistance
   if (!rows) return add(area,"p",t("अनलाइन हुँदा अद्यावधिक गर्नुहोस्।","Refresh online to add assistance to this saved copy."))
   if (!rows.length) return add(area,"p",t("सहायता प्राप्त भएको छैन।","No assistance payments recorded."))
@@ -78,7 +99,7 @@ function assistance(account) {
   add(area,"h2",labels.aidLabel+" · "+money(total))
   for (const row of rows) {
     const item = add(area,"article","")
-    add(item,"strong",row.date+" · "+money(paise(row.amount)))
+    add(item,"strong",display(row.date)+" · "+money(paise(row.amount)))
     add(item,"p",row.reference)
     if (row.reversed_on) add(item,"small",t("उल्टाइएको मिति","Reversed on")+" · "+row.reversed_on)
   }
@@ -92,7 +113,7 @@ function corrections(account) {
     const entry=account.entries.find(r=>r.id===request.contribution)
     const item=add(area,"article","")
     add(item,"strong",request.decision ? decisions[request.decision] : waiting)
-    if (entry) add(item,"p",entry.ceremony.date+" · "+kinds[entry.ceremony.kind]+" · "+entry.ceremony.recipient)
+    if (entry) add(item,"p",display(entry.ceremony.date)+" · "+kinds[entry.ceremony.kind]+" · "+entry.ceremony.recipient)
     add(item,"p",request.contributor+" · "+money(paise(request.amount))+" · "+request.reason)
     if (request.created_at) add(item,"small",new Date(request.created_at).toLocaleString(t("ne-NP","en-GB"),{timeZone:"Asia/Kathmandu"})+" NPT")
     if (!request.decision) {
@@ -106,6 +127,14 @@ function corrections(account) {
     }
   }
   if (!area.children.length) add(area,"p",t("अनुरोध छैन।","No correction requests."))
+  const help=add(area,"button",t("रसिदबाट सच्याउन अनुरोध गर्नुहोस्","Find a receipt to correct"))
+  help.onclick=()=>{
+    resetFilters()
+    renderHistory()
+    panel("history")
+    el("find").focus()
+    status(t("खुला समारोहको रसिदमा सच्याउन अनुरोध छान्नुहोस्।","Choose Request correction on an open ceremony receipt."))
+  }
   el("requestsLabel").textContent=labels.requestsLabel+(local.length ? " ("+local.length+")" : "")
 }
 
@@ -293,13 +322,31 @@ function invitations(account) {
   if(!panel.children.length) add(panel,"p",t("आगामी निमन्त्रणा छैन।","No upcoming invitations."))
 }
 
+let direction = ""
+// Reuse forms during local searches so hiding a receipt never erases a draft.
+// Drop the entire cache on refreshed data, account changes or access removal.
+const cards = new Map()
+const filterIds = ["peer","year","kind","event"]
+const normalize = text => text.normalize("NFC").toLowerCase()
+  .replace(/[०-९]/g, n => String(n.charCodeAt(0) - 2406)).replace(/[\s–—-]/g,"")
 function render() {
+  cards.clear()
   const account = household()
   settlements(account)
   invitations(account)
   assistance(account)
   corrections(account)
-  const query = el("find").value.trim().toLowerCase()
+  renderHistory()
+}
+function renderHistory() {
+  const account = household()
+  const raw = el("find").value.trim()
+  const query = normalize(raw)
+  const count = filterIds.filter(id=>el(id).value).length
+  el("filtersLabel").textContent = t("थप फिल्टर","More filters") + (count ? " ("+count+")" : "")
+  el("clear").hidden = !count && !raw && !direction
+  el("sent").setAttribute("aria-pressed",String(direction==="sent"))
+  el("incoming").setAttribute("aria-pressed",String(direction==="incoming"))
   const year = el("year").value
   const kind = el("kind").value
   const list = el("entries")
@@ -311,23 +358,33 @@ function render() {
     const sent = row.family.id === account.family.id
     const peer = sent ? c.host : row.family
     if (el("peer").value && String(peer.id) !== el("peer").value) continue
-    const text = [name(peer), c.recipient, row.contributor].join(" ").toLowerCase()
-    if (!text.includes(query) || !inYear(c.date,year) || (kind && kind !== c.kind)) continue
+    const text = [name(peer), c.recipient, row.contributor].filter(Boolean).map(normalize)
+    if (!text.some(value=>value.includes(query)) || !inYear(c.date,year) || (kind && kind !== c.kind)) continue
     if (el("event").value && String(c.id)!==el("event").value) continue
     if(row.family.id===c.host.id) continue
-    rows.push({...row,peer:name(peer),event:c,sent})
     if (sent) given += paise(row.amount)
     else received += paise(row.amount)
+    if (direction && (direction==="sent") !== sent) continue
+    rows.push({...row,peer:name(peer),event:c,sent})
+    if (cards.has(row.id)) {
+      list.append(cards.get(row.id))
+      continue
+    }
     const article = add(list, "article", "")
-    add(article, "strong", display(c.date) + " · " + kinds[c.kind] + " · " + c.recipient)
+    cards.set(row.id,article)
+    add(article, "small", display(c.date) + " · " + kinds[c.kind] + " · " + c.recipient)
     add(article, "h2", (sent ? t("दिएको", "Given") : t("पाएको", "Received")) + " · " + money(paise(row.amount)))
     if(row.items?.length) add(article,"p",itemText(row.items))
     add(article, "p", name(peer) + " · " + row.contributor)
-    add(article, "button", t("रसिद", "Receipt")).onclick = () =>
+    const actions=add(article,"div","")
+    actions.className="entry-actions"
+    add(actions, "button", t("रसिद", "Receipt")).onclick = () =>
       receipt(t, account.community, { ...c, host: c.host.id }, { ...row, family: row.family.id }, [row.family, c.host])
-    proposal(article, account, row)
+    proposal(actions, account, row)
   }
   if (!list.children.length) add(list, "p", t("कुनै विवरण भेटिएन।", "No matching contributions."))
+  const side = direction==="sent" ? t("दिएको","Given") : direction==="incoming" ? t("पाएको","Received") : t("सबै","All")
+  el("resultCount").textContent = side + " · " + rows.length + " " + t("रसिद",rows.length===1?"receipt":"receipts")
   const summary=el("goodsSummary")
   summary.replaceChildren()
   for(const sent of [true,false]) {
@@ -338,7 +395,7 @@ function render() {
   statement.hidden=!rows.length
   statement.onclick=()=>{
     const selected=["peer","year","kind","event"].map(key=>el(key).selectedOptions[0].text)
-    printStatement(t,account.community+" · "+name(account.family),[...selected,query].filter(Boolean).join(" · "),el("stamp").textContent,rows,kinds)
+    printStatement(t,account.community+" · "+name(account.family),[...selected,raw,side].filter(Boolean).join(" · "),el("stamp").textContent,rows,kinds)
   }
   el("given").textContent = money(given)
   el("received").textContent = money(received)
@@ -363,6 +420,13 @@ function show() {
   el("desk").hidden = !el("gate").hidden
   el("unlock").hidden = !salt
   if (el("desk").hidden) {
+    cards.clear()
+    direction = ""
+    el("resultCount").textContent = el("stamp").textContent = ""
+    for (const id of ["inviteLabel","settlementLabel","requestsLabel"]) el(id).textContent=labels[id]
+    el("year").replaceChildren()
+    el("kind").replaceChildren()
+    el("filtersLabel").textContent=""
     el("entries").replaceChildren()
     el("event").replaceChildren()
     el("goodsSummary").replaceChildren()
@@ -385,7 +449,9 @@ function show() {
   el("remove").hidden = !key
   el("remove").disabled = !!queued().length
   el("stamp").textContent = t("पछिल्लो विवरण", "Last updated") + " · " + new Date(data.as_of).toLocaleString(t("ne-NP","en-GB"), { timeZone:"Asia/Kathmandu" }) + " NPT"
+  const prior = el("house").value
   options("house", data.households.map(h => [h.id, h.community + " · " + name(h.family)]))
+  if (el("house").value!==prior) resetFilters()
   filters()
 }
 async function refresh() {
@@ -491,11 +557,26 @@ async function run(task) {
     document.querySelector("main").inert = false
   }
 }
+function resetFilters() {
+  direction = ""
+  el("advanced").open = false
+  for (const id of ["find",...filterIds]) el(id).value = ""
+}
 el("house").onchange = () => {
-  for (const id of ["find","peer","year","kind","event"]) el(id).value = ""
+  resetFilters()
   filters()
 }
-el("find").oninput = el("peer").onchange = el("year").onchange = el("kind").onchange = el("event").onchange = render
+el("clear").onclick = () => {
+  resetFilters()
+  renderHistory()
+  el("find").focus()
+}
+for (const id of ["sent","incoming"]) el(id).onclick = () => {
+  direction = direction===id ? "" : id
+  renderHistory()
+}
+el("find").oninput = renderHistory
+for (const id of filterIds) el(id).onchange = renderHistory
 el("view").onclick = el("sync").onclick = () => run(refresh)
 el("unlock").onsubmit = event => {
   event.preventDefault()
@@ -534,7 +615,7 @@ el("remove").onclick = () => run(async () => {
 })
 el("lock").onclick = () => location.reload()
 window.addEventListener("online", () => {
-  if (data && !document.querySelector("#entries details[open]")) run(refresh)
+  if (data && ![...cards.values()].some(card=>card.querySelector("details[open]"))) run(refresh)
 })
 let hiddenAt
 document.addEventListener("visibilitychange", () => {

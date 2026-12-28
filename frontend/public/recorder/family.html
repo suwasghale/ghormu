@@ -24,6 +24,68 @@ article,aside{border-top:1px solid #a7b7ac;padding:1rem 0}article h2{font-size:1
 .views button[aria-pressed=true]{background:#214f3d;color:white}
 h2{font-size:1.2rem}small{display:block;color:#52635c}
 @media print{main{display:none}}
+
+body{background:#fcfdfb;color:#17261f;--pine:#195340;--edge:#cddcd3;--soft:#edf4ef}
+main{padding-top:.7rem;max-width:48rem}
+h1{color:var(--pine);font-size:clamp(1.42rem,5vw,1.85rem);line-height:1.3}
+nav a,summary{display:flex;align-items:center;min-height:46px;font-weight:600;color:var(--pine)}
+summary{justify-content:space-between;gap:.5rem;text-decoration:none}
+summary::after{content:"+";font-size:1.2rem}
+details[open]>summary::after{content:"−"}
+summary::-webkit-details-marker{display:none}
+button,input,select{border-color:#9bb4a6;border-radius:.55rem;min-height:46px}
+button{font-weight:600;color:var(--pine)}
+:is(button,summary,input,select,a):focus-visible{outline:3px solid #a35512;outline-offset:2px}
+label{display:block;font-size:.94rem;font-weight:600}
+input,select{font-size:1rem;font-weight:400;margin-top:.3rem}
+#status:empty,#goodsSummary:empty{display:none}
+#status{padding:.65rem;background:#fff1d7;border-radius:.5rem}
+#gate{padding:1rem;background:var(--soft);border-radius:.85rem}
+#gate p,#gate form{margin-top:0}
+#gate button,#save button{width:100%}
+#gate:has(#unlock:not([hidden])) #view{background:white;color:var(--pine)}
+#gate:has(#unlock:not([hidden])){display:flex;flex-direction:column}
+#gate #view{order:2}
+#desk>.tools{gap:.45rem}
+.tools strong{margin-right:auto;font-size:.9rem;color:var(--pine)}
+.tools button{padding:.4rem .7rem}
+#connection.offline{color:#88460e}
+#stamp{margin-top:.45rem}
+#house{font-weight:650;background:var(--soft);border-color:var(--edge)}
+.views{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));position:sticky;top:0;background:#fcfdfb;z-index:2;padding:.4rem 0 .65rem;gap:.35rem;border-bottom:1px solid var(--edge);margin:.6rem 0 1rem}
+.views button{grid-column:span 2;font-size:clamp(.81rem,3.3vw,.94rem);line-height:1.25;padding:.35rem .22rem;border:1px solid var(--edge)}
+.views button:nth-child(n+4){grid-column:span 3}
+.views button[aria-pressed=true]{background:var(--pine);border-color:var(--pine)}
+#desk :is(input,summary,select,article,button){scroll-margin-top:8rem}
+#totals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem}
+#totals button{background:var(--soft);padding:.7rem .6rem;text-align:left;border:2px solid transparent}
+#totals button[aria-pressed=true]{border-color:var(--pine)}
+#totals span{display:flex;align-items:center;justify-content:space-between;font-size:.9rem;font-weight:500}
+#sent span::after{content:"↗"}
+#incoming span::after{content:"↙"}
+#totals strong{display:block;line-height:1.35;font-size:clamp(1rem,4.25vw,1.32rem);margin-top:.3rem;font-variant-numeric:tabular-nums}
+#totalsHint{margin:.4rem 0}
+#goodsSummary{font-size:.9rem;padding:0 .4rem}
+.search-line,.results-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin:.9rem 0 0}
+.search-line input{margin:0;flex:1}
+.search-line button,#printStatement{font-size:.9rem;padding:.4rem .65rem}
+.results-head{color:#52635c;font-size:.88rem;margin:.35rem 0 .55rem}
+#advanced{border-bottom:1px solid var(--edge);margin:.25rem 0}
+.filters{margin-bottom:1rem}
+article{border-top:1px solid var(--edge);padding:1rem 0}
+article p{margin:.4rem 0}
+article h2{margin:.25rem 0;color:var(--pine);font-size:1.15rem}
+article details{margin:.25rem 0 0}
+article form,#save{background:var(--soft);padding:.8rem;border-radius:.65rem}
+article form label:first-child{margin-top:0}
+article button[type=submit]{width:100%}
+.entry-actions{display:flex;align-items:flex-start;gap:.85rem;margin-top:.7rem;flex-wrap:wrap}
+.entry-actions details{flex:1;min-width:min(100%,11rem);margin:0}
+.entry-actions summary{justify-content:flex-start;font-size:.94rem}
+.entry-actions:has(details[open]) details{flex-basis:100%}
+#remove{color:#813910;border-color:#c59880}
+@media(min-width:650px){.views{grid-template-columns:repeat(5,minmax(0,1fr))}.views button,.views button:nth-child(n+4){grid-column:span 1}#totals button{padding:1rem}}
+@media(max-height:520px){.views{position:static}}
 </style>
 <script type="module" src="./family.js"></script>
 </head>
@@ -32,17 +94,17 @@ h2{font-size:1.2rem}small{display:block;color:#52635c}
 <h1 id="title">मेरो परिवार</h1>
 <p role="status" id="status"></p>
 <section id="gate" hidden>
-<button id="view"></button>
+<p id="accessHint"></p><button id="view"></button>
 <form id="unlock" hidden>
 <label><span id="unlockLabel"></span><input required type="password" autocomplete="current-password" id="pass"></label>
 <button type="submit" id="open"></button>
 </form>
 </section>
 <section id="desk" hidden>
-<div class="tools"><button id="sync"></button><button id="lock"></button></div>
-<p id="stamp"></p>
+<div class="tools"><strong id="connection"></strong><button id="sync"></button><button id="lock"></button></div>
+<small id="stamp"></small>
 <label><span id="houseLabel"></span><select id="house"></select></label>
-<div class="views" role="group">
+<div class="views" id="views" role="group">
 <button id="historyLabel" aria-pressed="true" aria-controls="history"></button>
 <button id="inviteLabel" aria-pressed="false" aria-controls="invites"></button>
 <button id="settlementLabel" aria-pressed="false" aria-controls="settlements"></button>
@@ -50,15 +112,24 @@ h2{font-size:1.2rem}small{display:block;color:#52635c}
 <button id="requestsLabel" aria-pressed="false" aria-controls="requests"></button>
 </div>
 <div id="history">
+<div id="totals">
+<button type="button" id="sent" aria-controls="entries" aria-pressed="false"><span id="givenLabel"></span><strong id="given"></strong></button>
+<button type="button" id="incoming" aria-controls="entries" aria-pressed="false"><span id="receivedLabel"></span><strong id="received"></strong></button>
+</div>
+<small id="totalsHint"></small><div id="goodsSummary"></div>
+<div class="search-line">
+<input id="find" aria-controls="entries" type="search" autocomplete="off">
+<button type="button" id="clear" hidden></button>
+</div>
+<details id="advanced"><summary id="filtersLabel"></summary>
 <div class="filters">
 <label><span id="peerLabel"></span><select id="peer"></select></label>
-<label><span id="findLabel"></span><input id="find" type="search"></label>
 <label><span id="yearLabel"></span><select id="year"></select></label>
 <label><span id="eventLabel"></span><select id="event"></select></label>
 <label><span id="kindLabel"></span><select id="kind"></select></label>
 </div>
-<dl><div><dt id="givenLabel"></dt><dd id="given"></dd></div><div><dt id="receivedLabel"></dt><dd id="received"></dd></div></dl>
-<div id="goodsSummary"></div><button type="button" id="printStatement" hidden></button>
+</details>
+<div class="results-head"><span id="resultCount" aria-live="polite"></span><button type="button" id="printStatement" hidden></button></div>
 <div id="entries"></div>
 </div>
 <section id="invites" hidden></section>

@@ -134,6 +134,73 @@ function showQueue() {
   ].filter(Boolean).join(" · ") || t("सिङ्क गर्न बाँकी छैन","Nothing queued")
 }
 
+// The shortcut is local to this phone and ceremony. Never copy a disputed amount.
+function latestReceipt() {
+  const local = pack.entries.at(-1)
+  if (!local || local.state === "review") return null
+  return local.state === "synced" ? pack.received.find(row => row.family === local.family) : local
+}
+
+function cashLabel(amount) {
+  return "NPR " + (english ? amount : String(amount).replace(/\d/g, d => "०१२३४५६७८९"[d]))
+}
+
+function updateDraft() {
+  const form = byId("record")
+  const family = pack.families.find(home => home.id === Number(byId("family").value))
+  const name = byId("name").value.trim()
+  const amount = byId("amount").value.trim()
+  const goods = byId("goods").children.length
+  form.classList.toggle("chosen", !!family || !!name || !!amount || !!goods)
+  const repeat = byId("repeatCash")
+  const last = latestReceipt()
+  repeat.hidden = !family || !!amount || !last || !Number(last.amount) || !!pack.corrections?.some(change=>change.family===last.family)
+  if (!repeat.hidden) repeat.textContent = t("अघिल्लो रकम राख्नुहोस्","Use last amount") + " · " + cashLabel(last.amount)
+  const preview = byId("checkEntry")
+  preview.hidden = !family || (!amount && !goods)
+  if (preview.hidden) return
+  const value = parseCash(amount || "0")
+  const money = value === null || paise(value) > 999999999999n ? t("रकम जाँच्नुहोस्","Check amount") : cashLabel(rupees(paise(value)))
+  preview.textContent = [family.code, name || t("दिनेको नाम लेख्नुहोस्","Enter giver’s name"), money,
+    goods ? t("सामान","Items") + " · " + goods : ""].filter(Boolean).join(" · ")
+}
+
+byId("record").addEventListener("input", updateDraft)
+new MutationObserver(() => { if (pack?.eventId) updateDraft() }).observe(byId("goods"), {childList:true})
+byId("repeatCash").onclick = () => {
+  const last = latestReceipt()
+  const input = byId("amount")
+  if (!last || input.value.trim() || byId("repeatCash").hidden) return
+  input.value = last.amount
+  updateDraft()
+  input.focus()
+  input.select()
+}
+
+function showLastEntry() {
+  const box = byId("lastEntry")
+  const row = pack.entries.at(-1)
+  box.replaceChildren()
+  box.hidden = !row
+  if (!row) return
+  const home = pack.families.find(f => f.id === row.family)
+  const shown = latestReceipt() ?? row
+  box.classList.toggle("review",row.state === "review")
+  const heading = document.createElement("strong")
+  const state = row.state === "review" ? t("जाँच्नुहोस्","Needs review") :
+    row.state === "synced" ? t("सिङ्क भयो","Synced") : t("फोनमा सुरक्षित","Saved on phone")
+  heading.textContent = [t("पछिल्लो दर्ता","Last entry"),home?.code,state].filter(Boolean).join(" · ")
+  const details = document.createElement("span")
+  details.textContent = [shown.contributor,cashLabel(shown.amount),itemText(shown.items)].filter(Boolean).join(" · ")
+  box.append(heading,details)
+  if (row.state === "review") {
+    const link = document.createElement("a")
+    link.href = "#lastConflict"
+    link.textContent = t("विवरण तुलना गर्नुहोस्","Compare entries")
+    box.append(link)
+  }
+}
+
 function layout() {
   const form = byId("record")
   byId("eventTitle").textContent = pack.community + " · " + (dayMode && pack.ceremony?.recipient ? pack.ceremony.recipient : pack.title)
@@ -263,7 +330,7 @@ function render() {
     const use=byId("useName")
     use.hidden=!home?.representative
     use.textContent=home ? t("प्रतिनिधिको नाम राख्नुहोस्","Use representative") + " · " + home.representative : ""
-    use.onclick=()=>{if(home){byId("name").value=home.representative;byId("amount").focus()}}
+    use.onclick=()=>{if(home){byId("name").value=home.representative;updateDraft();byId("amount").focus()}}
     const aside=byId("previous")
     aside.replaceChildren()
     const family=Number(select.value)
@@ -287,6 +354,7 @@ function render() {
     }
   }
   const lookup = householdSearch(available)
+  const recorded = householdSearch(pack.families.filter(home => used.has(home.id)))
   const suggestions = byId("suggestions")
   const hasDraft = () => !!(byId("name").value || byId("amount").value || byId("goods").children.length)
   let chosen = select.value
@@ -303,12 +371,14 @@ function render() {
   function choose(id) {
     if (chosen && chosen !== String(id) && hasDraft()) {
       select.value = chosen
+      updateDraft()
       status(t("पहिले खुला विवरण जाँच्नुहोस्।","Check the current entry before switching households."))
       return
     }
     search.value = ""
     chosen = String(id)
     filterFamilies()
+    if (dayMode && chosen) panel.open = false
     select.focus()
   }
   const panel = byId("assignedHomes")
@@ -354,6 +424,8 @@ function render() {
       message.textContent = matches.length ? t("मिलेका घर","Matches") + " · " + matches.length :
         t("बाँकी घर भेटिएन। रसिदमा पनि हेर्नुहोस्।","No available household. Check receipts too.")
       suggestions.append(message)
+      const existing = recorded(search.value)
+      if (!matches.length && existing.length) message.textContent = t("दर्ता भइसकेको छ","Already recorded")
       for (const home of matches.slice(0,4)) {
         const button = document.createElement("button")
         button.type = "button"
@@ -361,8 +433,25 @@ function render() {
         button.onclick = () => choose(home.id)
         suggestions.append(button)
       }
+      for (const home of existing.slice(0,3)) {
+        const button = document.createElement("button")
+        button.type = "button"
+        button.className = "recorded"
+        button.textContent = label(home) + " · " + t("दर्ता भइसक्यो","Already recorded")
+        button.onclick = () => {
+          const local = pack.entries.find(row => row.family === home.id)
+          const confirmed = pack.received.find(row => row.family === home.id)
+          if (local?.state === "review") {
+            byId("entries").querySelector('[data-family="' + home.id + '"]')?.scrollIntoView({block:"center"})
+          } else if (ceremony && (confirmed || local?.state === "pending")) {
+            receipt(t, pack.community, ceremony, confirmed ?? local, pack.families)
+          }
+        }
+        suggestions.append(button)
+      }
     }
     reference()
+    updateDraft()
   }
   search.oninput = filterFamilies
   filterFamilies()
@@ -372,10 +461,13 @@ function render() {
     status(t("गणना यस फोनमा सुरक्षित भयो।", "Worksheet saved on this phone."))
   }))
   layout()
+  showLastEntry()
   const list = byId("entries")
   list.replaceChildren()
   for (const row of pack.entries) {
     const item = document.createElement("li")
+    item.dataset.family = String(row.family)
+    if (row === pack.entries.at(-1) && row.state === "review") item.id = "lastConflict"
     const family = pack.families.find(f => f.id === row.family)
     const state = row.state === "synced" ? t("सिङ्क भयो", "Synced") : row.state === "review" ?
       t("जाँच आवश्यक", "Needs review") : t("फोनमा सुरक्षित", "Saved on device")
@@ -566,9 +658,19 @@ byId("record").onsubmit = event => {
     const amount = rupees(paise(value))
     if((!items.length && Number(amount)===0)||items.some(i=>!i.name||!i.unit)) throw Error(t("रकम वा सामग्रीको विवरण दिनुहोस्।","Enter cash or complete the item details."))
     const entry = { id: crypto.randomUUID(), family, contributor, amount,items,state:"pending" }
-    await persist({ ...pack, entries: [...pack.entries, entry] })
+    byId("record").inert = true
+    try {
+      await persist({ ...pack, entries: [...pack.entries, entry] })
+    } finally {
+      byId("record").inert = false
+    }
     byId("record").reset()
     byId("goods").replaceChildren()
+    if (dayMode) {
+      showLastEntry()
+      updateDraft()
+      byId("lastEntry").scrollIntoView({block:"start"})
+    }
     status(t("फोनमा सुरक्षित भयो।", "Saved on this device."))
     if (navigator.onLine) await sync(false)
   })
